@@ -1,0 +1,35 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.mypy_cache/
+.env
+.env.*
+!.env.example
+!.env.template
+# Local API-tool environments: only reviewed placeholder templates are shareable.
+bruno/**/environments/*
+!bruno/**/environments/example.bru
+!bruno/**/environments/template.bru
+*.local.bru
+*.local.postman_environment.json
+# Local secrets and provider authentication caches (never commit real values).
+.secrets/
+local-secrets/
+secrets.local.*
+credentials.local.*
+/credentials.json
+/secrets.json
+token-cache.json
+token_cache.json
+provider-token-cache.json
+oauth-token-cache.json
+build/
+dist/
+# Local source/import receipts contain workstation paths; never upload them.
+/engineering/acceptance.json
+*.egg-info/
+
+# Contributor-only dependencies and private review feedback.
+/node_modules/
+/.ui-review/

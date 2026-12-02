@@ -1,0 +1,610 @@
+{
+  "title": "Fuel Prices Atlas",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Fuel Prices Atlas",
+        "description": "Configure a provider connection and separately owned saved resources. Price acquisition is not enabled in this foundation.",
+        "menu_options": {
+          "provider": "Add a provider connection",
+          "owner": "Create the FPA resource owner",
+          "offline_source": "Use a verified offline VIC snapshot"
+        }
+      },
+      "provider": {
+        "title": "Provider coverage",
+        "description": "Choose supported coverage belonging to one provider connection. Other providers can be configured separately; these selections do not restrict later searches.",
+        "data": {
+          "regions": "Supported coverage"
+        }
+      },
+      "credentials": {
+        "title": "{provider}",
+        "description": "{credential_instruction}",
+        "data": {
+          "client_id": "{client_id_label}",
+          "client_secret": "{client_secret_label}",
+          "credential": "{credential_label}",
+          "subscriber_token": "{subscriber_token_label}",
+          "username": "{username_label}",
+          "password": "{password_label}",
+          "tenant_id": "{tenant_id_label}",
+          "api_key": "{api_key_label}",
+          "api_secret": "{api_secret_label}",
+          "consumer_id": "{consumer_id_label}"
+        },
+        "submit": "Save"
+      },
+      "reuse_connection": {
+        "title": "{provider} — Reuse connection",
+        "description": "Use the existing connection for {provider}. {connection_help}\n\nSaved credentials and geographic metadata are retained. Reuse does not verify credentials, authorise acquisition or confirm fuel-price availability."
+      },
+      "owner": {
+        "title": "Create the FPA resource owner",
+        "description": "Saved places belong to this separate entry. You can add them later using its native subentry controls. Deleting this owner deletes its resources; independent provider entries remain."
+      },
+      "reauth_confirm": {
+        "title": "{provider} — {update_action}",
+        "description": "{connection_help}\n\n{credential_instruction}",
+        "data": {
+          "client_id": "{client_id_label}",
+          "client_secret": "{client_secret_label}",
+          "credential": "{credential_label}",
+          "subscriber_token": "{subscriber_token_label}",
+          "username": "{username_label}",
+          "password": "{password_label}",
+          "tenant_id": "{tenant_id_label}",
+          "api_key": "{api_key_label}",
+          "api_secret": "{api_secret_label}",
+          "consumer_id": "{consumer_id_label}"
+        },
+        "submit": "Save"
+      },
+      "reconfigure": {
+        "title": "{provider} — {update_action}",
+        "description": "{connection_help}\n\n{credential_instruction}",
+        "data": {
+          "client_id": "{client_id_label}",
+          "client_secret": "{client_secret_label}",
+          "credential": "{credential_label}",
+          "subscriber_token": "{subscriber_token_label}",
+          "username": "{username_label}",
+          "password": "{password_label}",
+          "tenant_id": "{tenant_id_label}",
+          "api_key": "{api_key_label}",
+          "api_secret": "{api_secret_label}",
+          "consumer_id": "{consumer_id_label}"
+        },
+        "submit": "Save"
+      },
+      "offline_source": {
+        "title": "Development: offline snapshot source",
+        "description": "Development-only local source verification. No credentials, provider requests or polling. Use the reviewed source/reference files and a separate owner-private checkpoint directory outside Git. Windows and scoped native Ubuntu private storage have been verified; other environments require their own acceptance. The cloud demonstration uses authored synthetic fixtures, not government captures.",
+        "data": {
+          "source": "Offline source",
+          "capture_directory": "Sealed capture directory",
+          "brands_archive": "Original brands response ZIP",
+          "types_archive": "Original fuel-types response ZIP",
+          "checkpoint_directory": "Private checkpoint directory"
+        }
+      },
+      "offline_settings": {
+        "title": "Development: historical snapshot and cache tests",
+        "description": "VIC remains DELAYED; current pump prices and stock are unknown. Historical mode uses original acquisition time. Current-as-of mode suppresses expired results. Enter acquisition-cache fresh/expiry durations explicitly in whole seconds: these do not schedule API calls. No operating-policy defaults are supplied.",
+        "data": {
+          "product": "Fuel type",
+          "mode": "Historical or current-as-of",
+          "latitude": "Fixed latitude",
+          "longitude": "Fixed longitude",
+          "radius_km": "Search radius",
+          "fresh_seconds": "Acquisition cache fresh for (seconds)",
+          "expire_seconds": "Acquisition cache expires after (seconds)"
+        }
+      },
+      "consumer_country": {
+        "title": "Select Country",
+        "description": "Confirm your country. Home Assistant’s configured country is suggested when available.",
+        "data": {
+          "country": "Country"
+        }
+      },
+      "consumer_jurisdiction": {
+        "title": "Select state or territory",
+        "description": "Added to this installation: {configured}. The list below shows current FPA availability, separately from your saved selections. You can add other available jurisdictions later; selections do not restrict cross-border searches.",
+        "data": {
+          "jurisdiction": "state or territory"
+        }
+      },
+      "consumer_access": {
+        "title": "Fuel price access",
+        "description": "**{jurisdiction}**\n\n{guidance}",
+        "menu_options": {
+          "consumer_preview": "Continue with development preview",
+          "consumer_jurisdiction": "Choose another state or territory",
+          "consumer_connect": "{setup_action}",
+          "help": "FPA setup help"
+        }
+      },
+      "consumer_defaults": {
+        "title": "Fuel and Home preferences",
+        "description": "Choose your preferred fuel type, search radius and fixed Home location. Saving stores preferences; check the integration page for Loaded state afterward. It does not enable provider acquisition.\n\n**Current Home:** {home_summary}",
+        "data": {
+          "fuel_type": "Fuel type",
+          "search_radius_km": "Search radius",
+          "home_choice": "Home location"
+        }
+      },
+      "consumer_home": {
+        "title": "Confirm Home location",
+        "description": "Choose the Home location on the map. Saving keeps a fixed location until you explicitly change it.",
+        "data": {
+          "home": "Home location"
+        }
+      },
+      "development": {
+        "title": "Development tools",
+        "description": "Offline development review only. Source paths, historical mode and explicit acquisition-cache test limits are not normal consumer preferences. No provider requests or credentials.",
+        "menu_options": {
+          "provider": "Registered test provider tools",
+          "owner": "Legacy resource owner tools",
+          "offline_source": "Offline Victorian snapshot source and test settings"
+        }
+      },
+      "help": {
+        "title": "FPA setup help",
+        "description": "Set up a provider connection from the FPA integration page using Configure FPA (or Add hub), then choose Australia and the state or territory. NSW/ACT/TAS use one shared OneGov connection; Queensland uses a separate subscriber token. Saving credentials does not verify them or enable fuel-price updates. Search preferences, fixed Home and saved locations belong to the separate fuel-search entry. Choose Home preferences to keep your saved Home, copy Home Assistant Home or select a fixed point on the map. Provider acquisition needs its separately approved finite allowance and deliberate enablement. Live pump price & availability are not confirmed by saved credentials or historical data. Development tools are separate from normal provider setup."
+      },
+      "consumer_unavailable": {
+        "title": "Fuel price access",
+        "description": "**{jurisdiction} — Not yet available**\n\n{guidance}",
+        "menu_options": {
+          "consumer_jurisdiction": "Choose another state or territory"
+        }
+      },
+      "consumer_access_ready": {
+        "title": "Fuel price access",
+        "description": "**{provider}**\n\n{guidance}"
+      },
+      "consumer_connection": {
+        "title": "Set up provider connection",
+        "description": "**{provider}**\n\n{guidance}",
+        "menu_options": {
+          "consumer_connect": "{setup_action}",
+          "consumer_jurisdiction": "Choose another state or territory",
+          "help": "FPA setup help"
+        }
+      },
+      "consumer_connection_setup": {
+        "title": "{provider}",
+        "description": "Provider connections are added separately from your search preferences. [Open the FPA integration page](/config/integrations/integration/fuel_prices_atlas), choose **Configure FPA** (or **Add hub**), then **Australia** and **{jurisdiction}** to enter your provider credentials. Your existing preferences stay saved. Saving credentials does not verify them or enable fuel-price updates.",
+        "submit": "Back to state or territory"
+      }
+    },
+    "error": {
+      "choose_one_service": "Choose supported regions belonging to one service. Add other services separately.",
+      "invalid_auth": "The connection details were not accepted. Check them and retry.",
+      "cannot_connect": "Validation is temporarily unavailable. Your saved details have not been replaced.",
+      "not_authorized": "The account is not authorised for the required access.",
+      "unknown_account": "The authorisation identity could not be established. No connection was saved.",
+      "account_mismatch": "These details identify a different account. Existing resources have not been rebound.",
+      "validation_failed": "Validation did not complete. Your saved details have not been replaced.",
+      "offline_source_unavailable": "The source or private destination could not be verified. Nothing was acquired. Check access, original hashes and the complete beta package.",
+      "invalid_offline_settings": "Choose supported Premium Diesel settings and explicit whole-second limits with expiry greater than the fresh duration. Saved options are unchanged.",
+      "unsupported_country": "Select a supported country. Australia is currently available.",
+      "invalid_jurisdiction": "Select a listed Australian state or territory.",
+      "invalid_consumer_settings": "Select a known fuel type, a positive finite search radius and a valid Home choice. Saved settings remain unchanged.",
+      "invalid_home": "Choose a valid fixed Home location. Saved settings remain unchanged.",
+      "ha_home_unavailable": "Home Assistant Home is unavailable or invalid. Choose another location on the map."
+    },
+    "abort": {
+      "no_approved_providers": "No provider is available in this Stage 1 foundation. Existing saved resources can still be managed. No fictitious connection or price service is offered.",
+      "no_working_provider": "Create a validated provider connection before creating a new resource owner. Existing owners survive provider failure.",
+      "already_configured": "This connection or owner already exists.",
+      "already_in_progress": "Another setup for this connection or owner is in progress.",
+      "connection_reused": "{provider}: existing connection reused. Credentials and geographic metadata are retained. Reuse does not verify credentials, authorise acquisition or confirm fuel-price availability.",
+      "cancelled": "Unsaved input was discarded. Completed saves remain.",
+      "reauth_successful": "**{saved_heading}**\n\n**{provider}**\n\n{saved_message}\n\n{validation_note} {availability_note}\n\n{connection_help}",
+      "reconfigure_successful": "**{saved_heading}**\n\n**{provider}**\n\n{saved_message}\n\n{validation_note} {availability_note}\n\n{connection_help}",
+      "unsupported_schema": "Saved configuration is incompatible and has been retained. Use a compatible version or restore a verified backup.",
+      "offline_package_required": "Install the complete compatible offline beta package. No provider connection has been enabled.",
+      "consumer_settings_saved": "FPA preferences saved. Existing source settings are retained; no provider requests were made.",
+      "jurisdiction_unavailable": "This jurisdiction is not available for completion. Saved settings have not been changed.",
+      "setup_failed": "FPA could not initialise safely. No new entry was created. Existing entries and request accounting are retained. Review the FPA Repair and safe startup-stage error, then retry after correcting the cause.",
+      "duplicate_owners": "Multiple FPA consumer owner entries need review. All entries and identities have been retained; nothing was deleted or recreated.",
+      "development_only": "Historical Victorian snapshot tools are for explicitly configured development installations. They are not part of normal NSW/Queensland setup."
+    },
+    "create_entry": {
+      "default": "Your settings have been saved. Saving settings does not verify provider credentials or enable fuel-price updates.",
+      "onegov_credentials": "**{saved_heading}**\n\n**{provider}**\n\n{saved_message}\n\n{validation_note} {availability_note}\n\n{connection_help}",
+      "qld_credentials": "**{saved_heading}**\n\n**{provider}**\n\n{saved_message}\n\n{validation_note} {availability_note}\n\n{connection_help}",
+      "vic_credentials": "**{saved_heading}**\n\n**{provider}**\n\n{saved_message}\n\n{validation_note} {availability_note}\n\n{connection_help}",
+      "provider_credentials": "**{saved_heading}**\n\n**{provider}**\n\n{saved_message}\n\n{validation_note} {availability_note}\n\n{connection_help}",
+      "provider_connection": "**{saved_heading}**\n\n**{provider}**\n\n{saved_message}\n\n{validation_note} {availability_note}\n\n{connection_help}"
+    },
+    "initiate_flow": {
+      "user": "Configure FPA"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Fuel Prices Atlas options",
+        "description": "Manage setup preferences and additional jurisdictions. Everyday searches and client-specific mobile locations are separate.",
+        "menu_options": {
+          "preferences": "Country, jurisdiction and Home preferences",
+          "add_jurisdiction": "Add a state or territory",
+          "fuel_names": "Fuel display name",
+          "help": "Help and setup guidance",
+          "development": "Development tools",
+          "nsw_review": "NSW provisional offline review",
+          "fuelcheck_review": "FuelCheck NSW, ACT and Tasmania review",
+          "home_only": "Edit Home location"
+        }
+      },
+      "offline_source": {
+        "title": "Development: offline snapshot source",
+        "description": "Development-only local source verification. No credentials, provider requests or polling. Use the reviewed source/reference files and a separate owner-private checkpoint directory outside Git. Windows and scoped native Ubuntu private storage have been verified; other environments require their own acceptance. The cloud demonstration uses authored synthetic fixtures, not government captures.",
+        "data": {
+          "source": "Offline source",
+          "capture_directory": "Sealed capture directory",
+          "brands_archive": "Original brands response ZIP",
+          "types_archive": "Original fuel-types response ZIP",
+          "checkpoint_directory": "Private checkpoint directory"
+        }
+      },
+      "offline_settings": {
+        "title": "Development: historical snapshot and cache tests",
+        "description": "VIC remains DELAYED; current pump prices and stock are unknown. Historical mode uses original acquisition time. Current-as-of mode suppresses expired results. Enter acquisition-cache fresh/expiry durations explicitly in whole seconds: these do not schedule API calls. No operating-policy defaults are supplied.",
+        "data": {
+          "product": "Fuel type",
+          "mode": "Historical or current-as-of",
+          "latitude": "Fixed latitude",
+          "longitude": "Fixed longitude",
+          "radius_km": "Search radius",
+          "fresh_seconds": "Acquisition cache fresh for (seconds)",
+          "expire_seconds": "Acquisition cache expires after (seconds)"
+        }
+      },
+      "fuel_names": {
+        "title": "Fuel display name",
+        "description": "Choose a fuel type and save a preferred name. Leave the name blank or select Restore default name to use its standard name. Current preferred names: {overrides}. This changes labels only, not fuel identity or prices.",
+        "data": {
+          "product": "Fuel type",
+          "display_name": "Preferred name (optional)",
+          "reset": "Restore default name"
+        }
+      },
+      "consumer_country": {
+        "title": "Select Country",
+        "description": "Confirm your country. Home Assistant’s configured country is suggested when available.",
+        "data": {
+          "country": "Country"
+        }
+      },
+      "consumer_jurisdiction": {
+        "title": "Select state or territory",
+        "description": "Added to this installation: {configured}. The list below shows current FPA availability, separately from your saved selections. You can add other available jurisdictions later; selections do not restrict cross-border searches.",
+        "data": {
+          "jurisdiction": "state or territory"
+        }
+      },
+      "consumer_access": {
+        "title": "Development preview",
+        "description": "**{jurisdiction} — Development preview**\n\n{guidance}",
+        "menu_options": {
+          "consumer_preview": "Continue with development preview",
+          "consumer_jurisdiction": "Choose another state or territory",
+          "consumer_connect": "{setup_action}",
+          "help": "FPA setup help"
+        }
+      },
+      "consumer_defaults": {
+        "title": "Fuel and Home preferences",
+        "description": "Choose your preferred fuel type, search radius and Home location. These settings can be changed later.\n\n**Current Home:** {home_summary}",
+        "data": {
+          "fuel_type": "Fuel type",
+          "search_radius_km": "Search radius",
+          "home_choice": "Home location"
+        }
+      },
+      "consumer_home": {
+        "title": "Confirm Home location",
+        "description": "Choose the Home location on the map. Saving keeps a fixed location until you explicitly change it.",
+        "data": {
+          "home": "Home location"
+        }
+      },
+      "development": {
+        "title": "Development tools",
+        "description": "Offline development review only. Source paths, historical mode and explicit acquisition-cache test limits are not normal consumer preferences. No provider requests or credentials.",
+        "menu_options": {
+          "offline_source": "Offline Victorian snapshot source and test settings"
+        }
+      },
+      "help": {
+        "title": "FPA setup help",
+        "description": "Set up a provider connection from the FPA integration page using Configure FPA (or Add hub), then choose Australia and the state or territory. NSW/ACT/TAS use one shared OneGov connection; Queensland uses a separate subscriber token. Saving credentials does not verify them or enable fuel-price updates. Search preferences, fixed Home and saved locations belong to the separate fuel-search entry. Choose Home preferences to keep your saved Home, copy Home Assistant Home or select a fixed point on the map. Provider acquisition needs its separately approved finite allowance and deliberate enablement. Live pump price & availability are not confirmed by saved credentials or historical data. Development tools are separate from normal provider setup."
+      },
+      "consumer_unavailable": {
+        "title": "Fuel price access",
+        "description": "**{jurisdiction} — Not yet available**\n\n{guidance}",
+        "menu_options": {
+          "consumer_jurisdiction": "Choose another state or territory"
+        }
+      },
+      "consumer_access_ready": {
+        "title": "Fuel price access",
+        "description": "**{provider}**\n\n{guidance}"
+      },
+      "nsw_review": {
+        "title": "NSW provisional offline review",
+        "description": "Enable retained FuelCheck v2 provisional review. Search selections remain local to each client. Archived results are separate from current eligibility. No live retrieval. Live pump price & availability are not confirmed.",
+        "data": {
+          "enabled": "Enable provisional offline review"
+        }
+      },
+      "fuelcheck_review": {
+        "title": "FuelCheck family provisional review",
+        "description": "Enable local retained-snapshot review. No provider retrieval is triggered.",
+        "data": {
+          "enabled": "Enable provisional review"
+        }
+      },
+      "consumer_connection": {
+        "title": "Set up provider connection",
+        "description": "**{provider}**\n\n{guidance}",
+        "menu_options": {
+          "consumer_connect": "{setup_action}",
+          "consumer_jurisdiction": "Choose another state or territory",
+          "help": "FPA setup help"
+        }
+      },
+      "consumer_connection_setup": {
+        "title": "{provider}",
+        "description": "Provider connections are added separately from your search preferences. [Open the FPA integration page](/config/integrations/integration/fuel_prices_atlas), choose **Configure FPA** (or **Add hub**), then **Australia** and **{jurisdiction}** to enter your provider credentials. Your existing preferences stay saved. Saving credentials does not verify them or enable fuel-price updates.",
+        "submit": "Back to state or territory"
+      },
+      "provider_info": {
+        "title": "{options_provider} — Connection Settings",
+        "description": "{connection_help}\n\nUse Home Assistant’s Reconfigure action to {update_action}. Supported geography comes from the provider declaration. Existing geographic metadata is retained; there are no geographic selections to change here. Acquisition authorisation and fuel-price availability are reported separately."
+      },
+      "provider_use": {
+        "title": "{options_provider} — Personal Use",
+        "description": "Please confirm your acceptance of {provider} conditions of use:\n\n1. {conditions}\n\nRead the [provider conditions]({licence_url}). FPA keeps the required source notices with prices.\n\nConfirm that you agree to the supplier's conditions, or select Cancel if you do not. You can read the conditions by selecting the link above. Without acceptance, fuel station information from this provider is not available to you through this integration. Submit this form to save acceptance for this connection only. Other independently authorised providers continue to work. Credential validation and request allowances are handled separately. To enable acquisition, turn on and submit Routine updates separately.\n\n{review_prompt}\n\nAn active confirmation is shown as checked. The FPA review expires after one year and can be renewed here.",
+        "data": {
+          "acknowledge": "I agree to comply with supplier terms and conditions"
+        },
+        "submit": "Confirm"
+      },
+      "provider_settings": {
+        "title": "Provider Settings",
+        "description": "{options_provider}",
+        "menu_options": {
+          "routine_updates": "Routine price updates",
+          "provider_details": "Access details and data-use review",
+          "routine_help": "Routine updates: accounting help"
+        }
+      },
+      "routine_updates": {
+        "title": "{options_provider} — Routine updates",
+        "description": "Keep updates off until separately approved for this installation. Searches use the local cache. The local ceiling does not override provider restrictions; OAuth also spends allowance.\n\nResume only after reviewing an authentication or interrupted-operation hold. Uncertain requests stay charged; no history is reset.\n\nFor estimates and accounting details, open Routine updates: accounting help from the provider settings menu.",
+        "data": {
+          "enabled": "Enable routine updates (requires explicit activation approval)",
+          "price_minutes": "Price refresh interval (minutes)",
+          "catalogue_hours": "Reference/catalogue refresh interval (hours)",
+          "rolling_limit": "Maximum local reservations in any rolling 31 days",
+          "resume_after_review": "I reviewed the hold; retain uncertain charges and permit the next scheduled request"
+        }
+      },
+      "provider_details": {
+        "title": "{options_provider} — Connection Settings",
+        "description": "{connection_help}\n\nUse Home Assistant’s Reconfigure action to {update_action}. Supported geography comes from the provider declaration. Existing geographic metadata is retained; there are no geographic selections to change here. Acquisition authorisation and fuel-price availability are reported separately."
+      },
+      "routine_help": {
+        "title": "{options_provider} — Routine updates Help",
+        "description": "Prices update from this provider on the schedule below. Searches always use the local cache. Keep updates off until separately approved for this installation. The original test grants and journals are preserved; routine requests have their own durable history tied to the same connection.\n\n{estimate}\n\nNSW / ACT / TAS share OneGov full snapshots and reference refresh; unverified incrementals remain disabled. Reference refresh applies to providers with separate catalogues. A local ceiling does not override provider restrictions.\n\nResume only after reviewing an authentication or interrupted-operation hold. Uncertain requests stay charged and no original history is reset.",
+        "submit": "Back to settings"
+      },
+      "home_only": {
+        "title": "Edit Home",
+        "description": "Choose a fixed point. Saving changes only FPA Home.",
+        "data": {
+          "home": "Home location"
+        }
+      },
+      "wa_use": {
+        "title": "FuelWatch personal use",
+        "description": "Please confirm your acceptance of WA FuelWatch conditions of use:\n\n1. {personal_use}\n2. {attribution}\n\nRead the [FuelWatch conditions]({terms_url}).\n\nConfirm that you agree to the supplier's conditions, or select Cancel if you do not. You can read the conditions by selecting the link above. Without acceptance, fuel station information from this provider is not available to you through this integration. Submit this form to save acceptance for this connection only. Other independently authorised providers continue to work. To enable acquisition, turn on and submit Routine updates separately.\n\n{review_prompt}",
+        "data": {
+          "acknowledge": "I agree to comply with supplier terms and conditions"
+        },
+        "submit": "Confirm"
+      },
+      "wa_dormant": {
+        "title": "Western Australia — FuelWatch updates",
+        "description": "{permission_gap}\n\n{estimate}",
+        "data": {
+          "enabled": "Enable authorised WA price updates",
+          "resume_after_review": "Resume after reviewing the accounting hold",
+          "rolling_limit": "Local rolling allowance (not a provider quota)"
+        }
+      }
+    },
+    "error": {
+      "invalid_radius": "Enter a positive finite radius in kilometres. Saved options remain unchanged.",
+      "choose_one_service": "Choose only regions served by this connection.",
+      "offline_source_unavailable": "The source or private destination could not be verified. Nothing was acquired. Check access, original hashes and the complete beta package.",
+      "invalid_offline_settings": "Choose supported Premium Diesel settings and explicit whole-second limits with expiry greater than the fresh duration. Saved options are unchanged.",
+      "invalid_fuel_names": "Choose an identified canonical fuel and a name of up to 80 characters without control characters.",
+      "unsupported_country": "Select a supported country. Australia is currently available.",
+      "invalid_jurisdiction": "Select a listed Australian state or territory.",
+      "invalid_consumer_settings": "Select a known fuel type, a positive finite search radius and a valid Home choice. Saved settings remain unchanged.",
+      "invalid_home": "Choose a valid fixed Home location. Saved settings remain unchanged.",
+      "ha_home_unavailable": "Home Assistant Home is unavailable or invalid. Choose another location on the map.",
+      "invalid_nsw_review": "Review option is invalid.",
+      "provider_use_confirmation_required": "Tick I agree to comply with supplier terms and conditions, then select Confirm.",
+      "provider_use_save_failed": "The confirmation could not be saved and applied. No success was recorded. Check Home Assistant storage and FPA repairs, then try again. Acquisition has not been enabled.",
+      "routine_identity_conflict": "The retained routine journal belongs to a different provider connection. Your settings were not applied. Existing accounting was kept. Keep Updates off while the original connection is reviewed.",
+      "routine_configuration_rejected": "Settings could not be safely applied. Check provider intervals, existing authorisation limits, data-use review and storage. Existing accounting is retained and saving made no provider request.",
+      "wa_enable_confirmation_required": "Open Access details and data-use review and confirm the FuelWatch conditions before enabling updates."
+    },
+    "abort": {
+      "no_approved_providers": "This provider is not available for configuration in the current foundation.",
+      "unsupported_schema": "Saved configuration is incompatible and has been retained. Use a compatible version or restore a verified backup.",
+      "offline_package_required": "Install the complete compatible offline beta package. No provider connection has been enabled.",
+      "consumer_settings_saved": "FPA preferences saved. Existing source settings are retained; no provider requests were made.",
+      "jurisdiction_unavailable": "This jurisdiction is not available for completion. Saved settings have not been changed.",
+      "nsw_offline_source_unavailable": "No approved local retained-data source is registered.",
+      "provider_settings_unchanged": "{provider}: connection settings retained. No provider request was made.",
+      "provider_use_stop_hold": "A stop-use or owner-change hold needs review. This confirmation cannot remove it.",
+      "provider_use_owner_unavailable": "The active Home Assistant owner account could not be established. No settings were changed."
+    }
+  },
+  "config_subentries": {
+    "saved_location": {
+      "entry_type": "Saved place",
+      "initiate_flow": {
+        "user": "Add a saved place"
+      },
+      "step": {
+        "user": {
+          "title": "Add a saved place",
+          "description": "Choose a fixed origin. No live tracker, provider request or price output is created.",
+          "menu_options": {
+            "manual": "Enter a fixed point and radius",
+            "map": "Choose a point and radius on the map",
+            "home": "Copy Home coordinates once",
+            "zone": "Copy Zone coordinates once"
+          }
+        },
+        "reconfigure": {
+          "title": "Edit this Saved place",
+          "description": "Edits preserve its stable identity. Home or Zone is copied again only if you explicitly choose that action.",
+          "menu_options": {
+            "manual": "Edit saved coordinates, name or radius",
+            "map": "Edit the saved point on the map",
+            "home": "Copy current Home coordinates again",
+            "zone": "Copy current Zone coordinates again"
+          }
+        },
+        "manual": {
+          "title": "Fixed coordinates",
+          "description": "The radius is straight-line distance in kilometres, not driving distance.",
+          "data": {
+            "name": "Location name",
+            "point": "Fixed point",
+            "radius_km": "Radius (km)",
+            "emit_status": "Create a saved-configuration status entity (no prices)"
+          }
+        },
+        "map": {
+          "title": "Map point and radius",
+          "description": "The initial new map point is an editable Home suggestion when valid. Choose the intended point before saving. HA's radius payload is metres and is stored as kilometres. This does not establish provider coverage.",
+          "data": {
+            "name": "Location name",
+            "point": "Point and straight-line radius",
+            "emit_status": "Create a saved-configuration status entity (no prices)"
+          }
+        },
+        "home": {
+          "title": "Copy Home once",
+          "description": "Saving takes a coordinate snapshot. Later Home changes do not move this Saved place.",
+          "data": {
+            "name": "Location name",
+            "radius_km": "Radius (km)",
+            "emit_status": "Create a saved-configuration status entity (no prices)"
+          }
+        },
+        "zone": {
+          "title": "Copy a Zone once",
+          "description": "Saving takes a coordinate snapshot. Later Zone changes or deletion do not move or delete this Saved place.",
+          "data": {
+            "name": "Location name",
+            "zone": "Source Zone",
+            "radius_km": "Radius (km)",
+            "emit_status": "Create a saved-configuration status entity (no prices)"
+          }
+        }
+      },
+      "error": {
+        "invalid_radius": "Enter a positive finite radius.",
+        "invalid_coordinates": "Choose valid finite coordinates or an existing Zone.",
+        "invalid_name": "Enter a non-empty location name.",
+        "unsupported_schema": "The configuration could not be validated. Saved data remains unchanged."
+      },
+      "abort": {
+        "reconfigure_successful": "The Saved place was updated without changing its identity.",
+        "duplicate_resource": "This resource identity already exists. Existing data was not overwritten.",
+        "unsupported_schema": "Saved data is incompatible and has been retained. Use a compatible version or a verified backup."
+      }
+    }
+  },
+  "issues": {
+    "unsupported_schema": {
+      "title": "FPA saved configuration needs a compatible version",
+      "description": "Saved configuration has not been deleted or reset. Use a compatible integration version or restore a verified backup before retrying. Provider entries and saved resources are independently owned."
+    },
+    "local_storage": {
+      "title": "FPA private storage or acquisition configuration rejected",
+      "description": "FPA stopped before provider access. Rejection category: **{category}**. Review the safe startup-stage error in the Core log. Existing entries and accounting are retained. Safe ownership, mode 0700 private leaf, no links/ACLs/Git ancestry or writable shared ancestors remain required. Never chmod around a rejection, delete journals, reset grants or invent missing accounting."
+    },
+    "managed_extension": {
+      "title": "FPA managed provider storage rejected",
+      "description": "Victoria or Tasmania source preparation stopped because its original managed storage or authorisation evidence could not be verified. Existing files are retained. Do not delete journals, reset grants or loosen storage protections. Other independently verified provider stores may remain usable. Review the sanitised startup category in the Core log."
+    },
+    "provider_options": {
+      "title": "Provider conditions could not be applied",
+      "description": "FPA could not apply the saved provider conditions. Acquisition has not been enabled by this update. Check storage and submit the provider conditions again before use."
+    }
+  },
+  "selector": {
+    "canonical_product": {
+      "options": {
+        "u91": "Unleaded 91",
+        "p95": "Premium Unleaded 95",
+        "p98": "Premium Unleaded 98",
+        "e10": "E10",
+        "e85": "E85",
+        "diesel": "Diesel",
+        "premium_diesel": "Premium Diesel",
+        "b20": "B20",
+        "lpg": "LPG",
+        "cng": "CNG",
+        "lng": "LNG",
+        "hydrogen": "Hydrogen"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cheapest_price": {
+        "name": "{label} Cheapest Price"
+      },
+      "nearest_price": {
+        "name": "{label} Nearest Price"
+      },
+      "lowest_price": {
+        "name": "{label} Lowest Price"
+      },
+      "highest_price": {
+        "name": "{label} Highest Price"
+      },
+      "favourite_price": {
+        "name": "{label} Price"
+      },
+      "provider_cache": {
+        "state": {
+          "ready": "Ready",
+          "partial": "Partial",
+          "stale": "Stale",
+          "not_configured": "Not configured",
+          "disabled": "Disabled",
+          "no_data": "No data",
+          "error": "Error",
+          "blocked": "Blocked",
+          "unknown": "Unknown"
+        }
+      }
+    }
+  }
+}

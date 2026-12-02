@@ -1,0 +1,36 @@
+{
+  "status": "PROPOSAL ONLY - public GitHub Free; explicit approval required; no remote settings changed",
+  "branch": "main",
+  "api_payload": {
+    "required_status_checks": {
+      "strict": true,
+      "checks": [
+        {
+          "context": "Contribution verification",
+          "app_id": 15368
+        }
+      ]
+    },
+    "enforce_admins": true,
+    "required_pull_request_reviews": {
+      "dismiss_stale_reviews": true,
+      "require_code_owner_reviews": false,
+      "required_approving_review_count": 0,
+      "require_last_push_approval": false
+    },
+    "restrictions": null,
+    "required_linear_history": false,
+    "allow_force_pushes": false,
+    "allow_deletions": false,
+    "required_conversation_resolution": true,
+    "lock_branch": false,
+    "allow_fork_syncing": false
+  },
+  "notes": [
+    "Confirm GitHub Actions app ID 15368 from the actual required check before applying.",
+    "Zero approvals preserves sole-maintainer PR maintenance; external workflow/test/security changes require owner review. CODEOWNERS is advisory in this mode.",
+    "No PR bypass allowances. Include administrators. Require strict current-base checks.",
+    "GitHub Free supports public protection; the private shared library and its established safeguards remain unchanged.",
+    "See docs/development/PUBLICATION.md for actual merge-enforcement witnesses and release approval boundaries."
+  ]
+}

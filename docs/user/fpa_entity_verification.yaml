@@ -1,0 +1,109 @@
+# IDs verified in a real disposable HA 2026.10.4 registry with synthetic data.
+# Map these to your existing FPA entities before importing on another installation.
+title: FPA entity verification
+views:
+  - title: FPA comparison
+    path: fpa-verification
+    cards:
+      - type: entities
+        title: Favourite and fixed Home monitor
+        entities:
+          - entity: sensor.fpa_example_fuel_unleaded_91_price
+            name: Favourite latest price
+          - entity: sensor.fpa_home_premium_diesel_cheapest_price
+            name: Home cheapest price
+          - type: attribute
+            entity: sensor.fpa_home_premium_diesel_cheapest_price
+            attribute: station_name
+            name: Cheapest station
+          - entity: sensor.fpa_home_premium_diesel_nearest_price
+            name: Home nearest price
+          - type: attribute
+            entity: sensor.fpa_home_premium_diesel_nearest_price
+            attribute: station_name
+            name: Nearest station
+          - type: attribute
+            entity: sensor.fpa_home_premium_diesel_cheapest_price
+            attribute: acquired_utc
+            name: Original acquisition
+          - type: attribute
+            entity: sensor.fpa_home_premium_diesel_cheapest_price
+            attribute: source_update_original
+            name: Source report/change text
+      - type: history-graph
+        title: Favourite observed price history
+        hours_to_show: 168
+        entities:
+          - sensor.fpa_example_fuel_unleaded_91_price
+      - type: statistics-graph
+        title: Favourite price statistics (AUD per litre)
+        chart_type: line
+        period: hour
+        days_to_show: 30
+        stat_types:
+          - mean
+          - min
+          - max
+        entities:
+          - sensor.fpa_example_fuel_unleaded_91_price
+      - type: entities
+        title: Configured coverage extrema (current prices only)
+        entities:
+          - sensor.fpa_extrema_v2_au_u91_current_lowest_price
+          - type: attribute
+            entity: sensor.fpa_extrema_v2_au_u91_current_lowest_price
+            attribute: station_name
+            name: Lowest station
+          - sensor.fpa_extrema_v2_au_u91_current_highest_price
+          - type: attribute
+            entity: sensor.fpa_extrema_v2_au_u91_current_highest_price
+            attribute: station_name
+            name: Highest station
+          - type: attribute
+            entity: sensor.fpa_extrema_v2_au_u91_current_lowest_price
+            attribute: covered_jurisdictions
+            name: Represented geography
+          - type: attribute
+            entity: sensor.fpa_extrema_v2_au_u91_current_lowest_price
+            attribute: matches
+            name: Eligible records
+      - type: statistics-graph
+        title: Fixed AU U91 current extrema history
+        chart_type: line
+        days_to_show: 7
+        period: hour
+        stat_types:
+          - mean
+          - min
+          - max
+        entities:
+          - sensor.fpa_extrema_v2_au_u91_current_lowest_price
+          - sensor.fpa_extrema_v2_au_u91_current_highest_price
+      - type: entities
+        title: Source cache status and original acquisition
+        entities:
+          - sensor.fpa_fuelcheck_nsw_cache
+          - type: attribute
+            entity: sensor.fpa_fuelcheck_nsw_cache
+            attribute: acquired_utc
+            name: Last acquired (fuelcheck_nsw)
+          - sensor.fpa_fuelcheck_tas_cache
+          - type: attribute
+            entity: sensor.fpa_fuelcheck_tas_cache
+            attribute: acquired_utc
+            name: Last acquired (fuelcheck_tas)
+          - sensor.fpa_qld_cache
+          - type: attribute
+            entity: sensor.fpa_qld_cache
+            attribute: acquired_utc
+            name: Last acquired (qld)
+          - sensor.fpa_vic_cache
+          - type: attribute
+            entity: sensor.fpa_vic_cache
+            attribute: acquired_utc
+            name: Last acquired (vic)
+          - sensor.fpa_wa_cache
+          - type: attribute
+            entity: sensor.fpa_wa_cache
+            attribute: acquired_utc
+            name: Last acquired (wa)

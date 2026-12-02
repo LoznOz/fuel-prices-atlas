@@ -1,0 +1,117 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FPA Help review</title>
+<style>
+body{font:16px/1.55 system-ui,sans-serif;background:#f4f6f8;color:#17212b;max-width:1400px;margin:auto;padding:16px}
+button,input,select,textarea{font:inherit;box-sizing:border-box}button,select{min-height:44px;padding:6px 12px}
+header,nav,.actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+nav>*{max-width:100%;min-width:0}nav #entries{flex:1 1 260px;width:100%;min-width:0}
+label,input,select{max-width:100%;min-width:0}.compare>section{min-width:0}article p{overflow-wrap:anywhere}
+header h1{flex:1}article{background:white;border:1px solid #bac5cf;border-radius:8px;padding:16px;margin:12px 0}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:12px}pre,.preview{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+pre{font:inherit;background:#eef2f5;padding:12px;max-height:60vh;overflow:auto}
+textarea{width:100%;min-height:180px;padding:12px}label{display:block;margin:12px 0}
+img{max-width:100%;height:auto}details{margin:12px 0}summary{cursor:pointer;min-height:44px}
+#notice{min-height:1.5em}#progress{font-weight:650}.renew{color:#844100}
+@media(max-width:700px){.compare{grid-template-columns:1fr}body{padding:8px}article{padding:12px}}
+</style>
+<header><h1>FPA Help review</h1><a id="screens">Screen review</a><a id="export" download>Export complete feedback</a></header>
+<p>Controlled Help review: prose comes from delivered frontend; native responses, maps, data and screenshots use synthetic conditions. Earlier feedback remains retained for owner re-comparison. No physical HAOS visual parity is claimed.</p><p id="build"></p><details><summary>Coverage and baseline limitations</summary><p id="limitations"></p></details><p id="progress"></p>
+<nav><label>Review status <select id="filter"><option>All</option><option>Unreviewed</option><option>Approved</option><option>Changes required</option><option>Rejected</option></select></label>
+<label>Screen or provider <input type="search" id="search"></label>
+<button id="previous">Previous</button><select id="entries" aria-label="Help entry"></select><button id="next">Next</button></nav>
+<p id="notice" role="status"></p><main id="content"></main>
+<script>
+const DATA=%%DATA%%;
+const query='?revision='+encodeURIComponent(DATA.revision);
+const endpoint=path=>path+query;
+document.querySelector('#screens').href=endpoint('/');
+document.querySelector('#export').href=endpoint('/help-feedback.json');
+document.querySelector('#export').addEventListener('click',()=>{
+ const url=new URL(endpoint('/help-feedback.json'),location.origin);url.searchParams.set('offset',new Date().getTimezoneOffset());document.querySelector('#export').href=url;
+});
+document.querySelector('#build').textContent='Build revision '+DATA.revision+' · Baseline '+(DATA.builds.before||'unavailable')+' · Current '+DATA.builds.after+' · Help decisions are independent from screen decisions.';
+document.querySelector('#limitations').textContent=(DATA.manifest.limitations||[]).join(' ');
+let events=[],active=null,dirty=false;
+const node=(tag,text,parent)=>{const n=document.createElement(tag);if(text!==null)n.textContent=text;parent.append(n);return n;};
+const last=id=>[...events].reverse().find(e=>e.id===id);
+const status=item=>{const e=last(item.id);return e&&e.digest===item.digest?e.decision:'Unreviewed';};
+const guard=()=>!dirty||confirm('Discard unsaved Help review edits?');
+const message=text=>document.querySelector('#notice').textContent=text;
+async function copy(text){
+ try{await navigator.clipboard.writeText(text);message('Text copied.');}
+ catch{message('Clipboard access is unavailable. Select the text and use your device’s Copy command.');}
+}
+function preview(text,parent){
+ parent.replaceChildren();
+ let list=null,listType=null;
+ for(const line of text.split('\n')){
+  const heading=/^(#{1,6})\s+(.+)$/.exec(line),bullet=/^\s*([-*]|\d+[.)])\s+(.+)$/.exec(line);
+  if(heading){list=null;node('h'+heading[1].length,heading[2],parent);}
+  else if(bullet){const type=/\d/.test(bullet[1])?'ol':'ul';if(!list||listType!==type)list=node(type,null,parent);listType=type;node('li',bullet[2],list);}
+  else{list=null;node('div',line||'\u00a0',parent);}
+ }
+}
+function draw(){
+ const all=Object.values(DATA.manifest.items),counts={Unreviewed:0,Approved:0,'Changes required':0,Rejected:0};
+ for(const item of all)counts[status(item)]++;
+ document.querySelector('#progress').textContent=all.length+' Help entries · '+Object.entries(counts).map(([k,v])=>k+' '+v).join(' · ');
+ const filtered=all.filter(item=>(document.querySelector('#filter').value==='All'||status(item)===document.querySelector('#filter').value)&&
+  (item.title+' '+item.id+' '+(item.provider||'')).toLowerCase().includes(document.querySelector('#search').value.toLowerCase()));
+ const select=document.querySelector('#entries');select.replaceChildren();
+ for(const item of filtered){const option=node('option',item.title+' — '+status(item),select);option.value=item.id;}
+ if(!filtered.some(v=>v.id===active))active=filtered[0]?.id;
+ select.value=active||'';
+ const root=document.querySelector('#content');root.replaceChildren();
+ const item=DATA.manifest.items[active];if(!item){node('p','No matching Help entries.',root);return;}
+ const event=last(item.id),article=node('article',null,root);
+ node('h2',item.title,article);node('p',item.id+' · '+(item.provider||'Shared FPA Help'),article);
+ if(item.before===null)node('p','New Help entry. Previous baseline text is unavailable.',article);
+ if(item.after===null)node('p','Current Help is missing or this scenario could not be captured.',article);
+ if(event&&event.digest!==item.digest)node('p','Help content changed. Renewed review is required. Previous comments and proposed wording are retained.',article).className='renew';
+ const compare=node('div',null,article);compare.className='compare';
+ for(const [key,label] of [['before','Previous implementation'],['after','Current implementation']]){
+  const section=node('section',null,compare);node('h3',label,section);
+  node('pre',item[key]??'Unavailable',section);
+  const button=node('button','Copy '+(key==='before'?'previous':'current')+' text',section);button.type='button';button.disabled=item[key]===null;button.onclick=()=>copy(item[key]||'');
+ }
+ const difference=node('details',null,article);node('summary','Wording changes',difference);node('pre',item.diff||'Unchanged wording.',difference);
+ const rendered=node('details',null,article);node('summary','Rendered implementation previews',rendered);
+ for(const [device,versions] of Object.entries(item.captures||{})){
+  node('h3',device,rendered);
+  const pair=node('div',null,rendered);pair.className='compare';
+  for(const [version,capture] of Object.entries(versions)){if(!capture)continue;const box=node('div',null,pair);node('p',version,box);const image=node('img',null,box);image.alt=device+' '+version+' Help';image.src=capture.path+query+'&sha256='+capture.sha256;}
+ }
+ const decisionLabel=node('label','Help decision',article),decision=node('select',null,decisionLabel);
+ for(const choice of ['Unreviewed','Approved','Changes required','Rejected'])node('option',choice,decision);
+ decision.setAttribute('aria-label','Help decision');decision.value=status(item);
+ const commentLabel=node('label','Reviewer comments',article),comment=node('textarea',null,commentLabel);comment.value=event?.comment||'';
+ const proposalLabel=node('label','Proposed replacement wording — review proposal only',article),proposal=node('textarea',null,proposalLabel);
+ proposal.value=event?.proposed||'';
+ const actions=node('div',null,article);actions.className='actions';
+ const renderedProposal=node('section',null,article);node('h3','Proposed wording preview',renderedProposal);
+ const output=node('div',null,renderedProposal);output.className='preview';preview(proposal.value,output);
+ for(const [label,version] of [['Use previous text','before'],['Use current text','after']]){
+  const button=node('button',label,actions);button.type='button';button.disabled=item[version]===null;button.onclick=()=>{if(proposal.value&&proposal.value!==(item[version]||'')&&!confirm('Replace the proposed wording in this entry?'))return;proposal.value=item[version]||'';dirty=true;preview(proposal.value,output);};
+ }
+ const copyProposal=node('button','Copy proposed wording',actions);copyProposal.onclick=()=>copy(proposal.value);
+ for(const input of [decision,comment,proposal])input.oninput=()=>{dirty=true;preview(proposal.value,output);};
+ const save=node('button','Save Help review',actions);save.onclick=async()=>{
+  save.disabled=true;
+  try{
+   const response=await fetch(endpoint('/help-decision'),{method:'POST',headers:{'Content-Type':'application/json','X-FPA-Review':DATA.token},
+    body:JSON.stringify({id:item.id,digest:item.digest,decision:decision.value,comment:comment.value,proposed:proposal.value,previous_event:event?.event||null})});
+   if(!response.ok)throw Error(await response.text());events.push(await response.json());dirty=false;message('Help review saved.');draw();
+  }catch(error){message(error.message);}finally{save.disabled=false;}
+ };
+}
+for(const id of ['filter','search'])document.querySelector('#'+id).onchange=()=>{if(guard()){dirty=false;draw();}};
+document.querySelector('#entries').onchange=event=>{if(guard()){active=event.target.value;dirty=false;draw();}else event.target.value=active;};
+for(const [id,step]of [['previous',-1],['next',1]])document.querySelector('#'+id).onclick=()=>{
+ const select=document.querySelector('#entries'),index=select.selectedIndex+step;
+ if(index>=0&&index<select.options.length&&guard()){active=select.options[index].value;dirty=false;draw();}
+};
+window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
+document.querySelector('#screens').onclick=event=>{if(!guard())event.preventDefault();else dirty=false;};
+fetch(endpoint('/help-history.json')).then(r=>{if(!r.ok)throw Error('Help decisions could not load.');return r.json();}).then(value=>{events=value;draw();}).catch(error=>message(error.message));
+</script></html>

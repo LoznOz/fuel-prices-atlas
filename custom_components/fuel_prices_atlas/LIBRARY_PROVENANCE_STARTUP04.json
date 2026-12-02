@@ -1,0 +1,356 @@
+{
+  "schema": "fpa.startup04.library-provenance.v2",
+  "source_repository": "LoznOz/fuel-prices-atlas-lib",
+  "runtime_commit": "2d70ed1c83814a927799667eaff2964798487572",
+  "metadata_version": "0.0.0",
+  "direction": "library_to_atlas",
+  "functional_evidence": [
+    "509085809601a56f2361c4242e133974e75db6ca",
+    "15a2e4268685d90ae60a50645de123f35b9c64f4"
+  ],
+  "files": [
+    {
+      "path": "__init__.py",
+      "sha256": "79b4b49e7961a5aa8d030ca73ac9049409626a83ed3ee5e89fa64eae75609ce8"
+    },
+    {
+      "path": "_native_client.py",
+      "sha256": "bdfde2e0c7ad2514b70126649c5a754653bf0233bc78b82d09fba44be6447718"
+    },
+    {
+      "path": "_validation_context.py",
+      "sha256": "78b13a028ac70a8ba157d2f640305b144c31ab0ee1e0d0b3aefa5ecad2f62919"
+    },
+    {
+      "path": "accounting_store.py",
+      "sha256": "7e77b41383dd4fb76269079cdda701f23ffabae01c7a9237e127e417f82c9eee"
+    },
+    {
+      "path": "adapter_conformance.py",
+      "sha256": "ac1a3c87793cc3cfabf002faadf960948488e69e66879ccb8cf0ce5981111f3f"
+    },
+    {
+      "path": "adapter_failures.py",
+      "sha256": "055e2111198a69b7cb3104c9e1e7e06bc482c83d23d4088028cf786ee24effa2"
+    },
+    {
+      "path": "adapters/__init__.py",
+      "sha256": "d891b6c72e5ff6d2a5979a521ae99573ee8efbf137181358d46a601aa17b7967"
+    },
+    {
+      "path": "adapters/_offline_json.py",
+      "sha256": "9467013d9e82d23624a85acf083267cdb42cfff2efdefefd14c1a7c93692cbde"
+    },
+    {
+      "path": "adapters/fuelcheck_family.py",
+      "sha256": "f88e2cb17929e81199c7c34afde1cf7be764c0ee50ea5616766ca28cf60b4f71"
+    },
+    {
+      "path": "adapters/fuelprices_qld.py",
+      "sha256": "2f4e19d6dd00d7e327309ebbe23dd8356bca3cc5e7df84947a702e09eed00497"
+    },
+    {
+      "path": "adapters/fuelwatch_wa.py",
+      "sha256": "71c0d8428bfdb5bacde405c8422ac7f520b55e0ba0f736cde3ca8b2ac2b227dc"
+    },
+    {
+      "path": "adapters/myfuel_nt.py",
+      "sha256": "1f8ec92dfac38dd3a9bc0b117fe196beead05559284dece21e4f7e01c547959a"
+    },
+    {
+      "path": "adapters/native_batch.py",
+      "sha256": "9ed8b50771743db1696dd5481dbe8b2bf87ab605334d07eb5907f48a0c7a1e07"
+    },
+    {
+      "path": "adapters/nsw_act_full.py",
+      "sha256": "a0e5b599e873c2902b514260a5dde75f09eb7d672c859fab5b2755397fad7025"
+    },
+    {
+      "path": "adapters/nsw_provisional.py",
+      "sha256": "d1836d399cbb09b5add77d31c1f493fc635e91aa503c09a085ef0dd2fc123126"
+    },
+    {
+      "path": "adapters/nsw_provisional_v2.py",
+      "sha256": "15a0930f7e0617b6511546b1407942b8c5c95a4ea5433dd06ae8344233216d7d"
+    },
+    {
+      "path": "adapters/nsw_snapshot.py",
+      "sha256": "05e8ea037e436ffc1addc2ff76b46d5715a3f4028d4ac5d73503aed05e5e7fdc"
+    },
+    {
+      "path": "adapters/servo_saver_vic.py",
+      "sha256": "40b52f6e48bcf5b70dbdb3f42506e036cf79bff6daea7781763562c1c60f6fbc"
+    },
+    {
+      "path": "adapters/servo_saver_vic_admission.py",
+      "sha256": "31d41c6c6a08d0bbbb14fc4b0024eb8cb10fff4b9431d7f4af18479613eab4ce"
+    },
+    {
+      "path": "adapters/servo_saver_vic_exact.py",
+      "sha256": "38b61c96ba8eccd3476815f978f97dbda5e476983e7bae0b14dbc1439fe27f07"
+    },
+    {
+      "path": "cached_ordering.py",
+      "sha256": "82e0fdcc264ea230d907fb40e42b7c9d0095e2342ec8db761444acaba03c7b01"
+    },
+    {
+      "path": "capabilities.py",
+      "sha256": "bf9adc832de705964bdd8d3bf54ebd8f54efb8f6dafd8b449dff1c103446c0a9"
+    },
+    {
+      "path": "checkpoint.py",
+      "sha256": "6d22b2544490dc6da40430f62c2d893ff53f4c2f04edfdfc278b510f85af581e"
+    },
+    {
+      "path": "client.py",
+      "sha256": "345e27d31d9b4dbf80f50d053c64f4b77c4ed5777f4a02b07792ac3f068e7fca"
+    },
+    {
+      "path": "configuration.py",
+      "sha256": "aa0cc4e162c6a0459233a36c09bdc585d6ebb38a6f97dcfbc20f7057a0c8c6d8"
+    },
+    {
+      "path": "contract_review.py",
+      "sha256": "851a54df9b9bada1daae5f9fbedfcbe4ea036998f3c150b6a7a81ffe942263ea"
+    },
+    {
+      "path": "coordinate_representation.py",
+      "sha256": "a1592057d622f000101a05d1a13d6825e0d9f98a4e0ba604afe81485d614e4fd"
+    },
+    {
+      "path": "core_contract.py",
+      "sha256": "57f48216838fb8ffef1fec38af03709bd5efb3981f2f46f2f72a72d10287322f"
+    },
+    {
+      "path": "coverage.py",
+      "sha256": "fefe3747611b9ae004224239dcbd49d0663a1fd2883441c3646ccdc2228cb622"
+    },
+    {
+      "path": "data/ABS_ATTRIBUTION.md",
+      "sha256": "7d5bfbf70df47f1b3892ad2632b1e150ca84dc6d5c82741a42b032734caa1504"
+    },
+    {
+      "path": "data/au_states_abs_asgs2026_100m.geojson",
+      "sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30"
+    },
+    {
+      "path": "data_policy.py",
+      "sha256": "dca7934c29d06857c0180a1afe4d4e7baa1e0840e88f3b6f46ebe3cb52e2063b"
+    },
+    {
+      "path": "exact_admission.py",
+      "sha256": "7ce1f3cec230bed249c81291b3a5a6c3325e33113074365a0e288c25afc9cbb2"
+    },
+    {
+      "path": "exact_checkpoint.py",
+      "sha256": "e9641de47732703faa00950215f2f33a232efca5761f76e64f4375bc180c39fd"
+    },
+    {
+      "path": "exact_declarations.py",
+      "sha256": "79cbab83db13d6501b4ed7f51187df14f7f5b79f2ce602a4c8812dbe24cae0ba"
+    },
+    {
+      "path": "exact_prices.py",
+      "sha256": "18a9d791d264b45c511e2dc66ef307e0d039fee4a187c271fd750021b64f0847"
+    },
+    {
+      "path": "exact_repository_store.py",
+      "sha256": "8d0872d5fe5fbc93d60e6520c924ab598a38fdb1554c7427b521fdc750a197e4"
+    },
+    {
+      "path": "exact_search.py",
+      "sha256": "952c827c1c1e77401bf49b4255946afc02ae30f4edd3da50f3167c1ee6c18155"
+    },
+    {
+      "path": "exceptions.py",
+      "sha256": "a3852780f7432be214c26b97f6b61ba9f18d65ce8cb0e82b19394aabfa2d814b"
+    },
+    {
+      "path": "favourites.py",
+      "sha256": "54295a105ab39c2603fff50e5c5ec87370a7e372b62a91a5f013db66c86c41fb"
+    },
+    {
+      "path": "fixtures.py",
+      "sha256": "cf5bcca7ef32563a2eeb6496479bd8e77ea3cf7b0d0defc70a5779e5936b055c"
+    },
+    {
+      "path": "freeze_gates.py",
+      "sha256": "736c979dd3321c21accd066eb6512ce152913243c55c8edda71d65591433a927"
+    },
+    {
+      "path": "freshness_policy.py",
+      "sha256": "b09ef426bcf73e7ffaf1b366072242aac3a1cecbe952f4969089ee95e87645d7"
+    },
+    {
+      "path": "fuelcheck_fixture.py",
+      "sha256": "9b7cd3464202217672485a9ef8ed1729c8e0bd747c1cc4c96c8b8d1f6c7702db"
+    },
+    {
+      "path": "geometry_runtime.py",
+      "sha256": "439c1777e931bc2c61e1e83179a2670336c9c23ac47fc4c4fb8c69a74c4a869f"
+    },
+    {
+      "path": "models.py",
+      "sha256": "31531c863a90a1e194d4e233cb83deed8726cc7c73ce40500524442ada1aa966"
+    },
+    {
+      "path": "monitoring_limits.py",
+      "sha256": "bc9038512923c824d90eb822fa2db7d66c0339ef5200c4c94c2c8ac289792e54"
+    },
+    {
+      "path": "national_readiness.py",
+      "sha256": "5edc3d8458996ddf9cf24b2c0b0f1e3b83429be52c05592b5577c193756546d9"
+    },
+    {
+      "path": "observability.py",
+      "sha256": "b67e6ac5375f236b217fc45c3c51bf9dff50579d6dfbb87c5d8f6b929741351d"
+    },
+    {
+      "path": "product_mapping.py",
+      "sha256": "e1f2f4ca6e537ea71cb7ac351db9549d3fea9df5d5ea23da9e7c788363eb6d7f"
+    },
+    {
+      "path": "product_normalisation.py",
+      "sha256": "d89cb512cdb1414af8cdcb1cff5c55ac466cf5f8766899493bbbe7bddc317656"
+    },
+    {
+      "path": "provider.py",
+      "sha256": "7906f8193c616f100d348b44cc4e2b5ce3adad3d37394fa8ae5c72b5b13cfb56"
+    },
+    {
+      "path": "provider_configuration.py",
+      "sha256": "afbd9d03073f6e458d6e9824e37d60326e5dfdd37b0f8e0b4a3fafd347239e76"
+    },
+    {
+      "path": "provider_evidence.py",
+      "sha256": "303f6663141c62addb954d62a3cb76f75ded54639ef810bec952990aef0a3939"
+    },
+    {
+      "path": "provider_freshness.py",
+      "sha256": "fa60621f55d2c35fd069ebc510ccd5d194fccc7cbb1ba529206a78cf8e2f2f41"
+    },
+    {
+      "path": "provider_profiles.py",
+      "sha256": "a22dc0a3a268796fdc3fead2249a041e77146f03425407e9b5d65f447a3965ca"
+    },
+    {
+      "path": "provider_readiness.py",
+      "sha256": "d4e6de923a8228c52e7e9c1fdf56f5aaf9be1435058371a492f06bd4f8b800b8"
+    },
+    {
+      "path": "provider_relevance.py",
+      "sha256": "0aea4e24c8a725a67974f50023428465f01bbafa410e52610e5b9c51ab53af4e"
+    },
+    {
+      "path": "providers/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "providers/act_fuelcheck.py",
+      "sha256": "08581507b2fffc5cfdc9ba3431f22c20b657a06701f000710f160bdb4d3ba59b"
+    },
+    {
+      "path": "providers/fuelcheck.py",
+      "sha256": "a599a2000d1806dceae4fbcd056aa92e846f5d7065847f8216885643046635e6"
+    },
+    {
+      "path": "providers/fuelcheck_family.py",
+      "sha256": "8d09639647e2e5932b7fa92d4edb0315cc4ff072d4dac6c78b9168e6ea893922"
+    },
+    {
+      "path": "providers/fuelcheck_lifecycle.py",
+      "sha256": "d5d06ced1b00ff5274fcfe37e8c84391c85623dd04febf351b286fea973c2e9b"
+    },
+    {
+      "path": "providers/nsw_tas.py",
+      "sha256": "1cf1f8c936907d2f3e10bdff9998bf3b47e726841075fb4365f6d7b97000ee73"
+    },
+    {
+      "path": "providers/qld.py",
+      "sha256": "5bef89c1bce752092568b02e29f412e8a805f64f5dd8e6df0c5aa119f9ced56d"
+    },
+    {
+      "path": "providers/sa.py",
+      "sha256": "41b366ada83a8a3be9c59b06fe78c71e267b7ba95b5e17fb153fa0ff23267800"
+    },
+    {
+      "path": "providers/safpis.py",
+      "sha256": "4434563572d070835bfda1c044028696489c2f3642d036fb1b67a9f1c3fcfb74"
+    },
+    {
+      "path": "providers/servo_saver.py",
+      "sha256": "ee8c950c00b0441f1ebbc535cbe46c7e11a79b24a0f5c3b6a0e60bb4be644117"
+    },
+    {
+      "path": "providers/vic.py",
+      "sha256": "458724d41af4123c5efced4144d15f613f74d4c356d1f45ddf2280933830c313"
+    },
+    {
+      "path": "providers/vic_snapshot.py",
+      "sha256": "59c24322308b439f24ad4a7ab769567cb6ddb16f57af3a6f7e4ec63d42300296"
+    },
+    {
+      "path": "providers/wa.py",
+      "sha256": "28ad73c53d6970d56197938d785a528a917f5e74180cdb3d678153ee85a716a0"
+    },
+    {
+      "path": "provisional_prices.py",
+      "sha256": "78f9191fbb196ae3bc86d4a336c2f91a30d22198ffeb425ca5960bd4c260792c"
+    },
+    {
+      "path": "refresh.py",
+      "sha256": "d24fc965249a6278a6654c81c5d421aaaf078c2029bcca052dfef1f5324e8c68"
+    },
+    {
+      "path": "repository.py",
+      "sha256": "68336bb4e6cf919762869fe8b320162fec01ea24f6aeaffebc5a929285e60906"
+    },
+    {
+      "path": "repository_store.py",
+      "sha256": "0dc3997195db7ecc60faf4033d342658da85a0c03b14eeb51df1cc61b87ba827"
+    },
+    {
+      "path": "search_orchestration.py",
+      "sha256": "44f04b21dd35ac21520ad2f0828c2a4043c26d58fb6e36bd669eb0db945716f7"
+    },
+    {
+      "path": "state_store.py",
+      "sha256": "cd932059e645142a6e4e3a9f544d6885a0c15e24c812c934ef28d60f8aa60cf5"
+    },
+    {
+      "path": "timezones.py",
+      "sha256": "d32ac87094ea9206b239ffa4c3d029497b9d36273c1624ec41539e0c2e604065"
+    },
+    {
+      "path": "transaction.py",
+      "sha256": "e51e8cedf130e51f68ab9bd60e899618b8399a3c573eb2b54c96360034bd02b4"
+    },
+    {
+      "path": "transport.py",
+      "sha256": "2ff0d5ca163177996391ed202e07514c3372665df8848c40be829cbb27cafd68"
+    },
+    {
+      "path": "user_naming.py",
+      "sha256": "58516c3f9a2ce9896c46c2f292126830d0714db64673195ef5b6616c203e62bf"
+    }
+  ],
+  "dependency_packages": {
+    "nsw_tas_fuel": {
+      "files": {
+        "__init__.py": "3128862ad1d903e31f1a3188f710014f683c46e6a1c76a96b808baf4684bfa05",
+        "client.py": "76a4a60fd42933c0048763722435317e40a4a0628d7787ed021252a9d23bc97c",
+        "const.py": "b9fa22f7697283885e4e29ada6a60f07017b89b0bdb763b353034a88f741dae5",
+        "diagnostics.py": "586c682fcfb125098af5319def86b7cf8dcdfce92fb8cd5ffec8611f9b882ac9",
+        "dto.py": "4740f669bfee94f823d2ef69d673df4e24fc8ece1bdcd3eeaecfe16ab4313544",
+        "LICENSE": "ece21a0e04be8e2f56f864ef1d02730e4428a94d50b49714ddf81f1fa804d073",
+        "lossless.py": "39ef5ecad755efc999d1b6da2661b7b95794580448921e5d47af3bc43b09a3b2",
+        "native_batch.py": "c1ffd95f4ec397437f2544e887c173eaf9f224af267f90445ddb40480a8721cb"
+      },
+      "ownership": "co-distributed from the same authoritative standalone repository",
+      "client_runtime_bytes_changed": false,
+      "licence": "MIT; complete original notice retained"
+    }
+  },
+  "component_owned_notices": {},
+  "scope": "Exact complete Core and native client source; original captures/history not included"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "fuel-prices-atlas-development",
+  "private": true,
+  "description": "Isolated synthetic Fuel Prices Atlas UI verification",
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

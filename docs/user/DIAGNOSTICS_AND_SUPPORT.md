@@ -1,0 +1,73 @@
+# Diagnostics and support
+
+Open **Settings → Diagnostics & support**. This reads a sanitised local snapshot;
+it does not request provider prices. Health, API activity, cache quality, automatic
+updates, environment and troubleshooting explain the current state. Expand
+Technical details for stages, accounting, HTTP results, exclusions and recovery.
+**Updates eligible from** is the earliest eligibility, not promised completion.
+
+Copy support summary copies the sanitised snapshot. Download sanitised diagnostics
+prepares JSON and text; review them before sharing. Measure cached-data performance
+runs local work only. Home Assistant logs opens the instance logs. Contextual Help
+explains the current screen. Repository documentation and Issues require access
+while private; Page not found can mean missing permission. No formal support
+service or response time is promised.
+
+## Prices unavailable or stale
+
+Check [provider setup](PROVIDERS.md), source-use conditions, Routine updates and
+usable saved-price state in **Settings → Manage sources**. Saving credentials is
+separate from validation, acquisition authority and successful publication. Updates
+OFF can still leave eligible cached prices available. A complete accepted cohort
+is required for initial NT prices; its progress survives restart. Search, location
+changes, history and support refreshes use local data and do not acquire prices.
+
+HTTP handoff, response, decoding/validation, durable storage and eligible publication
+are separate outcomes. HTTP success alone does not establish usable prices. Local
+allowance is not provider quota. Unavailable accounting is not zero. Preserve the
+last completed stage and charged evidence; do not repeatedly retry deterministic
+permission, validation or integrity failures. Independently eligible sources can
+remain useful while another source is held. Delayed/historical/stale data does not
+confirm **Live pump price & availability**.
+
+## Issues and notifications
+
+The Home bell appears for unresolved issues. Select it for cause, impact and next
+action. Acknowledge, Dismiss and Remind later change review preferences; they do
+not resolve a source fault. Administrators can configure native notifications and
+no repeat/hourly/daily reminders. Ordinary scheduled waits, disabled updates,
+initial catalogue discovery and routine name/brand changes are not faults.
+
+**Stats → Provider API activity** is administrator-only and loaded on demand.
+It distinguishes reservations, recorded responses and successful publications.
+Refreshing this saved activity makes no provider request. Detailed accounting and
+safe startup-stage facts remain in technical diagnostics/logs. Outstanding work is
+not a proven deadlock; coroutine cancellation does not establish worker completion.
+Keep essential storage/privacy guards enabled when investigating startup failures.
+
+## Saved station associations
+
+A circled N opens previous/current station metadata and detection date. Visibility
+defaults to 30 days and is HA-user/browser scoped; 0 means Off. It is informational,
+not proof of physical rebranding. If an association needs review, FPA retains the
+favourite and history and provides one actionable notification. Administrators use
+**Settings → Favourites → Review station associations** to inspect local evidence
+and explicitly confirm continuity. An ended earlier episode needs a separate
+favourite for a new outlet; histories are never silently combined.
+
+The review uses local records and clears no acquisition hold. Corrupt/unsupported
+identity storage blocks mutations and preserves evidence. Eligible source data
+still has independent rights/expiry checks. Follow [backup/recovery](SETTINGS_BACKUP.md)
+and [code rollback](INSTALLATION.md#update-restart-and-rollback); never delete or
+rewind provider journals or accounting to resolve a display problem.
+
+## Report a problem
+
+Check [existing GitHub Issues](https://github.com/LoznOz/fuel-prices-atlas/issues).
+Include FPA/Core versions, installation type, browser/Companion version for UI
+problems, reproduction steps, expected/actual outcome and a reviewed sanitised
+summary. Describe the last successful stage and whether acquisition is disabled.
+Do not post credentials, tokens, private locations, station/account identifiers,
+provider response bodies, private correspondence or backups. Crop/redact personal
+information from screenshots. Issue reporting does not authorise provider calls.
+For entity attributes see the [entity reference](../HA_ENTITY_REFERENCE.md).

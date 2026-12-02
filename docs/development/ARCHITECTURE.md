@@ -1,0 +1,88 @@
+# Atlas integration architecture and contributor guide
+
+Fuel Prices Atlas integrates independently maintained shared Python functionality
+with Home Assistant. The integration domain is `fuel_prices_atlas`. The standalone
+library is functional authority; the integration bundles a reviewed complete copy
+under `_vendor/fuelpricesau`. Users need no private repository access. Historical
+`src/fuelpricesau` is retained reference source, not the integration test target.
+Do not migrate domains, rekey entities or change contracts as incidental cleanup.
+
+## Integrated development lifecycle
+
+Start from verified main or an approved exact source pin. Record requirements,
+impact, actual acceptance artifact and proportionate checks before implementation.
+Maintain code, tests, requirements, documentation and provenance together. Local
+offline development, guarded private checkpoints, approved main promotion and
+external distribution are distinct stages. Apply [MAINTAINING](../../MAINTAINING.md),
+[engineering verification](../decisions/FPA_ENGINEERING_WORKING_AGREEMENT_2026-11-03.md),
+[release management](MARKETPLACE_RELEASE.md) and [housekeeping](HOUSEKEEPING.md).
+
+### Responsibility and approval matrix
+
+| Activity | Required authority |
+| --- | --- |
+| Offline implementation and private development checks/checkpoints | Approved task scope, destination/privacy guard and source-bound checks |
+| Material contract, identity or architecture change | Explicit decision before implementation |
+| Protected main promotion | Exact candidate and target approval |
+| Visibility, permissions/protection, history changes, tags/releases, external trials | Separate explicit approval for each applicable action |
+| Provider calls, credential handling or production HAOS | Separately bounded operational authority |
+| Scratch cleanup | Registered, classified, reproducible, stopped consumers and matching dry-run digest |
+| Historical worktree/environment/recovery retirement | Separate exact-scope approval; unresolved holds remain |
+
+## Provider-neutral boundaries
+
+Connector metadata owns country, coverage, credential labels, source conditions,
+freshness and supported setup. Shared orchestration consumes it without regional
+presentation branches. Country selection means desired fuel-price country, never
+Home/IP/device restriction. FuelCheck NSW/ACT/TAS shares one connection/accounting.
+Saving access details, validation, agreement, acquisition authority, enabled
+updates and usable prices are distinct. Unknown reuse rights do not default to
+unrestricted permission. No search, map selection or Help action calls providers.
+
+Core uses exact canonical fuels, eligibility and ranking over retained local data.
+Fixed Home and client-specific current/saved/temporary origins coexist. Denied,
+stale, inaccurate or unavailable GPS falls back to manual map selection. Directions
+use verified destinations with official HTTPS URLs and no FPA journey origin.
+Shared HA sensors retain fixed monitoring origins; client search does not move them.
+Format at presentation boundaries using effective HA locale/timezone; retain raw
+aware timestamps/UTC calculations and distinguish source, acquisition and effective
+times. Delayed/stale data does not confirm Live pump price & availability.
+
+## Identity, persistence and recovery
+
+Use [shared identity contracts](FPA_IDENTITY_01_IMPLEMENTATION.md), versioned
+[coordinate representation](../decisions/FPA_COORDINATE_REPRESENTATION_01.md),
+[provider validation](../requirements/PROVIDER_VALIDATION_AND_RECONCILIATION.md)
+and the [entity reference](../HA_ENTITY_REFERENCE.md). Mutable prices, fuels,
+availability, names and brands are not station equality gates. Retain native
+provenance, aliases, favourite IDs and independent history; ambiguity requires
+review, not silent merging. Feed absence alone does not retire a station.
+
+Storage transitions require validation, atomic write/readback, crash-consistent
+journal/publication and idempotent replay. Count attempted operations truthfully;
+local allowance is not government quota telemetry. Never rewind immutable charges
+for rollback. Separate transient transport failures from deterministic software,
+permission and validation defects. Preserve eligible data and bound safe retries.
+
+Generation-scoped validation reuse is synchronous and thread/task owned. It clears
+on completion, error and cancellation; copied or expired scopes cannot confer
+trust. Reuse decoder-minted immutable documents only with exact source cohort and
+typed fields. Rights, namespace/metadata, freshness, publication ownership and
+accounting are rechecked. Original bytes and integrity anchors remain authoritative.
+No trust assertion, new cache or schema is persisted.
+
+## Assurance and current limitations
+
+Test overlapping refreshes, owner replacement/unload, late results, interrupted
+storage/publication, corrupt/newer/partial data, retry classification and provider
+limits. Diagnostics preserve completed stage and safe correlated facts independently
+of UI readiness; cancellation does not prove a worker stopped. Resilient reporting
+must not weaken essential integrity/compliance gates. Retain deterministic work,
+resource and independent-library checks; disclose unmeasured real-load risks.
+
+The [engineering register](FPA_STARTUP_03_DEFERRED.md) tracks unresolved findings.
+Historical installation/delivery narratives and private evidence are maintained
+outside the proposed public tree; Git history is preserved and independently
+requires disclosure clearance. Current user guidance describes accepted Dev76;
+targeted physical correction acceptance is not exhaustive device/provider or
+actual Marketplace-installation acceptance. See [distribution preparation](PUBLICATION.md).

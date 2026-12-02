@@ -1,0 +1,6 @@
+# Review ownership; enforcement also requires approved repository protection.
+* @LoznOz
+/.github/ @LoznOz
+/tools/engineering/ @LoznOz
+/engineering/ @LoznOz
+/custom_components/fuel_prices_atlas/_vendor/ @LoznOz

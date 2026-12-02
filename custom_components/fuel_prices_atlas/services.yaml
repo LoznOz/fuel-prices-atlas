@@ -1,0 +1,60 @@
+configure_development_snapshot:
+  name: Configure offline development snapshot
+  description: Change the local review of an explicitly configured offline snapshot.
+  fields:
+    mode:
+      name: Presentation mode
+      description: Use historical or current eligibility for the offline review.
+      selector:
+        select:
+          options:
+            - historical
+            - current
+    fresh_seconds:
+      name: Fresh for
+      description: Age in seconds within which the acquisition cache is fresh.
+      selector:
+        number:
+          min: 0
+          max: 31536000
+          mode: box
+    expire_seconds:
+      name: Expire after
+      description: Age in seconds after which the acquisition cache is expired.
+      selector:
+        number:
+          min: 1
+          max: 31536000
+          mode: box
+    historical_as_of:
+      name: Historical instant
+      description: An ISO 8601 instant including its time zone.
+      selector:
+        text:
+    latitude:
+      name: Latitude
+      selector:
+        number:
+          min: -90
+          max: 90
+          step: any
+          mode: box
+    longitude:
+      name: Longitude
+      selector:
+        number:
+          min: -180
+          max: 180
+          step: any
+          mode: box
+    radius_km:
+      name: Radius in kilometres
+      selector:
+        number:
+          min: 0
+          max: 1000
+          step: any
+          mode: box
+reload_development_snapshot:
+  name: Reload offline development snapshot
+  description: Reopen the explicitly configured local snapshot without a provider request.

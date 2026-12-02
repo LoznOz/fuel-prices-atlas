@@ -1,0 +1,13 @@
+{
+  "schema": "fpa.offline-beta.v1",
+  "version": "0.2.0b2",
+  "mode": "sealed_snapshot_only",
+  "minimum_python": "3.14.2",
+  "source": "servo_saver_vic_sealed_v1",
+  "live_provider_registration": false,
+  "external_requirements": [],
+  "storage_platforms": [
+    "Windows",
+    "Linux (native verification outstanding)"
+  ]
+}

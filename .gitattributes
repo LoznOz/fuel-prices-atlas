@@ -1,0 +1,4 @@
+# Preserve the sealed application's exact bytes in Windows/Linux checkouts.
+/custom_components/fuel_prices_au/** -text
+/custom_components/fuel_prices_atlas/** -text
+/src/fuelpricesau/adapters/fuelwatch_wa.py -text

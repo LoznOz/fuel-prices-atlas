@@ -1,0 +1,50 @@
+{
+  "master_sha256": "10bbd7370ca3650f183161e3d299a8f0ca6fdb18c3fdb0aee5bc50f1761cc5c4",
+  "method": "Aspect-preserving RGBA Lanczos thumbnails; no cropping, recolouring or background",
+  "assets": {
+    "icon.png": {
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "c1f7753012b0b7feddca91d10e12a500d2754ee8729b750b9fec179ef06a4b94",
+      "alpha_extrema": [
+        0,
+        255
+      ]
+    },
+    "icon@2x.png": {
+      "size": [
+        512,
+        512
+      ],
+      "sha256": "dd3be13739e1d7a1428a6dff5b3a9acb4c460179ead6f9c209a79a76027b1e9d",
+      "alpha_extrema": [
+        0,
+        255
+      ]
+    },
+    "panel.png": {
+      "size": [
+        128,
+        128
+      ],
+      "sha256": "b60331bf7a2f2922f32d05f3fa7a48c027d7dfe5597ffbe1b911d9039abe4b81",
+      "alpha_extrema": [
+        0,
+        255
+      ]
+    },
+    "icon-small.png": {
+      "size": [
+        64,
+        64
+      ],
+      "sha256": "e6cdc31ea00fee5f1a4a54262ea030c95e05fdd359431f6c6510ea3e308a3eed",
+      "alpha_extrema": [
+        0,
+        255
+      ]
+    }
+  }
+}

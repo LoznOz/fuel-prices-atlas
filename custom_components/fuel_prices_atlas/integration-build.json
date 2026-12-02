@@ -1,0 +1,300 @@
+{
+  "implementation": "nsw-tas-fuel-api-client 0.0.2 + FPA integration revision 2 (vendored, not an upstream release)",
+  "base_manifest": "RECONCILIATION.json native_base.native_python_files",
+  "native_base_sha256": {
+    "__init__.py": "3128862ad1d903e31f1a3188f710014f683c46e6a1c76a96b808baf4684bfa05",
+    "client.py": "7817a281a96f81a7b93cd90f1d54f7d90045d09bacf2118e99f0079fd266d134",
+    "const.py": "b9fa22f7697283885e4e29ada6a60f07017b89b0bdb763b353034a88f741dae5",
+    "diagnostics.py": "586c682fcfb125098af5319def86b7cf8dcdfce92fb8cd5ffec8611f9b882ac9",
+    "dto.py": "4740f669bfee94f823d2ef69d673df4e24fc8ece1bdcd3eeaecfe16ab4313544",
+    "LICENSE": "ece21a0e04be8e2f56f864ef1d02730e4428a94d50b49714ddf81f1fa804d073",
+    "lossless.py": "39ef5ecad755efc999d1b6da2661b7b95794580448921e5d47af3bc43b09a3b2",
+    "native_batch.py": "c1ffd95f4ec397437f2544e887c173eaf9f224af267f90445ddb40480a8721cb"
+  },
+  "native_packaged_client_sha256": "76a4a60fd42933c0048763722435317e40a4a0628d7787ed021252a9d23bc97c",
+  "changes": [
+    "guarded public full-document/full-batch/OAuth boundary",
+    "single durable pre-dispatch owner",
+    "no retry/redirect",
+    "monotonic token expiry",
+    "absolute native acquisition validation",
+    "runtime-only credential replacement"
+  ],
+  "requirements": [
+    "tzdata==2026.5"
+  ],
+  "tested_ha": "2026.10.4",
+  "minimum_python": "3.14.2",
+  "sealed_component_marker": {
+    "file": "beta-release.json",
+    "version": "0.2.0b2",
+    "purpose": "inherited compatibility marker for the sealed VIC branch, not the consolidated release version"
+  },
+  "default_acquisition": "disabled; separate confirmed private budget and operator grant required",
+  "release_version": "0.2.0b3.dev76",
+  "dev62_verification": {
+    "baseline_version": "0.2.0b3.dev61+cpuux1",
+    "package_purpose": "owner-approved physical HAOS verification only",
+    "tested_home_assistant_core": "2026.10.4",
+    "integration_domain": "fuel_prices_atlas",
+    "portable_settings_format": "fpa.settings version 1 YAML",
+    "configuration_and_storage_identifiers_changed": false
+  },
+  "base_dev10_zip_sha256": "41c05933e275b4b876b8fed735d756704d06c0cc230ae7c5aff75467e9389c63",
+  "provider_profiles": {
+    "fuelcheck": "fuelcheck.consumer-v2.family.provisional/v1",
+    "QLD": "qld.direct-out.catalogue-provisional-decimilli-aud.v3",
+    "VIC": "servo-saver-vic.partial-snapshot-admission/v1",
+    "WA": "fuelwatch.metro.daily-price.v1"
+  },
+  "independent_storage_schema": "fpa.provider.*.v1",
+  "government_access_in_this_task": false,
+  "acceptance": "WA operational development candidate based on Dev65 identity3. WA updates default off and require explicit activation after confirmation. Physical HAOS acceptance is separate.",
+  "base_dev11_zip_sha256": "0090889944ed6a6be95ceb2fb5eeb716ab8b67e2756565bb0bbba54c1c2fc6c3",
+  "qld_authority_review": "24 October genuine Brands/Fuels wrappers; exact catalogue terms; official CSV denomination corroborates provisional Direct API scaling; archived acquisition unchanged",
+  "qld_u91_compatibility": {
+    "profile": "qld.unleaded-u91.provisional.v1",
+    "scope": "consumer-only; exact supplied FuelId 2 / Unleaded; no adapter canonical authority",
+    "basis": "ACCC 2012 section 7.2 p85 and 6 March 2026 petrol terminology; QLD API RON undeclared"
+  },
+  "ha_owned_dependency": {
+    "aiohttp": "HA 2026.10.4 supplies 3.14.5; integration never pins or downgrades it",
+    "observed_python": "3.14.8",
+    "observed_tzdata": "2026.5",
+    "acceptance": "offline Windows tests; no HAOS runtime claim"
+  },
+  "base_dev12_zip_sha256": "c731335e58337d3bbca35220620dcf2ccfe8cd2a526e4126f38e8dad6f94c1d7",
+  "local_installation": "FPA-LOCAL-HA-READY-01: native credential save, explicit immutable NSW/QLD grants, HAOS private storage",
+  "target_ha": "2026.10.4",
+  "target_python": "3.14.8",
+  "startup_fix": "Cold imports run at component import in HA import executor; POSIX capability metadata unwraps HA instrumentation without bypassing instrumented I/O; native component setup precedes normal flows; stage/category/frame-only failures",
+  "ux_correction": "Dedicated native connection-setup menu, complete help labels, managed setup routing before historical previews, provider credential copy, completion messages and identity-preserving default titles.",
+  "qld_compliance": {
+    "milestone": "FPA-QLD-COMPLIANCE-ACTIVATION-01",
+    "default": "hold; no implicit notice year, review or live clearance",
+    "baseline": "verified provider-UX source candidate derived from accepted dev17",
+    "runtime_slice": "QLD only; all-provider C-288 requirement retained",
+    "policy": "Personal/non-commercial own-installation use; software licence unchanged"
+  },
+  "ui_candidate": {
+    "task": "FPA-UI-BRANDING-V1",
+    "base_component_version": "0.2.0b3.dev27+atlas1",
+    "base_zip_sha256": "3103152e4fe8b279c2a4423a1332ef495a1430e08f0e28570cba25da5282d21b",
+    "branding_master_sha256": "10bbd7370ca3650f183161e3d299a8f0ca6fdb18c3fdb0aee5bc50f1761cc5c4",
+    "query_extension": {
+      "file": "_vendor/fuelpricesau/cached_ordering.py",
+      "base_sha256": "24667711d2b5936dfc07c87a7533137f9afa788b38de5329fc8447503d8f3979",
+      "candidate_sha256": "82e0fdcc264ea230d907fb40e42b7c9d0095e2342ec8db761444acaba03c7b01",
+      "change": "Optional nonnegative offset after unchanged shared Core sort; response limit remains 1..100. Legacy offset defaults to zero."
+    },
+    "price_basis": "AUD/L labels the existing normalized calculation basis, not an assertion that raw provider units are verified.",
+    "acquisition_accounting_config_flow": "Byte-identical to sealed base; no new live authority",
+    "hosting_brand_registration": "Local panel assets only; no HACS or HA brands registration claimed"
+  },
+  "ui_refinement": {
+    "base_commit": "1f08b5dde1bce8c6e141095c1e41b4e77a449bad",
+    "previous_version": "0.2.0b3.dev27+atlas1",
+    "notice_review": "UI-NOTICE-REVIEW-01; presentation only; no provider activation clearance",
+    "native_iOS_navigation": "Pending physical-device acceptance; compact fallback preserved",
+    "inherited_provenance": "Nine inherited Core overrides. See CORE_PROVENANCE.json for historical and packaged hashes; this does not establish upstream equivalence."
+  },
+  "mobile_location": {
+    "base_commit": "c8040abbe9545895a6b13b0388f42ab5831a5f98",
+    "base_version": "0.2.0b3.dev27+atlas1",
+    "mechanism": "User-initiated one-shot W3C Geolocation; request-local authenticated cache search",
+    "physical_devices": "NOT TESTED: iOS and Android acceptance required",
+    "persistence": "No device-coordinate persistence, background tracking or provider acquisition",
+    "usability_review": {
+      "base_commit": "a54af3c9352445ed655ef9ff234a39fd508904f2",
+      "fix_expiry": "60 seconds for queries; coordinate-free previous comparison retained in foreground session only",
+      "accuracy": "Half selected radius; explicit high-accuracy retry hint, no automatic escalation",
+      "physical_iOS_Android": "PENDING"
+    }
+  },
+  "consolidated_candidate": {
+    "task": "FPA-INTEGRATION-01",
+    "base_commit": "09eefa6694e91e5b0690b8100b057c5db496efeb",
+    "ui_branding_commit": "c8040abbe9545895a6b13b0388f42ab5831a5f98",
+    "qld_import_commit": "d2ad20e7f3ef1c9dc0406d7e47d100170a256b75",
+    "strategy": "Direct descendant branch; no ZIP overlay or redundant cherry-picks",
+    "qld_normalization": "Provisional; FPA-QLD-DATA-VALIDATION-01 review required; no mapping corrections in this change",
+    "inherited_provenance_discrepancies": 9,
+    "navigation": "C-290; destination-only official HTTPS links; user/server/tab-client app preferences",
+    "provider_requests": 0,
+    "HAOS_modified": false
+  },
+  "navigation_ux": {
+    "task": "FPA-NAVIGATION-UX-02",
+    "base_version": "0.2.0b3.dev27+atlas1",
+    "chooser": "Navigate with; explicit Remember my choice on Open; Cancel saves nothing",
+    "storage": "Existing server/user/tab-client isolation; secure context and Web Locks required; specific fallback reasons",
+    "results_toolbar": "Nearest/Cheapest first; matching-station count below on mobile",
+    "physical_mobile_acceptance": "PENDING; operator reports all three desktop destinations correct in integration1"
+  },
+  "station_details_ux": {
+    "task": "FPA-STATION-DETAILS-UX-01",
+    "combined_with": [
+      "FPA-NAVIGATION-UX-02",
+      "FPA-UI-RESULTS-TOOLBAR-01"
+    ],
+    "ordinary_details": "Concise station facts; one card Directions action; optional closed technical disclosure",
+    "compulsory_source_metadata": "Expanded with corresponding notices in the same result collection; per-card fallback retained",
+    "backend_source_records_accounting_unchanged": true,
+    "physical_iOS_VoiceOver": "NOT RUN; focused offline viewport/keyboard/accessibility structure checks only"
+  },
+  "section_navigation": {
+    "task": "FPA-UI-NAVIGATION-02",
+    "base_version": "0.2.0b3.dev27+atlas1",
+    "behaviour": "Landing tiles; compact in-FPA Back; shared section browser/WebView history; mounted Find Fuel state",
+    "physical_Companion_and_screen_reader_acceptance": "PENDING; offline simulated layouts and accessibility structure only"
+  },
+  "my_locations_ux": {
+    "task": "FPA-MY-LOCATIONS-UX-01",
+    "base_version": "0.2.0b3.dev27+atlas1",
+    "storage": "Existing native owner saved_location subentries only; request-time projection",
+    "management": "Native Add/Reconfigure/Rename/Delete guidance; no undocumented workflow URL",
+    "public_reference_origins": "Preserved unchanged, explicitly classified separately from saved places"
+  },
+  "my_locations_ux_02": {
+    "task": "FPA-MY-LOCATIONS-UX-02",
+    "baseline": "0.2.0b3.dev27+atlas1",
+    "acceptance": "Offline candidate only; native HA and installed device acceptance PENDING"
+  },
+  "integration7": {
+    "baseline_zip_sha256": "42df0718ce3c5271b9cd8e5085621c2156fe40c3bcdc436d8f676bc3887835e8",
+    "scope": "Fuel overview and exact renderer handoff patch; backend and protected controls unchanged",
+    "api_usage_limits": "INCLUDED; approved read-only reservation history, deliberately ported",
+    "physical_acceptance": "PENDING"
+  },
+  "qld_startup_ux_01": {
+    "baseline": "0.2.0b3.dev27+atlas1",
+    "offline_candidate": true,
+    "installed": false
+  },
+  "findfuel_header_ux_01": {
+    "baseline": "0.2.0b3.dev27+atlas1",
+    "includes": "FPA-QLD-STARTUP-UX-01",
+    "offline_candidate": true
+  },
+  "historical_sealed_candidate_successor": {
+    "baseline_sha256": "55b61c878e4be68298d79c0f07b4d6c9154fee53e9ab76936367d8d0616352b4",
+    "admission_policy": "unchanged",
+    "live_acceptance": "pending"
+  },
+  "execution_boundary_correction": {
+    "version": "0.2.0b3.dev46+availability1",
+    "semantic_scope": "execution placement and recheck of existing authority; no new grants, accounting resets, admission or retry policy change",
+    "files": {
+      "_vendor/nsw_tas_fuel/client.py": {
+        "baseline_sha256": "8928ff22b5f9a3732c858aaf92f08f06819a3496eb6c80d16f12dc82fce8435a",
+        "candidate_sha256": "76a4a60fd42933c0048763722435317e40a4a0628d7787ed021252a9d23bc97c"
+      },
+      "_vendor/fuelpricesau/providers/fuelcheck_family.py": {
+        "baseline_sha256": "95122016fdb196b42960980c3cf32e435cf125adba2287eefc1f6bb1fb766cd4",
+        "candidate_sha256": "922fdd3798ee131c8b3f2251cbd9930f9c74bb765325a46ffcd081a4e014b9b3"
+      }
+    }
+  },
+  "consumer_ux": {
+    "baseline": "0.2.0b3.dev46+availability1",
+    "version": "0.2.0b3.dev47+ux1",
+    "scope": "unified eligible cached results, delayed capability presentation, geographic status and native location UX; no acquisition policy or legacy deadline exception"
+  },
+  "consolidated_successor": {
+    "baseline": "0.2.0b3.dev47+ux1",
+    "version": "0.2.0b3.dev48+atlas1",
+    "scope": "UI-01\u00e2\u20ac\u201c15, FPA-ARCH-01 cache-only monitors/history/statistics and dormant WA connection; no historical VIC exception or live WA clearance"
+  },
+  "vic01": {
+    "version": "0.2.0b3.dev49+vic1",
+    "baseline": "0.2.0b3.dev48+atlas1",
+    "scope": "Safe partial VIC admission and bounded replay diagnostics; original accounting and Core preserved"
+  },
+  "runtime_stabilisation": {
+    "version": "0.2.0b3.dev50+stability1",
+    "baseline": "0.2.0b3.dev49+vic1",
+    "scope": "Monitor dispatch and unload, per-evaluation permission checks, owner setup timings and idempotent frontend registration"
+  },
+  "vic_reliability": {
+    "version": "0.2.0b3.dev51+vicrecovery1",
+    "baseline": "0.2.0b3.dev50+stability1",
+    "scope": "VIC-only request lifecycle evidence and bounded recovery"
+  },
+  "vic_prevention": {
+    "version": "0.2.0b3.dev52+vicprevent1",
+    "baseline": "0.2.0b3.dev51+vicrecovery1",
+    "scope": "VIC ownership, EOF durability and incident prevention"
+  },
+  "provider_review_repair": {
+    "version": "0.2.0b3.dev53+review1",
+    "baseline": "0.2.0b3.dev52+vicprevent1",
+    "scope": "Equivalent native acknowledgement renewal, safe configuration failure evidence and startup timings"
+  },
+  "vic_acceptance": {
+    "version": "0.2.0b3.dev54+vicaccept1",
+    "baseline": "0.2.0b3.dev53+review1",
+    "accepted_recovery_commit": "70523b1",
+    "scope": "Exact VIC station-join admission, expiry and bounded recovery. WA remains disabled."
+  },
+  "ui_consolidation": {
+    "version": "0.2.0b3.dev55+ui1",
+    "baseline": "0.2.0b3.dev54+vicaccept1",
+    "scope": "Responsive station cards, paging, Help, attribution, location entry points and saved-source status."
+  },
+  "station_card_ui": {
+    "version": "0.2.0b3.dev56+ui2",
+    "baseline_commit": "f73eb4b",
+    "scope": "Compact cards, shared cached search and expiry-aware refresh."
+  },
+  "locations_ui": {
+    "version": "0.2.0b3.dev57+locations1",
+    "baseline_commit": "8eaad323550b24fda47c5390f3fb33db09cf92ab",
+    "scope": "HA dashboard return, Locations, local HTTP Home fallback and retained station search controls."
+  },
+  "ux_consolidation": {
+    "version": "0.2.0b3.dev59+ux2",
+    "baseline_commit": "9ff797570979dd27535604bead07091e377c738a",
+    "scope": "Shared card layout, Settings, Favourites, Stats, contextual Help and temporary map selection. Offline verification only."
+  },
+  "cpu_lifecycle_correction": {
+    "version": "0.2.0b3.dev60+cpu1",
+    "baseline_commit": "07d5fde66d87cb021b013f4fb333d449da486369",
+    "baseline_version": "0.2.0b3.dev59+ux2",
+    "scope": "Bounded immutable consumer preparation, required monitor projections, and OneGov disabled/unloaded dispatch and late-publication guards.",
+    "storage_migration": false,
+    "entity_identity_change": false,
+    "live_provider_requests": false,
+    "physical_haos_acceptance": "pending owner-controlled testing",
+    "resource_followups": "Geographic scope, boundary memory, journal replay, legacy signals and further jurisdiction controls are deferred."
+  },
+  "dev63_review": {
+    "baseline_version": "0.2.0b3.dev62+verification1",
+    "storage_schema_changed": false,
+    "integration_domain_changed": false,
+    "native_entity_identities_changed": false,
+    "portable_settings_format": "fpa.settings version 1 YAML with optional nonsecret request_safety",
+    "production_journal_replay_changed": false
+  },
+  "dev72_final": {
+    "version": "0.2.0b3.dev72+nt1",
+    "checkpoint": "ab41991",
+    "provider": "MyFuel NT current only",
+    "physical_haos_acceptance": "pending",
+    "provider_requests_made_during_verification": false
+  },
+  "dev72_nt_acceptance_correction": {
+    "version": "0.2.0b3.dev72+nt2",
+    "baseline": "0.2.0b3.dev72+nt1",
+    "physical_haos_acceptance": "failed_pending",
+    "provider_requests_made_during_verification": false
+  },
+  "startup04_source_recovery": {
+    "status": "candidate; native and release gates pending",
+    "scope": "approved functionality recovery, independent client dependency correction and cancelled owner cache cleanup",
+    "provider_requests_authorised": false,
+    "production_installation_authorised": false,
+    "library_repository": "LoznOz/fuel-prices-atlas-lib",
+    "library_runtime_commit": "2d70ed1c83814a927799667eaff2964798487572",
+    "co_distributed_client_unchanged": true
+  }
+}

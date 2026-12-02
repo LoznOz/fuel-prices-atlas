@@ -1,0 +1,193 @@
+"""Offline policy witnesses; these never claim native syscall/Core execution."""
+import ast
+from hashlib import sha256
+import importlib.util
+import json
+from pathlib import Path
+import pytest
+import sys
+from tools.engineering.gates import canonical,code_fingerprint,digest,fixture_fingerprint
+
+ROOT=Path(__file__).resolve().parents[2]
+CI=ROOT/'tools/startup04_ci'
+
+def module(name):
+    spec=importlib.util.spec_from_file_location(name,CI/(name+'.py'))
+    result=importlib.util.module_from_spec(spec);spec.loader.exec_module(result);return result
+
+@pytest.mark.parametrize('address', [('127.0.0.1',8123),('::1',8123),('localhost',1)])
+def test_guard_accepts_only_explicit_loopback(address):assert module('native_guard').loopback(address)
+
+@pytest.mark.parametrize('address',[('192.0.2.1',443),('provider.invalid',443),('',0),'abstract-socket',None,()])
+def test_guard_rejects_external_or_ambiguous_host(address):assert not module('native_guard').loopback(address)
+
+def test_native_scripts_parse_without_execution():
+    for source in CI.glob('*.py'):ast.parse(source.read_text(),filename=str(source))
+
+@pytest.mark.parametrize('requirement',['synthetic==1.0','synthetic>=1.0','synthetic @ https://example.invalid/body'])
+def test_native_dependency_preparation_uses_declared_closure_and_pins(tmp_path,requirement):
+    core=tmp_path/'core';core.mkdir();defaults={'CORE_INTEGRATIONS':{'base'},'DEFAULT_INTEGRATIONS':{'default'}}
+    for domain,deps,requirements in [('base',['shared'],[]),('default',['shared'],[]),('shared',[],[requirement]),('sensor',[],[]),('hassio',[],[])]:
+        path=core/'components'/domain;path.mkdir(parents=True)
+        (path/'manifest.json').write_text(json.dumps({'domain':domain,'dependencies':deps,'after_dependencies':['unused'],'requirements':requirements}))
+    component=tmp_path/'atlas/custom_components/fuel_prices_atlas';component.mkdir(parents=True)
+    (component/'manifest.json').write_text(json.dumps({'dependencies':['base'],'requirements':[]}))
+    helper=module('prepare_dependencies')
+    if requirement=='synthetic==1.0':
+        domains,pins=helper.requirements(tmp_path/'atlas',core,defaults)
+        assert domains==['base','default','hassio','sensor','shared'] and pins==[requirement]
+    else:
+        with pytest.raises(AssertionError):helper.requirements(tmp_path/'atlas',core,defaults)
+
+@pytest.mark.parametrize('fault',[None,'privileged','wrong-binary','changed-binary'])
+def test_core_processor_preparation_is_trusted_and_not_a_runtime_grant(monkeypatch,fault):
+    from types import SimpleNamespace
+    helper=module('core_prerequisites');calls=[]
+    monkeypatch.setattr(helper,'sys',SimpleNamespace(platform='linux'))
+    monkeypatch.setattr(helper,'os',SimpleNamespace(geteuid=lambda:0 if fault=='privileged' else 1000,getuid=lambda:1000))
+    monkeypatch.setattr(helper.shutil,'which',lambda name:'/bin/sh' if fault=='wrong-binary' else '/usr/bin/uname')
+    def trusted(name):
+        calls.append(name)
+        return ({'identity':len(calls) if fault=='changed-binary' else 1},b'ELF')
+    monkeypatch.setitem(sys.modules,'native_lookup',SimpleNamespace(trusted_file=trusted))
+    probes=[];monkeypatch.setattr(helper.platform,'processor',lambda:probes.append('read-only metadata'))
+    if fault:
+        with pytest.raises(RuntimeError):helper.warm_processor()
+    else:
+        helper.warm_processor();assert probes==['read-only metadata'] and calls==['/usr/bin/uname']*2
+    assert 'verification=True' not in (CI/'core_worker.py').read_text()
+
+def test_native_http_fixture_uses_a_real_port_accepted_by_core_schema():
+    import probatio
+    with pytest.raises(probatio.Invalid):probatio.Port()(0)
+    port=module('core_prerequisites').loopback_port()
+    assert probatio.Port()(port)==port
+
+def test_retained_dev36_discovery_guard_has_exact_recorded_bytes():
+    provenance=json.loads((CI/'DEV36_REUSE.json').read_text())
+    assert sha256((CI/'native_lookup.py').read_bytes()).hexdigest()==provenance['sha256']
+
+def test_unix_socket_traversal_cannot_escape_synthetic_home(tmp_path):
+    home=tmp_path/'home';home.mkdir();guard=module('native_guard')
+    assert guard.local_unix(str(home/'core.sock'),home)
+    assert not guard.local_unix(str(home/'..'/'external.sock'),home)
+    assert not guard.local_unix('relative.sock',home)
+    assert not guard.local_unix('\0abstract',home)
+
+def test_verification_process_grant_is_narrow_and_not_a_shell_escape():
+    guard=module('native_guard')
+    assert guard.verification_process('subprocess.Popen',(sys.executable,))
+    assert not guard.verification_process('os.system',(sys.executable,))
+    assert not guard.verification_process('subprocess.Popen',('/bin/sh',))
+    assert not guard.verification_process('os.posix_spawn',(sys.executable,))
+
+def test_network_namespace_verification_parses_json_not_spacing():
+    coordinator=module('run_linux')
+    assert coordinator.isolated_links('[{"ifname":"lo"}]')
+    assert coordinator.isolated_links('[{ "ifname" : "lo" }]')
+    with pytest.raises(AssertionError):coordinator.isolated_links('[{"ifname":"lo"},{"ifname":"eth0"}]')
+
+def test_child_failure_summary_does_not_emit_input_or_exception_values(tmp_path):
+    from types import SimpleNamespace
+    (tmp_path/'library.xml').write_text('<testsuites><testsuite><testcase name="synthetic" classname="test_safe"><failure message="PRIVATE INPUT">SECRET\nPRIVATE/safe.py:17: ValueError</failure></testcase></testsuite></testsuites>')
+    module('run_linux').child_failure('library',SimpleNamespace(returncode=1,stderr='ValueError: PRIVATE INPUT',
+        stdout=json.dumps({'status':'FAIL','exception':'ValueError','private_configuration':'SECRET'})),tmp_path)
+    body=(tmp_path/'library-failure.json').read_text()
+    assert 'synthetic' in body and 'PRIVATE INPUT' not in body and 'SECRET' not in body
+    assert json.loads(body)['exception']=='ValueError'
+    assert json.loads(body)['test_failures'][0]['code_frames']==[{'file':'safe.py','line':17,'exception':'ValueError'}]
+
+def test_core_diagnostics_never_formats_inputs_and_stays_bounded():
+    import logging
+    capture=module('core_diagnostics').CoreDiagnostics()
+    try:raise ValueError('SECRET INPUT')
+    except ValueError:
+        record=logging.LogRecord('synthetic',logging.ERROR,'/PRIVATE/source.py',17,'SECRET %s',('PRIVATE',),sys.exc_info())
+        for _ in range(100):capture.emit(record)
+    rows=capture.snapshot();assert len(rows)==32
+    assert rows[-1]['exception']=='ValueError' and rows[-1]['frames']
+    assert 'SECRET' not in json.dumps(rows) and 'PRIVATE' not in json.dumps(rows)
+    from types import SimpleNamespace
+    capture.emit(SimpleNamespace(exc_info=None,pathname=None))
+    assert capture.snapshot()==rows
+    error=ModuleNotFoundError('SECRET INPUT',name='synthetic_missing')
+    capture.emit(logging.LogRecord('synthetic',logging.ERROR,'source.py',17,'PRIVATE',(),(type(error),error,None)))
+    assert capture.snapshot()[-1]['missing_module']=='synthetic_missing'
+    assert 'SECRET' not in json.dumps(capture.snapshot())
+
+def test_core_failure_export_accepts_only_code_coordinates(tmp_path):
+    from types import SimpleNamespace
+    row={'file':'source.py','line':17,'exception':'ValueError','frames':[]}
+    result=SimpleNamespace(returncode=1,stderr='',stdout=json.dumps({'status':'FAIL','exception':'AssertionError','core_errors':[row]}))
+    module('run_linux').child_failure('boot',result,tmp_path)
+    assert json.loads((tmp_path/'boot-failure.json').read_text())['core_errors']==[row]
+    row['missing_module']='synthetic_missing';result.stdout=json.dumps({'status':'FAIL','exception':'AssertionError','core_errors':[row]})
+    module('run_linux').child_failure('boot',result,tmp_path)
+    assert json.loads((tmp_path/'boot-failure.json').read_text())['core_errors'][0]['missing_module']=='synthetic_missing'
+    row['secret']='PRIVATE';result.stdout=json.dumps({'status':'FAIL','exception':'AssertionError','core_errors':[row]})
+    module('run_linux').child_failure('boot',result,tmp_path)
+    assert 'core_errors' not in json.loads((tmp_path/'boot-failure.json').read_text())
+
+@pytest.mark.parametrize('fault',['argv','cwd','environment','privileged','not-isolated','not-caller','other-library'])
+def test_dev36_process_exception_is_not_a_general_subprocess_grant(fault):
+    lookup=module('native_lookup')
+    context={key:True for key in ('linux','unprivileged','isolated','binary_trusted','stdlib_caller')};context['library']='c'
+    args=['/sbin/ldconfig',['/sbin/ldconfig','-p'],None,{'LC_ALL':'C','LANG':'C'}]
+    assert lookup.request_matches('subprocess.Popen',tuple(args),context)
+    if fault=='argv':args[1]=['/sbin/ldconfig','-p',';','other']
+    elif fault=='cwd':args[2]='/tmp'
+    elif fault=='environment':args[3]['EXTRA']='1'
+    elif fault=='privileged':context['unprivileged']=False
+    elif fault=='not-isolated':context['isolated']=False
+    elif fault=='not-caller':context['stdlib_caller']=False
+    else:context['library']='another'
+    assert not lookup.request_matches('subprocess.Popen',tuple(args),context)
+
+def test_workflow_has_no_automatic_trigger_or_mutation_permission():
+    workflow=(CI/'workflow.proposed.yml').read_text()
+    assert 'workflow_dispatch:' in workflow and 'push:' not in workflow and 'pull_request:' not in workflow
+    assert 'contents: read' in workflow and 'persist-credentials: false' in workflow
+    assert 'sudo unshare --net' in workflow and 'retention-days: 1' in workflow
+    for line in workflow.splitlines():
+        if 'uses:' in line:assert len(line.rsplit('@',1)[1])==40
+    assert 'pip install -e' not in workflow and 'secrets.' not in workflow
+    assert workflow.index('tools/startup04_ci/prepare_dependencies.py')<workflow.index('sudo unshare --net')
+
+def test_export_drops_private_fields_and_handles_missing_completion(tmp_path):
+    source=tmp_path/'raw';source.mkdir();destination=tmp_path/'reviewed'
+    value={'status':'PASS','role':'atlas','python':'3.14.10','kernel':'synthetic','machine':'synthetic',
+        'network':'loopback','limitations':[], 'facts':[{'mode':'boot','private_configuration':'SECRET',
+            'before':{'rss_bytes':123,'credential':'SECRET','kernel_io':{'read_bytes':1,'secret':'SECRET'}},
+            'elapsed_seconds':1,'provider_cohort_restored':True}]}
+    (source/'native-review.json').write_text(json.dumps(value))
+    exported=module('export_evidence').export(source,destination,'a'*40)
+    assert exported['evidence_complete'] and 'SECRET' not in (destination/'review.json').read_text()
+    assert exported['scope']=='completed native atlas verification; physical HAOS excluded'
+    assert exported['measurements'][0]['before']['rss_bytes']==123
+    missing=module('export_evidence').export(tmp_path/'absent',tmp_path/'failed','a'*40)
+    assert missing['status']=='FAIL' and not missing['evidence_complete']
+    with pytest.raises(AssertionError):module('export_evidence').export(source,destination,'a'*40)
+
+@pytest.mark.parametrize('fault',[None,'partial','xpass','changed-fixture'])
+@pytest.mark.parametrize('lane',['library','native'])
+def test_native_coordinator_verifies_actual_full_receipts(tmp_path,fault,lane):
+    root=tmp_path/'source';package=root/('src/fuelpricesau' if lane=='library' else 'custom_components/fuel_prices_atlas/_vendor/fuelpricesau');package.mkdir(parents=True)
+    source=package/'__init__.py';source.write_text('SYNTHETIC=True')
+    policy=root/'engineering/policy.json';policy.parent.mkdir()
+    nodes=['tests/synthetic.py::test_one']
+    policy.write_text(json.dumps({'expected_collections':{lane:canonical(nodes)},
+        'expected_fixture_profiles':{lane:[fixture_fingerprint(root)]}}))
+    code=code_fingerprint(root);out=tmp_path/'evidence';out.mkdir();observations=out/(lane+'-observations');observations.mkdir()
+    (out/(lane+'.xml')).write_text('<testsuites><testsuite tests="1"><testcase name="one"/></testsuite></testsuites>')
+    (observations/'imports.json').write_text(json.dumps({'code_sha256':code,
+        'modules':[{'module':'fuelpricesau','path':str(source),'sha256':digest(source.read_bytes())}]}))
+    row={'code_sha256':code,'fixture_sha256':fixture_fingerprint(root),'nodes':nodes,'executed_nodes':nodes,
+        'subtest_nodes':[],'deselected':0,'xfail':0,'xpass':0}
+    if fault=='partial':row['executed_nodes']=[]
+    elif fault=='xpass':row['xpass']=1
+    elif fault=='changed-fixture':row['fixture_sha256']='f'*64
+    (observations/'collection.json').write_text(json.dumps(row))
+    coordinator=module('run_linux')
+    if fault:
+        with pytest.raises((AssertionError,ValueError)):coordinator.verified_suite(root,lane,out)
+    else:assert coordinator.verified_suite(root,lane,out)['tests']==1

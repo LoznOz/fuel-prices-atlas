@@ -1,0 +1,240 @@
+<body>
+<style>
+@media(max-width:520px){
+  .save-bar{display:grid;grid-template-columns:auto auto;justify-content:start;gap:.25rem .5rem}
+  .save-bar #status{grid-column:1/-1;font-size:.85rem;min-height:1.2em}
+}
+</style>
+<div id="review-content">
+<header>
+  <h1>FPA UI Review</h1>
+  <a id="help-review">Review Help content</a>
+  <p id="builds"></p>
+  <p id="provenance"></p>
+  <p class="note" id="capture-acceptance">Controlled capture verification is separate from owner visual acceptance. Captures use synthetic data; native maps/backend are simulated. Original pictures and saved feedback remain retained.</p>
+  <p id="preview-links" hidden><a id="preview-light" target="_blank" rel="noopener">Open delivered frontend · light</a> · <a id="preview-dark" target="_blank" rel="noopener">Open delivered frontend · dark</a>. Uses this window’s actual width; match HA panel width, theme and settings before comparison.</p>
+  <div class="controls">
+    <label id="revision-control" hidden>Review revision <select id="revision"></select></label>
+    <a href="/" id="latest" hidden>Default review</a>
+    <label>Screen <select id="screen"></select></label>
+    <label>Device <select id="device"><option value="desktop">Desktop PC</option><option value="ipad">iPad / tablet</option><option value="phone">Phone</option></select></label>
+    <label><input type="checkbox" id="outstanding"> Outstanding only</label>
+    <a href="/feedback.md" download>Download feedback</a>
+    <a href="/history.json" download>Download decision history</a>
+  </div>
+  <p id="progress" aria-live="polite"></p>
+  <details id="verification" open><summary>Review-wide verification</summary><ul id="verification-notes"></ul></details>
+</header>
+<main>
+  <article class="item">
+    <div class="body">
+      <h2 id="title"></h2>
+      <p id="requirements" class="meta"></p>
+      <p id="criteria"></p>
+      <div id="pair" class="pair"></div>
+      <details open><summary>Verification and interaction checks</summary><ul id="checks"></ul></details>
+      <div class="feedback">
+        <label>Decision <select id="decision"><option value="">Choose a decision</option><option>Approved</option><option>Rejected</option><option>Changes required</option><option>Deferred</option></select></label>
+        <label>Comments <textarea id="comment" rows="3"></textarea></label>
+      </div>
+      <details><summary>Review history</summary><ul id="history"></ul></details>
+    </div>
+  </article>
+</main>
+</div>
+<aside class="save-bar" aria-label="Review progress">
+  <button id="save-progress" type="button">Save decision</button>
+  <button type="button" id="discard">Discard draft</button>
+  <div id="status" role="status">Loading review records…</div>
+</aside>
+<script>
+const {manifest, token, revisions} = %%DATA%%;
+document.getElementById('help-review').href='/help?revision='+encodeURIComponent(manifest.revision);
+const get = id => document.getElementById(id);
+const elements = Object.fromEntries(['builds','revision','latest','screen','device','outstanding','progress','title','requirements','criteria','pair','checks','decision','comment','history','save-progress','discard','status'].map(id => [id,get(id)]));
+const items = Object.values(manifest.items);
+const devices = {desktop:'Desktop PC',ipad:'iPad / tablet',phone:'Phone'};
+const sides = {before:'Before',after:'After'};
+let history = [];
+let active;
+let dirty = false;
+let busy = false;
+
+function current(item) {
+  return [...history].reverse().find(event => event.id === item.id && event.fingerprint === item.fingerprint && (item.fingerprint || event.revision === manifest.revision));
+}
+function resource(path) {
+  const url = new URL(path, location.origin);
+  url.searchParams.set('revision', manifest.revision);
+  return url;
+}
+for (const link of document.querySelectorAll('a[download]')) link.addEventListener('click', () => {
+  const url = resource(link.pathname); url.searchParams.set('offset',new Date().getTimezoneOffset()); link.href = url;
+});
+const timestamp = value => new Date(value).toLocaleString('en-AU', {timeZone:'Australia/Sydney', timeZoneName:'short'});
+const approved = item => current(item)?.decision === 'Approved';
+
+function setStatus(message) { elements.status.textContent = message; }
+function lock() {
+  elements['save-progress'].disabled = busy || !active || !elements.decision.value;
+  elements.discard.disabled = busy || !dirty;
+  for (const control of [elements.screen,elements.device,elements.outstanding,elements.revision]) control.disabled = busy || dirty;
+}
+function list(parent, values) {
+  parent.replaceChildren(...values.map(value => {
+    const li = document.createElement('li');
+    li.textContent = value;
+    return li;
+  }));
+}
+function figure(side, capture) {
+  const result = document.createElement('figure');
+  const label = document.createElement('figcaption');
+  label.textContent = sides[side] + ' · ' + manifest[side].version;
+  result.append(label);
+  if (!capture?.path) {
+    const paragraph = document.createElement('p');
+    paragraph.className = 'unavailable';
+    paragraph.textContent = 'Comparable capture unavailable';
+    result.append(paragraph);
+    return result;
+  }
+  const meta = document.createElement('p');
+  meta.className = 'meta';
+  meta.textContent = capture.viewport.join(' × ') + ' · ' + timestamp(manifest[side].captured_at) + (capture.capture_state ? ' · Resting · '+capture.capture_state.rootFontSize+' HA root type · '+capture.capture_state.section : ' · Historical capture conditions');
+  const link = document.createElement('a');
+  link.className = 'zoom';
+  const captureUrl = resource(capture.path);
+  captureUrl.searchParams.set('sha256', capture.sha256);
+  link.href = captureUrl;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  const image = document.createElement('img');
+  image.src = captureUrl;
+  image.alt = sides[side] + ' · ' + active.title + ' · ' + devices[active.device];
+  const text = document.createElement('span');
+  text.textContent = 'Open full resolution';
+  link.append(image,text);
+  result.append(meta,link);
+  return result;
+}
+function selectItem(requested) {
+  const device = elements.device.value;
+  const choices = items.filter(item => item.device === device && (!elements.outstanding.checked || !approved(item)));
+  elements.screen.replaceChildren(...choices.map(item => new Option(item.title + ' · ' + (current(item)?.decision || 'Unreviewed'),item.id)));
+  if (choices.some(item => item.id === requested)) elements.screen.value = requested;
+  show(choices.find(item => item.id === elements.screen.value));
+}
+function show(item) {
+  active = item;
+  const count = items.filter(approved).length;
+  elements.progress.textContent = count + ' of ' + items.length + ' approved · ' + (items.length-count) + ' outstanding';
+  document.querySelector('article').hidden = !item;
+  if (!item) { lock(); return; }
+  elements.title.textContent = item.title;
+  const change = item.changed === null ? 'Comparison unavailable' : item.changed ? 'Changed capture' : 'Unchanged capture';
+  elements.requirements.textContent = [...item.requirements, manifest.engine, change].join(' · ');
+  elements.criteria.textContent = item.criteria;
+  elements.pair.replaceChildren(...Object.entries(item.captures).map(([side,capture]) => figure(side,capture)));
+  const checks = Object.entries(item.captures).flatMap(([side,capture]) => [
+    ...(capture?.issues || ['Capture unavailable']).map(issue => sides[side] + ' · ' + issue),
+    ...(capture?.actions || []).map(action => sides[side] + ' · ' + action)
+  ]);
+  for (const side of Object.keys(sides)) {
+    for (const error of manifest[side].errors || []) checks.push(sides[side] + ' · ' + error);
+  }
+  list(elements.checks, checks.length ? checks : ['No automated issue recorded for this capture.']);
+  const records = history.filter(event => event.id === item.id);
+  list(elements.history, records.length ? records.map(event => [timestamp(event.at),event.build,event.decision,event.comment,
+    event.fingerprint === item.fingerprint ? '' : 'Different evidence'].filter(Boolean).join(' · ')) : ['No decision recorded.']);
+  const record = current(item);
+  elements.decision.value = record?.decision || '';
+  elements.comment.value = record?.comment || '';
+  elements.decision.querySelector('option:nth-child(2)').disabled =
+    !item.fingerprint || Boolean(item.captures.after?.issues.length);
+  location.hash = item.id;
+  lock();
+}
+for (const key of ['screen','device','outstanding']) {
+  elements[key].addEventListener('change', () => {
+    const requested = key === 'device' && active ? elements.device.value + '.' + active.id.split('.')[1] : elements.screen.value;
+    selectItem(requested);
+  });
+}
+for (const key of ['decision','comment']) elements[key].addEventListener('input', () => {
+  dirty = elements.decision.value !== (current(active)?.decision || '') || elements.comment.value !== (current(active)?.comment || '');
+  setStatus(dirty ? 'Unsaved decision. Save it or restore the earlier values to continue.' : 'No unsaved changes.');
+  lock();
+});
+elements.discard.addEventListener('click', () => {
+  dirty = false;
+  show(active);
+  setStatus('Draft discarded.');
+});
+window.addEventListener('beforeunload', event => { if(dirty) {event.preventDefault();event.returnValue = '';} });
+elements['save-progress'].addEventListener('click', async () => {
+  if (!active || busy) return;
+  busy = true;
+  lock();
+  const last = [...history].reverse().find(event => event.id === active.id);
+  try {
+    const response = await fetch(resource('/decision'), {
+      method:'POST',headers:{'Content-Type':'application/json','X-FPA-Review':token},
+      body:JSON.stringify({id:active.id,fingerprint:active.fingerprint,decision:elements.decision.value,
+        comment:elements.comment.value,previous_event:last?.event || null})
+    });
+    if (!response.ok) throw Error(await response.text());
+    history.push(await response.json());
+    dirty = false;
+    selectItem(active.id);
+    setStatus('Decision saved to the local review history.');
+  } catch(error) {
+    setStatus(error.message);
+  } finally {
+    busy = false;
+    lock();
+  }
+});
+(async () => {
+  if (revisions.length) {
+    get('revision-control').hidden = elements.latest.hidden = false;
+    if (!new URL(location.href).searchParams.has('revision')) {
+      const url = resource('/');
+      url.hash = location.hash;
+      window.history.replaceState(null, '', url);
+    }
+    elements.revision.replaceChildren(...revisions.map(name => new Option(name, name)));
+    elements.revision.value = manifest.revision;
+    elements.revision.addEventListener('change', () => {
+      const url = new URL('/', location.origin);
+      url.searchParams.set('revision', elements.revision.value);
+      location.href = url;
+    });
+    for (const link of document.querySelectorAll('a[download]')) link.href = resource(link.pathname);
+  }
+  if (manifest.fidelity) {
+    get('preview-links').hidden = false;
+    for (const theme of ['light','dark']) { const url = resource('/preview'); url.searchParams.set('theme',theme); get('preview-'+theme).href = url; }
+  }
+  if(manifest.visual_acceptance?.status==='awaiting_owner')get('capture-acceptance').textContent='Corrected displayed pictures — awaiting explicit owner visual acceptance. The after pictures use the normal resting capture pipeline. Existing feedback and original captures remain retained. Synthetic station data, native backend and map limitations remain. Previous decisions are retained in Review history; changed capture fingerprints do not renew an earlier approval.';
+  if(manifest.visual_acceptance?.status==='owner_accepted')get('capture-acceptance').textContent='Owner visually accepted the desktop Fuel overview startup frame (dark, Nearest) on '+manifest.visual_acceptance.accepted_on+'. Other screens/devices retain controlled verification only. Synthetic data and native backend/map limitations remain; prior feedback is unchanged.';
+  const notes = manifest.verification_notes || [];
+  get('verification').hidden = !notes.length;
+  list(get('verification-notes'), notes);
+  elements.builds.textContent = 'Before ' + manifest.before.version + ' · After ' + manifest.after.version + ' · ' + manifest.revision;
+  const proof = manifest.verification;
+  get('provenance').textContent = proof
+    ? 'Verified Git commit ' + proof.commit + ' · Source ' + proof.source_path + ' · Verified ' + timestamp(proof.verified_at) + ' · Package provenance verified; environment/physical parity is separate'
+    : 'Historical capture · Git source verification unavailable';
+  const records = resource('/history.json'); records.searchParams.set('records','1');
+  const response = await fetch(records);
+  if (!response.ok) throw Error('Review history could not be read.');
+  history = await response.json();
+  const requested = location.hash.slice(1);
+  if (manifest.items[requested]) elements.device.value = manifest.items[requested].device;
+  selectItem(requested);
+  setStatus('Ready for review.');
+})().catch(error => setStatus(error.message));
+</script>
+</body>
+</html>

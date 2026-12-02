@@ -1,0 +1,74 @@
+{
+  "schema": "fpa.ha-entity-reference.v1",
+  "reviewed_build": "0.2.0b3.dev72+nt2",
+  "entity_classes": [
+    "MonitorPrice",
+    "SavedLocationConfiguration",
+    "DevelopmentPrice",
+    "DevelopmentStatus",
+    "NSWReviewStatus",
+    "FuelCheckDomainStatus",
+    "IndependentProviderStatus"
+  ],
+  "retired_classes": [
+    "ProviderAcquiredTimestamp"
+  ],
+  "cache_states": [
+    "ready",
+    "partial",
+    "stale",
+    "not_configured",
+    "disabled",
+    "no_data",
+    "error",
+    "blocked",
+    "unknown"
+  ],
+  "price_attributes": [
+    "status",
+    "scope",
+    "matches",
+    "canonical_fuel",
+    "radius_km",
+    "station_name",
+    "station_code",
+    "provider",
+    "source_domain",
+    "distance_km",
+    "acquired_utc",
+    "source_update_original",
+    "source_update_zone",
+    "effective_from",
+    "effective_until",
+    "temporal_class",
+    "source_attribution",
+    "source_notices",
+    "price_label",
+    "jurisdiction",
+    "covered_jurisdictions"
+  ],
+  "cache_attributes": [
+    "source_selector",
+    "source_domain",
+    "coverage_complete",
+    "source_timezone",
+    "acquired_utc",
+    "credential_status",
+    "acquisition_enabled",
+    "local_requests_remaining",
+    "request_attempts",
+    "routine_requests_remaining_31d",
+    "routine_requests_reserved_31d",
+    "source_prices",
+    "validated_provisional",
+    "stations",
+    "fetch_status",
+    "compliance_status"
+  ],
+  "compatibility_review": "Dev59+ux2 fixes extrema fuel/jurisdiction/temporal/role unique IDs AND fresh v2 entity IDs. Retains inactive registry identities/history, restores original IDs on return, disables legacy mutable slots without transferring ambiguous samples. No saved configuration or provider Store migration. Monitor/Favourite/provider unique IDs remain unchanged. Dev62 reviews the inherited Dev60 projection change from 0da9d49. It narrows which rows native evaluation requests while preserving entity identifiers, Recorder and stored settings. See Entity Reference and DEV59_INSTALLATION. Dev63 preserves sensor.py and monitor_sensor.py byte-for-byte. monitoring.py changes future history gaps to explicit unavailable evidence and adds UI-only Favourite location projections; no entity attribute/identity/state contract change. Dev65 moves the registry platform and Store domain without changing measurement identity formulas. Fresh config-entry ownership does not transfer legacy registry or Recorder state.",
+  "reviewed_source_sha256": {
+    "sensor.py": "0888eaa258401b70177ccd2e7eebac3ebc40ff7c3dec11e48cb15b0cb1671658",
+    "monitor_sensor.py": "f875dd00ee084bbd4b23e943e85fa67b9d6398d114597dab995efbf04508f0f3",
+    "monitoring.py": "c2d9c0aff48a2783885bb6859b67ac56b386c6fb94fe3cb6455c84d232928979"
+  }
+}

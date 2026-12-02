@@ -1,0 +1,3160 @@
+{
+  "catalog": {
+    "enabled": true,
+    "profile": "six-jurisdiction.review.v1",
+    "version": 1,
+    "delayed_victoria_available": true,
+    "release_readiness": {
+      "NSW": "implemented; prior NSW-only live verified; combined acceptance pending",
+      "ACT": "NSW-side coverage; combined live acceptance pending",
+      "TAS": "implemented and offline tested; live acceptance pending",
+      "QLD": "implemented and offline tested; routine live acceptance pending",
+      "VIC": "private-beta implementation; delayed data; separate live activation required"
+    },
+    "installation_mode": "local_ha",
+    "default_fuel": "u91",
+    "default_radius": 30,
+    "default_origin": "home",
+    "products": [
+      {
+        "code": "b20",
+        "canonical": "b20",
+        "label": "B20",
+        "validated_records": 0
+      },
+      {
+        "code": "diesel",
+        "canonical": "diesel",
+        "label": "Diesel",
+        "validated_records": 0
+      },
+      {
+        "code": "e10",
+        "canonical": "e10",
+        "label": "E10",
+        "validated_records": 0
+      },
+      {
+        "code": "e85",
+        "canonical": "e85",
+        "label": "E85",
+        "validated_records": 0
+      },
+      {
+        "code": "lpg",
+        "canonical": "lpg",
+        "label": "LPG",
+        "validated_records": 0
+      },
+      {
+        "code": "p95",
+        "canonical": "p95",
+        "label": "Premium Unleaded 95",
+        "validated_records": 4
+      },
+      {
+        "code": "p98",
+        "canonical": "p98",
+        "label": "Premium Unleaded 98",
+        "validated_records": 0
+      },
+      {
+        "code": "premium_diesel",
+        "canonical": "premium_diesel",
+        "label": "Premium Diesel",
+        "validated_records": 0
+      },
+      {
+        "code": "u91",
+        "canonical": "u91",
+        "label": "Unleaded 91",
+        "validated_records": 5
+      }
+    ],
+    "presets": [
+      {
+        "id": "home",
+        "kind": "home",
+        "label": "Home"
+      },
+      {
+        "id": "bangalow",
+        "label": "Bangalow public test point",
+        "kind": "public_test"
+      },
+      {
+        "id": "canberra",
+        "label": "Canberra public test point",
+        "kind": "public_test"
+      },
+      {
+        "id": "queanbeyan",
+        "label": "Queanbeyan public test point",
+        "kind": "public_test"
+      },
+      {
+        "id": "hobart",
+        "label": "Hobart public test point",
+        "kind": "public_test"
+      },
+      {
+        "id": "launceston",
+        "label": "Launceston public test point",
+        "kind": "public_test"
+      },
+      {
+        "id": "brisbane",
+        "label": "Brisbane public test point",
+        "kind": "public_test"
+      },
+      {
+        "id": "gold_coast",
+        "label": "Gold Coast public test point",
+        "kind": "public_test"
+      },
+      {
+        "id": "tweed",
+        "label": "Tweed Heads border public test point",
+        "kind": "public_test"
+      },
+      {
+        "id": "melbourne",
+        "label": "Melbourne public test point",
+        "kind": "public_test"
+      },
+      {
+        "id": "geelong",
+        "label": "Geelong public test point",
+        "kind": "public_test"
+      },
+      {
+        "id": "perth",
+        "label": "Perth public test point",
+        "kind": "public_test"
+      },
+      {
+        "id": "fremantle",
+        "label": "Fremantle public test point",
+        "kind": "public_test"
+      }
+    ],
+    "location_management": {
+      "owner_title": null,
+      "owner_entry_id": "synthetic-owner-entry",
+      "fixed_home": null
+    },
+    "source_licences": [
+      {
+        "source": "NSW FuelCheck - via API.NSW / OneGov",
+        "status": "compliance_assessment_not_implemented_in_this_slice",
+        "notices": [],
+        "freshness": "See existing source-specific classification; no new clearance."
+      },
+      {
+        "source": "FuelCheck - ACT data via API.NSW / OneGov",
+        "status": "compliance_assessment_not_implemented_in_this_slice",
+        "notices": [],
+        "freshness": "See existing source-specific classification; no new clearance."
+      },
+      {
+        "source": "FuelCheck TAS - via API.NSW / OneGov",
+        "status": "compliance_assessment_not_implemented_in_this_slice",
+        "notices": [],
+        "freshness": "See existing source-specific classification; no new clearance."
+      },
+      {
+        "source": "Fuel Prices Queensland - State of Queensland data via Informed Sources",
+        "policy_id": "qld.private.consumer.v1",
+        "licence": "Fuel Price Data Licence Terms and Conditions - 2024",
+        "licence_url": "https://www.fuelpricesqld.com.au/documents/LimitedUseLicence.pdf?v=3",
+        "status": "compliance_review_missing",
+        "notices": [
+          {
+            "id": "QLD-4.2",
+            "clause": "4.2",
+            "text": "\u00a9 State of Queensland (Department of Energy and Climate) [year]. In consideration of the State permitting use of this data you acknowledge and agree that the State gives no warranty in relation to the data (including accuracy, reliability, completeness, currency or suitability) and accepts no liability (including without limitation, liability in negligence) for any loss, damage or costs (including consequential damage) relating to any use of the data. Data must not be used for direct marketing or be used in breach of the privacy laws.",
+            "year_resolved": false,
+            "template_sha256": "e2e795f53339a8ad2f3186668ed09d41e3fc8617056cf23bc5d7d48df8e732e1"
+          },
+          {
+            "id": "QLD-4.3",
+            "clause": "4.3",
+            "text": "Based on or contains data provided by the State of Queensland (Department of Energy and Climate) [year]. In consideration of the State permitting use of this data you acknowledge and agree that the State gives no warranty in relation to the data (including accuracy, reliability, completeness, currency or suitability) and accepts no liability (including without limitation, liability in negligence) for any loss, damage or costs (including consequential damage) relating to any use of the data. Data must not be used for direct marketing or be used in breach of the privacy laws.",
+            "year_resolved": false,
+            "template_sha256": "e0384e43fde3f9991553401703c1752c425ca6441bd02df88a651ae9522f7219"
+          }
+        ],
+        "freshness": "Provider-current reporting intent; source transaction meaning unresolved; live pump price & availability are not confirmed.",
+        "product_scope": "Personal, non-commercial use in the individual owner's HA installation only; no public/third-party/commercial data output.",
+        "retention": "Private own-purpose copies/backups only while authorised. No licence-derived numeric retention TTL. Stop all use after termination; no automatic evidence or accounting deletion.",
+        "endorsement": "Independently developed; no government/provider endorsement is implied."
+      },
+      {
+        "source": "Service Victoria - Servo Saver",
+        "policy_id": "vic.personal.delayed.v1",
+        "licence": "CC BY 4.0 plus Service Victoria API Terms and Acceptable Use Policy",
+        "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+        "status": "reviewed_private_use_conditions",
+        "notices": [
+          {
+            "id": "VIC-11.7",
+            "clause": "11.7 (retained indexed evidence)",
+            "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+            "year_resolved": false,
+            "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+          }
+        ],
+        "freshness": "Victorian published prices are delayed by approximately 24 hours. Current pump prices may differ.",
+        "product_scope": "Personal, non-commercial use within the individual owner HA installation only. No public or third-party data supply.",
+        "retention": "Coherent validated snapshots replace the active dataset. Prior originals retain provenance and immutable accounting; no invented provider TTL. Stop use if authorisation ends.",
+        "endorsement": "Independently developed; no government/provider endorsement is implied."
+      },
+      {
+        "source": "FuelWatch - Government of Western Australia",
+        "status": "compliance_assessment_not_implemented_in_this_slice",
+        "notices": [],
+        "freshness": "See existing source-specific classification; no new clearance."
+      }
+    ],
+    "paged_results": true,
+    "notice_presentation": {
+      "schema": "fpa.panel-notice-presentation.v1",
+      "scope": "Display placement only. No provider-use clearance, entitlement or accounting effect.",
+      "sources": {
+        "NSW": {
+          "source": "NSW FuelCheck - via API.NSW / OneGov",
+          "short_source": "NSW FuelCheck - via API.NSW / OneGov",
+          "links": [],
+          "required_notices": [],
+          "licence_url": "https://api.nsw.gov.au/Home/Terms"
+        },
+        "ACT": {
+          "source": "FuelCheck - ACT data via API.NSW / OneGov",
+          "short_source": "FuelCheck - ACT data via API.NSW / OneGov",
+          "links": [],
+          "required_notices": [],
+          "licence_url": "https://api.nsw.gov.au/Home/Terms"
+        },
+        "TAS": {
+          "source": "FuelCheck TAS - via API.NSW / OneGov",
+          "short_source": "FuelCheck TAS - via API.NSW / OneGov",
+          "links": [],
+          "required_notices": [],
+          "licence_url": "https://api.nsw.gov.au/Home/Terms"
+        },
+        "QLD": {
+          "source": "Fuel Prices Queensland - State of Queensland data via Informed Sources",
+          "short_source": "Fuel Prices Queensland",
+          "links": [],
+          "required_notices": [],
+          "licence_url": "https://www.fuelpricesqld.com.au/documents/LimitedUseLicence.pdf?v=3"
+        },
+        "VIC": {
+          "source": "Service Victoria - Servo Saver",
+          "short_source": "Servo Saver \u00b7 Service Victoria",
+          "links": [],
+          "required_notices": [
+            {
+              "id": "VIC-11.7",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy"
+        },
+        "WA": {
+          "source": "FuelWatch - Government of Western Australia",
+          "short_source": "FuelWatch \u00b7 Western Australia",
+          "links": [],
+          "required_notices": [],
+          "licence_url": "https://www.fuelwatch.wa.gov.au/"
+        }
+      },
+      "collection_rules": [
+        {
+          "id": "qld-private-result-collection-v1",
+          "policy_id": "qld.private.consumer.v1",
+          "source": "Fuel Prices Queensland - State of Queensland data via Informed Sources",
+          "licence_url": "https://www.fuelpricesqld.com.au/documents/LimitedUseLicence.pdf?v=3",
+          "templates": [
+            {
+              "id": "QLD-4.2",
+              "text": "\u00a9 State of Queensland (Department of Energy and Climate) [year]. In consideration of the State permitting use of this data you acknowledge and agree that the State gives no warranty in relation to the data (including accuracy, reliability, completeness, currency or suitability) and accepts no liability (including without limitation, liability in negligence) for any loss, damage or costs (including consequential damage) relating to any use of the data. Data must not be used for direct marketing or be used in breach of the privacy laws.",
+              "template_sha256": "e2e795f53339a8ad2f3186668ed09d41e3fc8617056cf23bc5d7d48df8e732e1"
+            },
+            {
+              "id": "QLD-4.3",
+              "text": "Based on or contains data provided by the State of Queensland (Department of Energy and Climate) [year]. In consideration of the State permitting use of this data you acknowledge and agree that the State gives no warranty in relation to the data (including accuracy, reliability, completeness, currency or suitability) and accepts no liability (including without limitation, liability in negligence) for any loss, damage or costs (including consequential damage) relating to any use of the data. Data must not be used for direct marketing or be used in breach of the privacy laws.",
+              "template_sha256": "e0384e43fde3f9991553401703c1752c425ca6441bd02df88a651ae9522f7219"
+            }
+          ],
+          "placement": "expanded_same_result_collection",
+          "evidence": "QLD 2024 instrument, clauses 4.2\u20134.5; UI-NOTICE-REVIEW-01"
+        },
+        {
+          "id": "vic-product-notice-v1",
+          "policy_id": "vic.personal.delayed.v1",
+          "source": "Service Victoria \u2014 Servo Saver",
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "templates": [
+            {
+              "id": "VIC-11.7",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "placement": "expanded_same_result_collection",
+          "evidence": "VIC Terms 11.7; API-specific additions remain unresolved; UI-NOTICE-REVIEW-01"
+        }
+      ]
+    },
+    "provider_labels": {
+      "NSW": "New South Wales \u2014 FuelCheck API",
+      "ACT": "Australian Capital Territory \u2014 FuelCheck API",
+      "TAS": "Tasmania \u2014 FuelCheck API",
+      "QLD": "Queensland \u2014 Fuel Price Reporting API",
+      "VIC": "Victoria \u2014 Servo Saver API",
+      "WA": "Western Australia \u2014 FuelWatch RSS"
+    },
+    "source_presentations": {
+      "NSW": {
+        "id": "fuelcheck_onegov",
+        "label": "FuelCheck API / OneGov",
+        "colours": [
+          "#1767ad",
+          "#68b5fa"
+        ]
+      },
+      "ACT": {
+        "id": "fuelcheck_onegov",
+        "label": "FuelCheck API / OneGov",
+        "colours": [
+          "#1767ad",
+          "#68b5fa"
+        ]
+      },
+      "TAS": {
+        "id": "fuelcheck_onegov",
+        "label": "FuelCheck API / OneGov",
+        "colours": [
+          "#1767ad",
+          "#68b5fa"
+        ]
+      },
+      "QLD": {
+        "id": "qld_direct",
+        "label": "Queensland Fuel Price Reporting API",
+        "colours": [
+          "#8750a7",
+          "#c29ae8"
+        ]
+      },
+      "VIC": {
+        "id": "vic_servo_saver",
+        "label": "Servo Saver API / Service Victoria",
+        "colours": [
+          "#886300",
+          "#e4bf59"
+        ]
+      },
+      "WA": {
+        "id": "wa_fuelwatch",
+        "label": "FuelWatch / Western Australia",
+        "colours": [
+          "#13766a",
+          "#55cbbb"
+        ]
+      }
+    },
+    "source": "FuelCheck NSW/ACT/TAS, Queensland, Victoria and WA FuelWatch",
+    "geocoding": "Retained station-address lookup; manual coordinates; fixed Home; user-initiated current-device location where supported. No general geocoder.",
+    "coverage": "Supplied caches only; WA metropolitan feed; ACT partial; VIC delayed. Completeness unproven."
+  },
+  "nearest": {
+    "results": [
+      {
+        "station_name": "SYNTHETIC Albury",
+        "address": "Authored Albury fixture",
+        "station_code": "101",
+        "station_phone": null,
+        "directions": {
+          "station_key": "dd6272be5db40ec592af3a5835db7c75950ec47ed6834a8a99a022e3a7d5ad72",
+          "provider": "NSW",
+          "station_code": "101",
+          "source_domain": "nsw-side-including-act",
+          "latitude": -36.0737,
+          "longitude": 146.9135,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "NSW",
+        "provider": "NSW",
+        "source_domain": "nsw-side-including-act",
+        "price_exact": "1.700",
+        "price_basis": "AUD/L",
+        "distance_km": 0.7679072642612291,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "01/11/2026 10:00:00",
+        "source_fuel_name": "U91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "FuelCheck provisional profile; source timestamp zone/event unresolved.",
+        "source_update_zone": "UTC (inferred; event meaning unknown)",
+        "source_instant": null,
+        "source_timezone": "UTC",
+        "source_timezone_interpretation": {
+          "status": "inferred",
+          "confidence": "strong",
+          "method": "nsw-fuelcheck-v2-inferred-utc-v1",
+          "evidence_reference": "FPA-ENH-008/TZ-FINAL-20261029",
+          "scope": "NSW-side FuelCheck v2 provisional source domain, including ACT records",
+          "event_meaning": "unknown",
+          "operational_use": false
+        },
+        "inferred_source_instant": null,
+        "source_time_interpretation_hold": "source_after_acquisition",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "provisional",
+        "availability": "unknown",
+        "freshness": {
+          "publication_delayed": false,
+          "observation_original": "01/11/2026 10:00:00",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "provisional",
+          "publication_delay_hours": null
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "geographical_jurisdiction": "NSW",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 3",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-3",
+        "station_phone": null,
+        "directions": {
+          "station_key": "66b0e6eb6d9362330fa7f18d8f82b1ce4b44eac5fce0b3998d1edf1654a7fe3b",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-3",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1181,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.596",
+        "price_basis": "AUD/L",
+        "distance_km": 4.936351601086475,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.6"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.596",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 2",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-2",
+        "station_phone": null,
+        "directions": {
+          "station_key": "c9033cef4cf2d1365a9ea693ae1f2183f0577f091d39db0c11f0a6c6e65dd1d0",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-2",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1201,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.597",
+        "price_basis": "AUD/L",
+        "distance_km": 5.128468325096232,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.7"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.597",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 1",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-1",
+        "station_phone": null,
+        "directions": {
+          "station_key": "1b4ad2f2fe62a469441de8c2429002364ca841017477e152d6c95f6942cf3cf8",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-1",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.122099999999996,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.598",
+        "price_basis": "AUD/L",
+        "distance_km": 5.322943016340046,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.8"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.598",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 0",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-0",
+        "station_phone": null,
+        "directions": {
+          "station_key": "685b621f4dcf1cf5fbd3bd2ba411f71575c6ef441c1cc423562c0e3a63958e7b",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-0",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1241,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.599",
+        "price_basis": "AUD/L",
+        "distance_km": 5.519526438983025,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.9"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.599",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      }
+    ],
+    "page": {
+      "ranking": "nearest",
+      "offset": 0,
+      "limit": 100,
+      "total": 5,
+      "revision": "315d0b7f1cb72250628b7b5b9f3dabd7c6d8a8679783b4c73d4be90c82532b92"
+    },
+    "nearest": [
+      {
+        "station_name": "SYNTHETIC Albury",
+        "address": "Authored Albury fixture",
+        "station_code": "101",
+        "station_phone": null,
+        "directions": {
+          "station_key": "dd6272be5db40ec592af3a5835db7c75950ec47ed6834a8a99a022e3a7d5ad72",
+          "provider": "NSW",
+          "station_code": "101",
+          "source_domain": "nsw-side-including-act",
+          "latitude": -36.0737,
+          "longitude": 146.9135,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "NSW",
+        "provider": "NSW",
+        "source_domain": "nsw-side-including-act",
+        "price_exact": "1.700",
+        "price_basis": "AUD/L",
+        "distance_km": 0.7679072642612291,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "01/11/2026 10:00:00",
+        "source_fuel_name": "U91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "FuelCheck provisional profile; source timestamp zone/event unresolved.",
+        "source_update_zone": "UTC (inferred; event meaning unknown)",
+        "source_instant": null,
+        "source_timezone": "UTC",
+        "source_timezone_interpretation": {
+          "status": "inferred",
+          "confidence": "strong",
+          "method": "nsw-fuelcheck-v2-inferred-utc-v1",
+          "evidence_reference": "FPA-ENH-008/TZ-FINAL-20261029",
+          "scope": "NSW-side FuelCheck v2 provisional source domain, including ACT records",
+          "event_meaning": "unknown",
+          "operational_use": false
+        },
+        "inferred_source_instant": null,
+        "source_time_interpretation_hold": "source_after_acquisition",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "provisional",
+        "availability": "unknown",
+        "freshness": {
+          "publication_delayed": false,
+          "observation_original": "01/11/2026 10:00:00",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "provisional",
+          "publication_delay_hours": null
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "geographical_jurisdiction": "NSW",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 3",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-3",
+        "station_phone": null,
+        "directions": {
+          "station_key": "66b0e6eb6d9362330fa7f18d8f82b1ce4b44eac5fce0b3998d1edf1654a7fe3b",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-3",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1181,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.596",
+        "price_basis": "AUD/L",
+        "distance_km": 4.936351601086475,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.6"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.596",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 2",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-2",
+        "station_phone": null,
+        "directions": {
+          "station_key": "c9033cef4cf2d1365a9ea693ae1f2183f0577f091d39db0c11f0a6c6e65dd1d0",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-2",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1201,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.597",
+        "price_basis": "AUD/L",
+        "distance_km": 5.128468325096232,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.7"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.597",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 1",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-1",
+        "station_phone": null,
+        "directions": {
+          "station_key": "1b4ad2f2fe62a469441de8c2429002364ca841017477e152d6c95f6942cf3cf8",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-1",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.122099999999996,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.598",
+        "price_basis": "AUD/L",
+        "distance_km": 5.322943016340046,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.8"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.598",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 0",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-0",
+        "station_phone": null,
+        "directions": {
+          "station_key": "685b621f4dcf1cf5fbd3bd2ba411f71575c6ef441c1cc423562c0e3a63958e7b",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-0",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1241,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.599",
+        "price_basis": "AUD/L",
+        "distance_km": 5.519526438983025,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.9"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.599",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      }
+    ],
+    "cheapest": [
+      {
+        "station_name": "SYNTHETIC Wodonga 3",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-3",
+        "station_phone": null,
+        "directions": {
+          "station_key": "66b0e6eb6d9362330fa7f18d8f82b1ce4b44eac5fce0b3998d1edf1654a7fe3b",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-3",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1181,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.596",
+        "price_basis": "AUD/L",
+        "distance_km": 4.936351601086475,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.6"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.596",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 2",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-2",
+        "station_phone": null,
+        "directions": {
+          "station_key": "c9033cef4cf2d1365a9ea693ae1f2183f0577f091d39db0c11f0a6c6e65dd1d0",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-2",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1201,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.597",
+        "price_basis": "AUD/L",
+        "distance_km": 5.128468325096232,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.7"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.597",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 1",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-1",
+        "station_phone": null,
+        "directions": {
+          "station_key": "1b4ad2f2fe62a469441de8c2429002364ca841017477e152d6c95f6942cf3cf8",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-1",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.122099999999996,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.598",
+        "price_basis": "AUD/L",
+        "distance_km": 5.322943016340046,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.8"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.598",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 0",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-0",
+        "station_phone": null,
+        "directions": {
+          "station_key": "685b621f4dcf1cf5fbd3bd2ba411f71575c6ef441c1cc423562c0e3a63958e7b",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-0",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1241,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.599",
+        "price_basis": "AUD/L",
+        "distance_km": 5.519526438983025,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.9"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.599",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Albury",
+        "address": "Authored Albury fixture",
+        "station_code": "101",
+        "station_phone": null,
+        "directions": {
+          "station_key": "dd6272be5db40ec592af3a5835db7c75950ec47ed6834a8a99a022e3a7d5ad72",
+          "provider": "NSW",
+          "station_code": "101",
+          "source_domain": "nsw-side-including-act",
+          "latitude": -36.0737,
+          "longitude": 146.9135,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "NSW",
+        "provider": "NSW",
+        "source_domain": "nsw-side-including-act",
+        "price_exact": "1.700",
+        "price_basis": "AUD/L",
+        "distance_km": 0.7679072642612291,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "01/11/2026 10:00:00",
+        "source_fuel_name": "U91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "FuelCheck provisional profile; source timestamp zone/event unresolved.",
+        "source_update_zone": "UTC (inferred; event meaning unknown)",
+        "source_instant": null,
+        "source_timezone": "UTC",
+        "source_timezone_interpretation": {
+          "status": "inferred",
+          "confidence": "strong",
+          "method": "nsw-fuelcheck-v2-inferred-utc-v1",
+          "evidence_reference": "FPA-ENH-008/TZ-FINAL-20261029",
+          "scope": "NSW-side FuelCheck v2 provisional source domain, including ACT records",
+          "event_meaning": "unknown",
+          "operational_use": false
+        },
+        "inferred_source_instant": null,
+        "source_time_interpretation_hold": "source_after_acquisition",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "provisional",
+        "availability": "unknown",
+        "freshness": {
+          "publication_delayed": false,
+          "observation_original": "01/11/2026 10:00:00",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "provisional",
+          "publication_delay_hours": null
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "geographical_jurisdiction": "NSW",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      }
+    ],
+    "status": "unified_eligibility",
+    "mode": "unified",
+    "fuel": "u91",
+    "eligible": 5,
+    "matched_records": 5,
+    "radius_km": 30,
+    "domains": {
+      "NSW": {
+        "source_domain": "nsw-side-including-act",
+        "selector": "NSW",
+        "stations": 1,
+        "source_prices": 1,
+        "validated_provisional": 1,
+        "by_fuel": {
+          "U91": 1
+        },
+        "not_selected": 0,
+        "rejected_stations": 0,
+        "rejections": {},
+        "source_timezone": "UTC",
+        "availability": "unknown",
+        "verified_canonical_prices": 0,
+        "acquisition_evidence": "trusted_transport",
+        "acquisition_finished_at": "2026-11-01T00:00:00+00:00",
+        "cache_state": "eligible_by_review_policy",
+        "fetch_status": "retained_snapshot",
+        "age_seconds": 0.0,
+        "geographical_station_counts": {
+          "NSW": 1
+        },
+        "coverage_complete": false,
+        "source_timezone_interpretation": {
+          "status": "inferred",
+          "confidence": "strong",
+          "method": "nsw-fuelcheck-v2-inferred-utc-v1",
+          "evidence_reference": "FPA-ENH-008/TZ-FINAL-20261029",
+          "scope": "NSW-side FuelCheck v2 provisional source domain, including ACT records",
+          "event_meaning": "unknown",
+          "operational_use": false
+        },
+        "acquisition_enabled": false,
+        "automatic_updates_configured": false
+      },
+      "VIC": {
+        "provider": "VIC",
+        "accepted": 8,
+        "by_fuel": {
+          "p95": 4,
+          "u91": 4
+        },
+        "rejected": {},
+        "coverage": "Supplied partial Victorian delayed snapshot; physical jurisdiction not asserted.",
+        "coverage_complete": false,
+        "profile": "servo-saver-vic.partial-snapshot-admission",
+        "cache_state": "acquired_cache",
+        "fetch_status": "not_configured",
+        "requires_review": false,
+        "acquisition_finished_at": "2026-11-01T00:00:00+00:00",
+        "age_seconds": 0.0,
+        "acquisition_enabled": false,
+        "automatic_updates_configured": false,
+        "publication_delay_hours": 24,
+        "publication_model": "unverified",
+        "acquisition_freshness": "fresh_acquisition",
+        "source_price_changed_at_min": "2026-10-29T01:00:00+00:00",
+        "source_price_changed_at_max": "2026-10-29T01:00:00+00:00",
+        "dataset_published_at": null,
+        "live_pump_price_and_availability_confirmed": false,
+        "price_status_message": "Victoria \u2014 24-hour-delayed public data. Live pump price & availability is not confirmed."
+      }
+    },
+    "search_state": "prices_available",
+    "source_licences": [
+      {
+        "source": "NSW FuelCheck - via API.NSW / OneGov",
+        "status": "compliance_assessment_not_implemented_in_this_slice",
+        "notices": [],
+        "freshness": "See existing source-specific classification; no new clearance."
+      },
+      {
+        "source": "FuelCheck - ACT data via API.NSW / OneGov",
+        "status": "compliance_assessment_not_implemented_in_this_slice",
+        "notices": [],
+        "freshness": "See existing source-specific classification; no new clearance."
+      },
+      {
+        "source": "FuelCheck TAS - via API.NSW / OneGov",
+        "status": "compliance_assessment_not_implemented_in_this_slice",
+        "notices": [],
+        "freshness": "See existing source-specific classification; no new clearance."
+      },
+      {
+        "source": "Fuel Prices Queensland - State of Queensland data via Informed Sources",
+        "policy_id": "qld.private.consumer.v1",
+        "licence": "Fuel Price Data Licence Terms and Conditions - 2024",
+        "licence_url": "https://www.fuelpricesqld.com.au/documents/LimitedUseLicence.pdf?v=3",
+        "status": "compliance_review_missing",
+        "notices": [
+          {
+            "id": "QLD-4.2",
+            "clause": "4.2",
+            "text": "\u00a9 State of Queensland (Department of Energy and Climate) [year]. In consideration of the State permitting use of this data you acknowledge and agree that the State gives no warranty in relation to the data (including accuracy, reliability, completeness, currency or suitability) and accepts no liability (including without limitation, liability in negligence) for any loss, damage or costs (including consequential damage) relating to any use of the data. Data must not be used for direct marketing or be used in breach of the privacy laws.",
+            "year_resolved": false,
+            "template_sha256": "e2e795f53339a8ad2f3186668ed09d41e3fc8617056cf23bc5d7d48df8e732e1"
+          },
+          {
+            "id": "QLD-4.3",
+            "clause": "4.3",
+            "text": "Based on or contains data provided by the State of Queensland (Department of Energy and Climate) [year]. In consideration of the State permitting use of this data you acknowledge and agree that the State gives no warranty in relation to the data (including accuracy, reliability, completeness, currency or suitability) and accepts no liability (including without limitation, liability in negligence) for any loss, damage or costs (including consequential damage) relating to any use of the data. Data must not be used for direct marketing or be used in breach of the privacy laws.",
+            "year_resolved": false,
+            "template_sha256": "e0384e43fde3f9991553401703c1752c425ca6441bd02df88a651ae9522f7219"
+          }
+        ],
+        "freshness": "Provider-current reporting intent; source transaction meaning unresolved; live pump price & availability are not confirmed.",
+        "product_scope": "Personal, non-commercial use in the individual owner's HA installation only; no public/third-party/commercial data output.",
+        "retention": "Private own-purpose copies/backups only while authorised. No licence-derived numeric retention TTL. Stop all use after termination; no automatic evidence or accounting deletion.",
+        "endorsement": "Independently developed; no government/provider endorsement is implied."
+      },
+      {
+        "source": "Service Victoria - Servo Saver",
+        "policy_id": "vic.personal.delayed.v1",
+        "licence": "CC BY 4.0 plus Service Victoria API Terms and Acceptable Use Policy",
+        "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+        "status": "reviewed_private_use_conditions",
+        "notices": [
+          {
+            "id": "VIC-11.7",
+            "clause": "11.7 (retained indexed evidence)",
+            "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+            "year_resolved": false,
+            "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+          }
+        ],
+        "freshness": "Victorian published prices are delayed by approximately 24 hours. Current pump prices may differ.",
+        "product_scope": "Personal, non-commercial use within the individual owner HA installation only. No public or third-party data supply.",
+        "retention": "Coherent validated snapshots replace the active dataset. Prior originals retain provenance and immutable accounting; no invented provider TTL. Stop use if authorisation ends.",
+        "endorsement": "Independently developed; no government/provider endorsement is implied."
+      },
+      {
+        "source": "FuelWatch - Government of Western Australia",
+        "status": "compliance_assessment_not_implemented_in_this_slice",
+        "notices": [],
+        "freshness": "See existing source-specific classification; no new clearance."
+      }
+    ],
+    "exclusions": {},
+    "provider_calls": 0,
+    "verified_canonical_prices": 0,
+    "source": "Six-jurisdiction cached review",
+    "acquired_utc": null,
+    "acquisition_age_seconds": null,
+    "archive_as_of_utc": null,
+    "current_cache": "see_independent_domains",
+    "coverage_complete": false,
+    "explanation": "Views separate provisional current, verified delayed and future daily prices. Archive is historical inspection. Live pump price & availability are not confirmed."
+  },
+  "cheapest": {
+    "results": [
+      {
+        "station_name": "SYNTHETIC Wodonga 3",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-3",
+        "station_phone": null,
+        "directions": {
+          "station_key": "66b0e6eb6d9362330fa7f18d8f82b1ce4b44eac5fce0b3998d1edf1654a7fe3b",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-3",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1181,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.596",
+        "price_basis": "AUD/L",
+        "distance_km": 4.936351601086475,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.6"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.596",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 2",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-2",
+        "station_phone": null,
+        "directions": {
+          "station_key": "c9033cef4cf2d1365a9ea693ae1f2183f0577f091d39db0c11f0a6c6e65dd1d0",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-2",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1201,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.597",
+        "price_basis": "AUD/L",
+        "distance_km": 5.128468325096232,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.7"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.597",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 1",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-1",
+        "station_phone": null,
+        "directions": {
+          "station_key": "1b4ad2f2fe62a469441de8c2429002364ca841017477e152d6c95f6942cf3cf8",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-1",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.122099999999996,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.598",
+        "price_basis": "AUD/L",
+        "distance_km": 5.322943016340046,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.8"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.598",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 0",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-0",
+        "station_phone": null,
+        "directions": {
+          "station_key": "685b621f4dcf1cf5fbd3bd2ba411f71575c6ef441c1cc423562c0e3a63958e7b",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-0",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1241,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.599",
+        "price_basis": "AUD/L",
+        "distance_km": 5.519526438983025,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.9"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.599",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Albury",
+        "address": "Authored Albury fixture",
+        "station_code": "101",
+        "station_phone": null,
+        "directions": {
+          "station_key": "dd6272be5db40ec592af3a5835db7c75950ec47ed6834a8a99a022e3a7d5ad72",
+          "provider": "NSW",
+          "station_code": "101",
+          "source_domain": "nsw-side-including-act",
+          "latitude": -36.0737,
+          "longitude": 146.9135,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "NSW",
+        "provider": "NSW",
+        "source_domain": "nsw-side-including-act",
+        "price_exact": "1.700",
+        "price_basis": "AUD/L",
+        "distance_km": 0.7679072642612291,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "01/11/2026 10:00:00",
+        "source_fuel_name": "U91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "FuelCheck provisional profile; source timestamp zone/event unresolved.",
+        "source_update_zone": "UTC (inferred; event meaning unknown)",
+        "source_instant": null,
+        "source_timezone": "UTC",
+        "source_timezone_interpretation": {
+          "status": "inferred",
+          "confidence": "strong",
+          "method": "nsw-fuelcheck-v2-inferred-utc-v1",
+          "evidence_reference": "FPA-ENH-008/TZ-FINAL-20261029",
+          "scope": "NSW-side FuelCheck v2 provisional source domain, including ACT records",
+          "event_meaning": "unknown",
+          "operational_use": false
+        },
+        "inferred_source_instant": null,
+        "source_time_interpretation_hold": "source_after_acquisition",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "provisional",
+        "availability": "unknown",
+        "freshness": {
+          "publication_delayed": false,
+          "observation_original": "01/11/2026 10:00:00",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "provisional",
+          "publication_delay_hours": null
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "geographical_jurisdiction": "NSW",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      }
+    ],
+    "page": {
+      "ranking": "cheapest",
+      "offset": 0,
+      "limit": 100,
+      "total": 5,
+      "revision": "315d0b7f1cb72250628b7b5b9f3dabd7c6d8a8679783b4c73d4be90c82532b92"
+    },
+    "nearest": [
+      {
+        "station_name": "SYNTHETIC Albury",
+        "address": "Authored Albury fixture",
+        "station_code": "101",
+        "station_phone": null,
+        "directions": {
+          "station_key": "dd6272be5db40ec592af3a5835db7c75950ec47ed6834a8a99a022e3a7d5ad72",
+          "provider": "NSW",
+          "station_code": "101",
+          "source_domain": "nsw-side-including-act",
+          "latitude": -36.0737,
+          "longitude": 146.9135,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "NSW",
+        "provider": "NSW",
+        "source_domain": "nsw-side-including-act",
+        "price_exact": "1.700",
+        "price_basis": "AUD/L",
+        "distance_km": 0.7679072642612291,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "01/11/2026 10:00:00",
+        "source_fuel_name": "U91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "FuelCheck provisional profile; source timestamp zone/event unresolved.",
+        "source_update_zone": "UTC (inferred; event meaning unknown)",
+        "source_instant": null,
+        "source_timezone": "UTC",
+        "source_timezone_interpretation": {
+          "status": "inferred",
+          "confidence": "strong",
+          "method": "nsw-fuelcheck-v2-inferred-utc-v1",
+          "evidence_reference": "FPA-ENH-008/TZ-FINAL-20261029",
+          "scope": "NSW-side FuelCheck v2 provisional source domain, including ACT records",
+          "event_meaning": "unknown",
+          "operational_use": false
+        },
+        "inferred_source_instant": null,
+        "source_time_interpretation_hold": "source_after_acquisition",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "provisional",
+        "availability": "unknown",
+        "freshness": {
+          "publication_delayed": false,
+          "observation_original": "01/11/2026 10:00:00",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "provisional",
+          "publication_delay_hours": null
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "geographical_jurisdiction": "NSW",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 3",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-3",
+        "station_phone": null,
+        "directions": {
+          "station_key": "66b0e6eb6d9362330fa7f18d8f82b1ce4b44eac5fce0b3998d1edf1654a7fe3b",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-3",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1181,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.596",
+        "price_basis": "AUD/L",
+        "distance_km": 4.936351601086475,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.6"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.596",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 2",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-2",
+        "station_phone": null,
+        "directions": {
+          "station_key": "c9033cef4cf2d1365a9ea693ae1f2183f0577f091d39db0c11f0a6c6e65dd1d0",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-2",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1201,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.597",
+        "price_basis": "AUD/L",
+        "distance_km": 5.128468325096232,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.7"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.597",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 1",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-1",
+        "station_phone": null,
+        "directions": {
+          "station_key": "1b4ad2f2fe62a469441de8c2429002364ca841017477e152d6c95f6942cf3cf8",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-1",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.122099999999996,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.598",
+        "price_basis": "AUD/L",
+        "distance_km": 5.322943016340046,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.8"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.598",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 0",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-0",
+        "station_phone": null,
+        "directions": {
+          "station_key": "685b621f4dcf1cf5fbd3bd2ba411f71575c6ef441c1cc423562c0e3a63958e7b",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-0",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1241,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.599",
+        "price_basis": "AUD/L",
+        "distance_km": 5.519526438983025,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.9"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.599",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      }
+    ],
+    "cheapest": [
+      {
+        "station_name": "SYNTHETIC Wodonga 3",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-3",
+        "station_phone": null,
+        "directions": {
+          "station_key": "66b0e6eb6d9362330fa7f18d8f82b1ce4b44eac5fce0b3998d1edf1654a7fe3b",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-3",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1181,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.596",
+        "price_basis": "AUD/L",
+        "distance_km": 4.936351601086475,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.6"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.596",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 2",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-2",
+        "station_phone": null,
+        "directions": {
+          "station_key": "c9033cef4cf2d1365a9ea693ae1f2183f0577f091d39db0c11f0a6c6e65dd1d0",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-2",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1201,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.597",
+        "price_basis": "AUD/L",
+        "distance_km": 5.128468325096232,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.7"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.597",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 1",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-1",
+        "station_phone": null,
+        "directions": {
+          "station_key": "1b4ad2f2fe62a469441de8c2429002364ca841017477e152d6c95f6942cf3cf8",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-1",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.122099999999996,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.598",
+        "price_basis": "AUD/L",
+        "distance_km": 5.322943016340046,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.8"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.598",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Wodonga 0",
+        "address": "Authored Wodonga fixture",
+        "station_code": "SYNTHETIC-VIC-0",
+        "station_phone": null,
+        "directions": {
+          "station_key": "685b621f4dcf1cf5fbd3bd2ba411f71575c6ef441c1cc423562c0e3a63958e7b",
+          "provider": "VIC",
+          "station_code": "SYNTHETIC-VIC-0",
+          "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+          "latitude": -36.1241,
+          "longitude": 146.8818,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "VIC",
+        "provider": "VIC",
+        "source_domain": "servo_saver_vic.stations.v1.d48eb41490bba46de8b375819fe832539373ec2b7fc229fdc59a6e2d305476ea",
+        "price_exact": "1.599",
+        "price_basis": "AUD/L",
+        "distance_km": 5.519526438983025,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "2026-10-29T01:00:00Z",
+        "source_fuel_name": "Unleaded 91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "Documented exact cents/L; verified delayed admission and 24-hour minimum source-change guard.",
+        "source_update_zone": "original explicit offset",
+        "source_instant": "2026-10-29T01:00:00+00:00",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "delayed",
+        "availability": "reported available in delayed source only",
+        "freshness": {
+          "publication_delayed": true,
+          "observation_original": "2026-10-29T01:00:00Z",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "delayed",
+          "publication_delay_hours": 24
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "compliance": {
+          "source": "Service Victoria \u2014 Servo Saver",
+          "policy_id": "vic.personal.delayed.v1",
+          "notices": [
+            {
+              "id": "VIC-11.7",
+              "clause": "11.7 (retained indexed evidence)",
+              "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+              "year_resolved": false,
+              "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+            }
+          ],
+          "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+          "source_fields": {
+            "raw_price_cents_per_litre": {
+              "source_type": "decimal",
+              "source_text": "159.9"
+            },
+            "price_change_original": "2026-10-29T01:00:00Z",
+            "unit_present": false,
+            "currency_present": false
+          },
+          "transformation": {
+            "profile": "vic.private-beta.exact-cents.v1",
+            "factor": "0.01",
+            "derived_AUD_per_L": "1.599",
+            "native_fuel": "U91",
+            "canonical_fuel": "u91",
+            "augmentation": "FPA exact unit conversion, fuel category, straight-line distance and ordering; original API bytes unchanged."
+          },
+          "source_document": {
+            "provider": "VIC",
+            "operation": "prices",
+            "body_sha256": "fabd4de0123b380d72881d3b0ad90c5d35545dbd0f80324602c19648a0c4ac18",
+            "started": "2026-11-01T00:00:00+00:00",
+            "finished": "2026-11-01T00:00:00+00:00",
+            "evidence": "trusted_transport"
+          }
+        },
+        "geographical_jurisdiction": "VIC",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      },
+      {
+        "station_name": "SYNTHETIC Albury",
+        "address": "Authored Albury fixture",
+        "station_code": "101",
+        "station_phone": null,
+        "directions": {
+          "station_key": "dd6272be5db40ec592af3a5835db7c75950ec47ed6834a8a99a022e3a7d5ad72",
+          "provider": "NSW",
+          "station_code": "101",
+          "source_domain": "nsw-side-including-act",
+          "latitude": -36.0737,
+          "longitude": 146.9135,
+          "coordinate_basis": "provider_station_record"
+        },
+        "source_state": "NSW",
+        "provider": "NSW",
+        "source_domain": "nsw-side-including-act",
+        "price_exact": "1.700",
+        "price_basis": "AUD/L",
+        "distance_km": 0.7679072642612291,
+        "canonical_fuel": "u91",
+        "native_fuel": "U91",
+        "source_update_original": "01/11/2026 10:00:00",
+        "source_fuel_name": "U91",
+        "product_interpretation_profile": null,
+        "interpretation_evidence": "FuelCheck provisional profile; source timestamp zone/event unresolved.",
+        "source_update_zone": "UTC (inferred; event meaning unknown)",
+        "source_instant": null,
+        "source_timezone": "UTC",
+        "source_timezone_interpretation": {
+          "status": "inferred",
+          "confidence": "strong",
+          "method": "nsw-fuelcheck-v2-inferred-utc-v1",
+          "evidence_reference": "FPA-ENH-008/TZ-FINAL-20261029",
+          "scope": "NSW-side FuelCheck v2 provisional source domain, including ACT records",
+          "event_meaning": "unknown",
+          "operational_use": false
+        },
+        "inferred_source_instant": null,
+        "source_time_interpretation_hold": "source_after_acquisition",
+        "acquired_utc": "2026-11-01T00:00:00+00:00",
+        "interpretation": "provisional",
+        "availability": "unknown",
+        "freshness": {
+          "publication_delayed": false,
+          "observation_original": "01/11/2026 10:00:00",
+          "publication_time": null
+        },
+        "temporal": {
+          "class": "provisional",
+          "publication_delay_hours": null
+        },
+        "effective_from": null,
+        "effective_until": null,
+        "geographical_jurisdiction": "NSW",
+        "classification_confidence": "inside_packaged_boundary",
+        "boundary_asset_sha256": "3ffe15e95456c11657da1847f58b58f205f7ed80f5503b736e1cfc32521ebb30",
+        "boundary_uncertainty_km": 0.2,
+        "live_pump_price_and_availability_confirmed": false
+      }
+    ],
+    "status": "unified_eligibility",
+    "mode": "unified",
+    "fuel": "u91",
+    "eligible": 5,
+    "matched_records": 5,
+    "radius_km": 30,
+    "domains": {
+      "NSW": {
+        "source_domain": "nsw-side-including-act",
+        "selector": "NSW",
+        "stations": 1,
+        "source_prices": 1,
+        "validated_provisional": 1,
+        "by_fuel": {
+          "U91": 1
+        },
+        "not_selected": 0,
+        "rejected_stations": 0,
+        "rejections": {},
+        "source_timezone": "UTC",
+        "availability": "unknown",
+        "verified_canonical_prices": 0,
+        "acquisition_evidence": "trusted_transport",
+        "acquisition_finished_at": "2026-11-01T00:00:00+00:00",
+        "cache_state": "eligible_by_review_policy",
+        "fetch_status": "retained_snapshot",
+        "age_seconds": 0.0,
+        "geographical_station_counts": {
+          "NSW": 1
+        },
+        "coverage_complete": false,
+        "source_timezone_interpretation": {
+          "status": "inferred",
+          "confidence": "strong",
+          "method": "nsw-fuelcheck-v2-inferred-utc-v1",
+          "evidence_reference": "FPA-ENH-008/TZ-FINAL-20261029",
+          "scope": "NSW-side FuelCheck v2 provisional source domain, including ACT records",
+          "event_meaning": "unknown",
+          "operational_use": false
+        },
+        "acquisition_enabled": false,
+        "automatic_updates_configured": false
+      },
+      "VIC": {
+        "provider": "VIC",
+        "accepted": 8,
+        "by_fuel": {
+          "p95": 4,
+          "u91": 4
+        },
+        "rejected": {},
+        "coverage": "Supplied partial Victorian delayed snapshot; physical jurisdiction not asserted.",
+        "coverage_complete": false,
+        "profile": "servo-saver-vic.partial-snapshot-admission",
+        "cache_state": "acquired_cache",
+        "fetch_status": "not_configured",
+        "requires_review": false,
+        "acquisition_finished_at": "2026-11-01T00:00:00+00:00",
+        "age_seconds": 0.0,
+        "acquisition_enabled": false,
+        "automatic_updates_configured": false,
+        "publication_delay_hours": 24,
+        "publication_model": "unverified",
+        "acquisition_freshness": "fresh_acquisition",
+        "source_price_changed_at_min": "2026-10-29T01:00:00+00:00",
+        "source_price_changed_at_max": "2026-10-29T01:00:00+00:00",
+        "dataset_published_at": null,
+        "live_pump_price_and_availability_confirmed": false,
+        "price_status_message": "Victoria \u2014 24-hour-delayed public data. Live pump price & availability is not confirmed."
+      }
+    },
+    "search_state": "prices_available",
+    "source_licences": [
+      {
+        "source": "NSW FuelCheck - via API.NSW / OneGov",
+        "status": "compliance_assessment_not_implemented_in_this_slice",
+        "notices": [],
+        "freshness": "See existing source-specific classification; no new clearance."
+      },
+      {
+        "source": "FuelCheck - ACT data via API.NSW / OneGov",
+        "status": "compliance_assessment_not_implemented_in_this_slice",
+        "notices": [],
+        "freshness": "See existing source-specific classification; no new clearance."
+      },
+      {
+        "source": "FuelCheck TAS - via API.NSW / OneGov",
+        "status": "compliance_assessment_not_implemented_in_this_slice",
+        "notices": [],
+        "freshness": "See existing source-specific classification; no new clearance."
+      },
+      {
+        "source": "Fuel Prices Queensland - State of Queensland data via Informed Sources",
+        "policy_id": "qld.private.consumer.v1",
+        "licence": "Fuel Price Data Licence Terms and Conditions - 2024",
+        "licence_url": "https://www.fuelpricesqld.com.au/documents/LimitedUseLicence.pdf?v=3",
+        "status": "compliance_review_missing",
+        "notices": [
+          {
+            "id": "QLD-4.2",
+            "clause": "4.2",
+            "text": "\u00a9 State of Queensland (Department of Energy and Climate) [year]. In consideration of the State permitting use of this data you acknowledge and agree that the State gives no warranty in relation to the data (including accuracy, reliability, completeness, currency or suitability) and accepts no liability (including without limitation, liability in negligence) for any loss, damage or costs (including consequential damage) relating to any use of the data. Data must not be used for direct marketing or be used in breach of the privacy laws.",
+            "year_resolved": false,
+            "template_sha256": "e2e795f53339a8ad2f3186668ed09d41e3fc8617056cf23bc5d7d48df8e732e1"
+          },
+          {
+            "id": "QLD-4.3",
+            "clause": "4.3",
+            "text": "Based on or contains data provided by the State of Queensland (Department of Energy and Climate) [year]. In consideration of the State permitting use of this data you acknowledge and agree that the State gives no warranty in relation to the data (including accuracy, reliability, completeness, currency or suitability) and accepts no liability (including without limitation, liability in negligence) for any loss, damage or costs (including consequential damage) relating to any use of the data. Data must not be used for direct marketing or be used in breach of the privacy laws.",
+            "year_resolved": false,
+            "template_sha256": "e0384e43fde3f9991553401703c1752c425ca6441bd02df88a651ae9522f7219"
+          }
+        ],
+        "freshness": "Provider-current reporting intent; source transaction meaning unresolved; live pump price & availability are not confirmed.",
+        "product_scope": "Personal, non-commercial use in the individual owner's HA installation only; no public/third-party/commercial data output.",
+        "retention": "Private own-purpose copies/backups only while authorised. No licence-derived numeric retention TTL. Stop all use after termination; no automatic evidence or accounting deletion.",
+        "endorsement": "Independently developed; no government/provider endorsement is implied."
+      },
+      {
+        "source": "Service Victoria - Servo Saver",
+        "policy_id": "vic.personal.delayed.v1",
+        "licence": "CC BY 4.0 plus Service Victoria API Terms and Acceptable Use Policy",
+        "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+        "status": "reviewed_private_use_conditions",
+        "notices": [
+          {
+            "id": "VIC-11.7",
+            "clause": "11.7 (retained indexed evidence)",
+            "text": "\u00a9 State of Victoria accessed via the Victorian Government Service Victoria Platform",
+            "year_resolved": false,
+            "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+          }
+        ],
+        "freshness": "Victorian published prices are delayed by approximately 24 hours. Current pump prices may differ.",
+        "product_scope": "Personal, non-commercial use within the individual owner HA installation only. No public or third-party data supply.",
+        "retention": "Coherent validated snapshots replace the active dataset. Prior originals retain provenance and immutable accounting; no invented provider TTL. Stop use if authorisation ends.",
+        "endorsement": "Independently developed; no government/provider endorsement is implied."
+      },
+      {
+        "source": "FuelWatch - Government of Western Australia",
+        "status": "compliance_assessment_not_implemented_in_this_slice",
+        "notices": [],
+        "freshness": "See existing source-specific classification; no new clearance."
+      }
+    ],
+    "exclusions": {},
+    "provider_calls": 0,
+    "verified_canonical_prices": 0,
+    "source": "Six-jurisdiction cached review",
+    "acquired_utc": null,
+    "acquisition_age_seconds": null,
+    "archive_as_of_utc": null,
+    "current_cache": "see_independent_domains",
+    "coverage_complete": false,
+    "explanation": "Views separate provisional current, verified delayed and future daily prices. Archive is historical inspection. Live pump price & availability are not confirmed."
+  }
+}

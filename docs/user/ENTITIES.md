@@ -1,0 +1,90 @@
+# Home Assistant price sensors and entities
+
+The [HA Entity Reference](../HA_ENTITY_REFERENCE.md) is authoritative for every
+supported family, exact attribute, state and identity. Use the
+verification dashboard for practical comparisons.
+
+Manage cache-only Area Price Monitors under **Settings → Manage Sources → Area
+Price Monitors**. Each monitor has a fixed search. Its results appear under
+Stats and its entities are shared within Home Assistant.
+
+## Home and named Area Price Monitors
+
+One **Home** monitor is provisioned once, with the preferred fuel and radius at creation (normally Premium Diesel / 30 km). Its location follows Home Assistant Home. Later Find Fuel changes never retarget it. Edit its fuel/radius explicitly, add named monitors for Home or a Saved Place, or delete it. Removing it does not recreate it on restart. Up to 20 monitors are supported as a local UI/storage bound.
+
+Each monitor has two numeric sensors: **FPA Home Premium Diesel Cheapest Price** and **FPA Home Premium Diesel Nearest Price**, for example. Initial entity IDs normally resemble `sensor.fpa_home_premium_diesel_cheapest_price`; HA's registry may add suffixes or retain user names. Internal unique IDs bind the installation resource, monitor ID and ranking. Rename/edit keeps the ID; delete removes only that monitor's entities. FPA uses the `fuel_prices_atlas` platform after a clean installation. HA creates new registry ownership. Review existing ID references and history using the installation guide.
+
+| Property | Meaning |
+| --- | --- |
+| Entity type | Numeric sensor; measurement state class |
+| Unit | AUD/L; suggested display precision 3 decimals; source decimal price retained |
+| Availability | Unavailable if there is no eligible matching row, the location is deleted, use is blocked, or coordinator evaluation fails. Never a zero placeholder. |
+| Core attributes | `status`, `matches`, `canonical_fuel`, `radius_km`, `scope` |
+| Selected station | `station_name`, `station_code`, `provider`, `source_domain`, `canonical_fuel`, `distance_km` when supplied |
+| Time | `acquired_utc`, unchanged `source_update_original`, `effective_from`, `effective_until` where known |
+| Temporal meaning | `temporal_class`: current, daily_locked, delayed_24h or generic delayed when duration is unknown; known 24-hour delayed sensors include `price_label: 24h delayed` |
+| Source conditions | Applicable required source attribution/notices |
+
+Eligible VIC prices can be selected with explicit delayed classification. WA supplies its existing cache status entity. Future FuelWatch prices use their 6 am Perth effective boundary, and the confirmed HA owner can view eligible WA prices in Favourites, area monitors and non-persistent statistics. WA Recorder and persisted price history are gated. Expired source rows are excluded. Existing provider cache and configuration sensors retain registry identities.
+
+The confirmed HA owner can read current WA Favourites, area-monitor values
+and on-screen price statistics for WA or configured Australian coverage.
+These views use eligible cached prices and
+create no additional sensors or observed history.
+Persisted WA monitor, statistics and favourite-history surfaces remain held.
+
+Monitor sensors refresh from eligible saved data after cache publication or
+relevant configuration changes. Several notifications can share one evaluation.
+On entry unload the refresh queue closes and any active history write finishes.
+
+VIC routine recovery keeps the last accepted generation eligible through its
+original expiry. A recovered snapshot uses the original download time and
+keeps its delayed classification. Sensors update when the accepted cache is
+published, and become unavailable when they have no eligible price.
+An in-flight VIC consumer refresh is discarded if its owning entry unloads
+before publication.
+
+QLD's pre-handoff recovery keeps the original cached data and timestamps.
+After a successful, authorised refresh, sensors can use the newly accepted
+cache under the existing eligibility rules.
+
+In the Dev54 correction retained in Dev59, a locally replayed observation retains its
+original acquisition timestamp and delayed classification. An excluded row
+cannot supply a price to a monitor or Find Fuel.
+
+## Optional statistics and favourites
+
+Use **Stats → State Price Overview** to preview one fuel and area from eligible
+saved observations. Current, daily locked and delayed prices remain separate.
+Administrators configure an explicit selection and HA statistics sensors under
+**Settings → Manage Sources → State Price Overview sensors**. These figures describe configured coverage.
+
+Each of up to five station-and-fuel favourites exposes one Price sensor. Missing/expired prices are unavailable. History stays in FPA's bounded private HA Store and is graphed in FPA; large history arrays are not entity attributes or Recorder samples. Default 28 days, optional 90, at most 4,096 changes per favourite. Gaps and unavailable movement statistics are explicit.
+
+Favourites use the provider, source domain, station and canonical fuel. Changing
+a Favourite name or retention keeps its sensor ID. Removing a Favourite
+removes its active history and sensor after confirmation. When Dev58 encounters
+legacy duplicate native fuel codes for one combination, it keeps the first
+saved ID and archives the other records and samples. Existing alias sensors
+follow the retained Favourite in Dev58 while it remains active.
+
+Example Lovelace card (replace IDs with those in your HA registry):
+
+```yaml
+type: entities
+title: FPA Home prices
+entities:
+  - sensor.fpa_home_premium_diesel_cheapest_price
+  - sensor.fpa_home_premium_diesel_nearest_price
+```
+
+A normal HA automation can use a numeric-state trigger below a chosen threshold. Add a condition on `temporal_class` if delayed prices are unsuitable. Unavailable states do not become zero. FPA supplies no parallel alert engine and no sensor/dashboard read dispatches a provider request.
+
+These are shared native HA entities and follow HA's normal entity/dashboard permissions; they are not a per-device private search. Use HA's access controls when deciding who may see configured monitor results. The authenticated FPA API separately checks source use and administrator-only configuration changes.
+
+State Price Overview extrema have fixed fuel, geographic jurisdiction, temporal
+class and lowest/highest identities from Dev59+ux2. Only the selected fuel/area
+is active (up to eight sensors); returning to an earlier selection restores its
+registry identity. Inactive records and Recorder history are retained. Legacy
+mutable-slot entries are disabled and never reused as fixed-series history.
+See the [complete identity and cleanup rules](../HA_ENTITY_REFERENCE.md).

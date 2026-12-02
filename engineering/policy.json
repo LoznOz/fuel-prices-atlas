@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "functional_baseline": "509085809601a56f2361c4242e133974e75db6ca",
+  "requirements": {
+    "S04-R-01": {
+      "authority": "C-155/C-165 and 15a2e42",
+      "tests": [
+        "tests/test_startup03_unresolved_coverage.py::test_successful_transport_without_spatial_evidence_is_not_complete"
+      ]
+    },
+    "S04-R-02": {
+      "authority": "C-155/C-165 and 15a2e42",
+      "tests": [
+        "tests/test_startup03_unresolved_coverage.py::test_unverified_provider_cannot_claim_area_cheapest"
+      ]
+    },
+    "S04-R-03": {
+      "authority": "orchestrate_cheapest_search Iterable contract at 5090858",
+      "tests": [
+        "tests/test_startup03_unresolved_coverage.py::test_provider_outcome_iterable_preserves_same_ranked_results_as_tuple"
+      ]
+    },
+    "S04-R-04": {
+      "authority": "Standing defect correction and Core failed-setup/unload contract, 30 November 2026",
+      "lane": "atlas",
+      "tests": [
+        "tools/fpa_startup_02/test_owner_cache_cleanup.py::test_owner_cache_is_revoked_by_failed_setup_callbacks[owned-nsw]",
+        "tools/fpa_startup_02/test_owner_cache_cleanup.py::test_owner_cache_is_revoked_by_failed_setup_callbacks[owned-family]",
+        "tools/fpa_startup_02/test_owner_cache_cleanup.py::test_owner_cache_is_revoked_by_failed_setup_callbacks[new-generation-nsw]",
+        "tools/fpa_startup_02/test_owner_cache_cleanup.py::test_owner_cache_is_revoked_by_failed_setup_callbacks[new-generation-family]",
+        "tools/fpa_startup_02/test_owner_cache_cleanup.py::test_family_cleanup_tracks_refresh_replacement_and_prevents_late_publication"
+      ]
+    }
+  },
+  "required_platforms": [
+    "linux-posix",
+    "linux-core",
+    "linux-library"
+  ],
+  "native_evidence": {
+    "linux-library": {
+      "file": "dev76-acceptance/linux-library.json",
+      "sha256": "6a560d87675e9b78f07d1d1abd93fa6daf3790afe2b2eedfdf6dcdeaed45e9b4"
+    },
+    "linux-posix": {
+      "file": "dev76-acceptance/linux-atlas.json",
+      "sha256": "3e085ca2304e01c484cfb548eeea72b43036a366e7a5f55b8fa2619dceb4f0e4"
+    },
+    "linux-core": {
+      "file": "dev76-acceptance/linux-atlas.json",
+      "sha256": "3e085ca2304e01c484cfb548eeea72b43036a366e7a5f55b8fa2619dceb4f0e4"
+    }
+  },
+  "owner_decisions": {},
+  "status": "Dev75 full local/native acceptance passed; exact-source G-01..G-06 must independently verify before packaging.",
+  "component_notices": {},
+  "expected_collections": {
+    "library": "3bb545e339dd7d60961f47ef5d49b9579a2d2fb3ee5c79c313fe3bdca571389f",
+    "atlas": "643c32ca41ca3cde754e361155ac50727da3be3c8836229a0c7329d61a177262",
+    "native": "e15b774ed950f65413cfb508009b622a7726f2fcbf77bac4ebfe08a0cd9d4fe6"
+  },
+  "expected_fixture_profiles": {
+    "library": [
+      "67a1ec74c2ae5b19c4351243b36fd9c43dbd559a8123eced7a13137e023a30f0",
+      "7391cd796b55dc35a9144f68e90b1a201fc92788c96c634524848a4c81be460a",
+      "9f370dd410278f7940120bd091cb2c9f2dbb97f994e4bc10d4b43d276140eec2"
+    ],
+    "atlas": [
+      "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    ],
+    "native": [
+      "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    ]
+  },
+  "acceptance_holds": [],
+  "require_independent_imports": true,
+  "required_dependency_packages": [
+    "nsw_tas_fuel"
+  ],
+  "privacy_evidence": {
+    "file": "dev76-acceptance/privacy_evidence.json",
+    "sha256": "2b3032d7b808422aac99fe4b3d6b3e869eb9c2909cf565fc1b0451ba9ae251a0"
+  },
+  "adversarial_evidence": {
+    "file": "dev76-acceptance/adversarial_evidence.json",
+    "sha256": "1069c550ef78b272631d78d9618780f4cfcb9c78537ccf20dd89e2cc088d9c57"
+  },
+  "metadata_evidence": {
+    "file": "dev76-acceptance/metadata_evidence.json",
+    "sha256": "e3a2d8ba7365a8d94051492e393864011cc32ae96463a87de26a990b5c5d634b"
+  }
+}

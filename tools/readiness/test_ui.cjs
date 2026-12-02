@@ -1,0 +1,82 @@
+/* Actual frontend actions in synthetic, external-network-blocked contexts. */
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {playwright,mount,origin,component,tag}=require('../fpa_dev63/test_ui.cjs');
+const {captureHtml}=require('../visual_review/capture_state.cjs');
+const out=process.argv[2],engine=process.argv[3]||'chromium';fs.mkdirSync(out,{recursive:true});
+(async()=>{
+ const browser=await playwright[engine].launch({headless:true});const results=[];
+ try{for(const theme of ['dark','light'])for(const [device,width,height]of [['phone',390,844],['tablet',768,1024],['desktop',1864,898]]){
+  const ctx=await browser.newContext({viewport:{width,height},colorScheme:theme,locale:'en-AU',timezoneId:'Australia/Sydney',serviceWorkers:'block'});
+  await ctx.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===origin&&u.pathname==='/fpa-fuelcheck-review')return r.fulfill({contentType:'text/html; charset=utf-8',body:captureHtml(tag,theme)});if(u.origin===origin&&u.pathname.endsWith('.png'))return r.fulfill({path:path.join(component,'brand/icon@2x.png')});return r.abort();});
+  const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await mount(page);const root=page.locator(tag);
+  await page.evaluate(()=>panel.showSection('home'));
+  assert(await root.locator('header .ha-exit').isVisible());
+  for(const name of ['Cheapest','Nearest','Favourites']){
+   const buttons=root.locator('#overview .search-order').getByRole('button',{name,exact:true});await buttons.click();
+   const appearance=await buttons.evaluate(n=>{const s=getComputedStyle(n);return {border:s.borderTopWidth,color:s.borderTopColor,radius:s.borderRadius,pressed:n.getAttribute('aria-pressed')};});
+   assert.equal(appearance.pressed,'true');assert.equal(appearance.border,'2px');assert(!appearance.color.includes('0, 0, 0, 0'));assert.notEqual(appearance.radius,'0px');
+  }
+  const countBefore=await page.evaluate(()=>panel.rows.length);
+  await root.locator('#overview .search-order').getByRole('button',{name:'Nearest',exact:true}).click();
+  assert.equal(await page.evaluate(()=>panel.rows.length),countBefore);
+  if(device==='desktop'||device==='phone')await page.screenshot({path:path.join(out,theme+'-'+device+'-modes.png'),fullPage:true});
+  await page.evaluate(()=>panel.showSection('locations'));assert(!await root.locator('header .ha-exit').isVisible());
+  await page.evaluate(()=>{
+   panel.loadTemporaryMap=async(editor,parent,seed,select)=>{editor.selectTest=select;};
+   panel.editTestLocation({id:'test',label:'Synthetic place',latitude:-33.8,longitude:151.2});
+  });
+  assert.equal(await root.locator('dialog .ha-exit').count(),0);
+  const back=root.locator('dialog').getByRole('button',{name:'Back',exact:true});assert(await back.isVisible());
+  const actions=await root.locator('dialog .location-dialog-actions').innerText();assert.match(actions,/Help/);
+  await root.locator('dialog input[maxlength="80"]').fill('Unsaved name');await back.click();
+  assert(await root.getByRole('button',{name:'Continue editing',exact:true}).isVisible());
+  await root.getByRole('button',{name:'Continue editing',exact:true}).click();assert.equal(await root.locator('dialog input[maxlength="80"]').inputValue(),'Unsaved name');
+  await back.click();await root.getByRole('button',{name:'Discard changes',exact:true}).click();assert.equal(await root.locator('dialog').count(),0);assert.equal(await page.evaluate(()=>panel.section),'locations');
+  await page.evaluate(()=>panel.editTestLocation());await root.locator('dialog input[maxlength="80"]').fill('Saved synthetic point');
+  await page.evaluate(()=>panel.placeEditor.selectTest([-34,151]));await root.locator('dialog').getByRole('button',{name:'Back',exact:true}).click();await root.getByRole('button',{name:'Save changes',exact:true}).click();
+  assert.equal(await root.locator('dialog').count(),0);assert(await page.evaluate(()=>panel.readTestLocations().some(p=>p.label==='Saved synthetic point')));
+  await page.evaluate(()=>panel.editTestLocation());await root.locator('dialog').getByRole('button',{name:'Back',exact:true}).click();assert.equal(await root.locator('dialog').count(),0);
+  if(device==='desktop')await page.screenshot({path:path.join(out,theme+'-locations.png'),fullPage:true});
+  await page.evaluate(()=>{
+   const previous=panel.api.bind(panel);panel.api=(operation,payload)=>operation==='support'?Promise.resolve({health_performance:{},provider_api_activity:{},cache_data_quality:{},integration_environment:{},troubleshooting_support:{},background_updates_recovery:{VIC:{updates_configured:true,recovery_action:'wait',acquisition_permitted:false,data_impact:'Saved prices remain available under their eligibility rules.',next_permitted_attempt:'2026-12-02T05:00:00Z',validation:{published_observations:7105},last_verified_acquisition:{http_status:200}}}}):previous(operation,payload);
+   panel.showSection('settings');
+  });
+  await root.locator('#settings').getByText('Diagnostics & support',{exact:true}).click();
+  const recovery=root.locator('.support-centre').getByText('Background updates & recovery',{exact:true});await recovery.click();
+  assert.match(await root.locator('.support-centre').innerText(),/Victoria — Operational/);
+  assert.match(await root.locator('.support-centre').innerText(),/Updates eligible from/);
+  assert.doesNotMatch(await root.locator('.support-centre').innerText(),/blocked or waiting|Next permitted attempt|committed snapshot/);
+  assert.equal(await root.locator('.support-links a').count(),3);
+  if(device==='desktop')await page.screenshot({path:path.join(out,theme+'-diagnostics.png'),fullPage:true});
+  await page.evaluate(()=>{
+   const previous=panel.api.bind(panel),healthy={updates_configured:true,recovery_action:'wait',data_impact:'Saved prices remain available under their eligibility rules.'};
+   panel.catalog.provider_setup=[{title:'Shared synthetic connector',regions:['NSW','ACT','TAS']}];
+   panel.api=(op,payload)=>op==='support'?Promise.resolve({background_updates_recovery:{NSW:healthy,ACT:healthy,TAS:healthy}}):previous(op,payload);
+  });
+  await root.getByRole('button',{name:'Measure cached-data performance',exact:true}).click();
+  assert.equal(await root.locator('.support-centre h4').filter({hasText:'Shared synthetic connector — Operational'}).count(),1);
+  await page.evaluate(()=>{
+   const previous=panel.api.bind(panel);panel.api=async(op,payload)=>{const value=await previous(op,payload);if(op==='support')value.background_updates_recovery.ACT={...value.background_updates_recovery.ACT,data_impact:'The saved prices have expired and are excluded from current results.'};return value;};
+  });
+  await root.getByRole('button',{name:'Measure cached-data performance',exact:true}).click();
+  assert.match(await root.locator('.support-centre').innerText(),/Australian Capital Territory — Status unavailable/);
+  assert.match(await root.locator('.support-centre').innerText(),/prices have expired/);
+  await page.evaluate(()=>{
+   panel.showSection('stats');panel.historyData={favourites:[{id:'one',name:'Synthetic station',identity:['NSW','NSW','1','_', 'premium_diesel'],retention_days:30}],values:{favourites:{one:{points:[{at:'2026-11-21T08:00:00Z',price:'2.1'},{at:'2026-11-28T09:00:00Z',price:'2.2'}]}}}};
+   panel.statsHistory.open=true;panel.testGraph=panel.el('div','',panel.statsHistory);panel.testGraph.className='test-chart';panel.drawHistory(panel.testGraph,new Set(['one']));
+  });
+  const graph=root.locator('.test-chart');assert.equal(await graph.locator('.history-grid').count(),3);
+  const labels=await graph.locator('svg text[y="250"]').allTextContents();assert(labels.every(t=>!t.includes('2026')&&!t.includes(':')));
+  assert.match(await graph.textContent(),/21 Nov 2026/);
+  await page.evaluate(()=>{panel.showSection('find');panel.rows=[];panel.data={...panel.data,page:{...panel.data.page,total:0},search_state:'complete'};panel.renderCachedSearch();});
+  assert.equal(await root.locator('#find .empty').count(),1);assert.equal(await page.evaluate(()=>panel.count.textContent),'');
+  if(device==='desktop'){
+   const image=fs.readFileSync(path.join(component,'brand/icon@2x.png')).toString('base64');
+   await page.setContent(`<meta charset="utf-8"><div style="display:flex"><div style="padding:24px;background:#fff"><img alt="FPA logo on light background" width="160" height="160" src="data:image/png;base64,${image}"></div><div style="padding:24px;background:#0d1117"><img alt="FPA logo on dark background" width="160" height="160" src="data:image/png;base64,${image}"></div></div>`);
+   await page.locator('img').first().evaluate(n=>n.decode());assert.equal(await page.locator('img').first().evaluate(n=>n.naturalWidth),512);
+   if(theme==='dark')await page.screenshot({path:path.join(out,'readme-logo-themes.png')});
+  }
+  assert.deepEqual(errors,[]);results.push({device,theme,outcome:'PASS'});await ctx.close();
+ }
+ }finally{await browser.close();fs.writeFileSync(path.join(out,'readiness-'+engine+'.json'),JSON.stringify(results,null,2));}
+})().catch(e=>{console.error(e);process.exitCode=1;});

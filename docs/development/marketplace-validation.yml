@@ -1,0 +1,34 @@
+# Review template. Activate under .github/workflows only with workflow approval.
+name: Marketplace readiness
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+          comment: false
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14.8"
+      - run: python -m pip install -e ".[test]" "homeassistant==2026.11.3"
+      - run: python -B tools/marketplace/verify_release.py
+      - name: Run core and selected provider regressions offline
+        run: >-
+          python -B -c "import runpy, sys, pytest;
+          sys.addaudithook(runpy.run_path('tools/marketplace/rehearse_lifecycle.py')['offline']);
+          raise SystemExit(pytest.main(['-q', 'tests', 'tools/fpa_dev72/test_usage.py',
+          'tools/fpa_dev72/test_myfuel_nt.py', 'tools/marketplace/test_verify_release.py',
+          'tools/housekeeping/test_synthetic_ha.py']))"

@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "source": "Owner's consolidated STARTUP-04 authority confirmation, 30 November 2026",
+  "decisions": {
+    "S04-OWNER-LOCAL-01": {
+      "actions": [
+        "adopt_engineering_controls",
+        "implement_gates",
+        "assess_reconciliation",
+        "restore_confirmed_spatial_and_iterable_requirements",
+        "independent_library_acceptance",
+        "controlled_local_library_to_atlas_integration",
+        "offline_regression",
+        "local_checkpoint",
+        "maintain_engineering_documentation"
+      ],
+      "allowed_runtime_paths": [
+        "src/fuelpricesau/coverage.py",
+        "src/fuelpricesau/search_orchestration.py"
+      ],
+      "authority": "docs/development/FPA_STARTUP_04.md"
+    },
+    "FPA-DEFECT-PROACTIVE-20261130": {
+      "actions": [
+        "correct_confirmed_defects",
+        "behaviour_preserving_improvements",
+        "namespace_dependency_corrections",
+        "appropriate_regression",
+        "maintain_permanent_engineering_standards"
+      ],
+      "conditions": [
+        "preserve_requirements_and_functionality",
+        "two_repository_architecture",
+        "compliance_security_privacy_integrity_accounting",
+        "no_material_new_operational_risk"
+      ],
+      "source": "Owner permanent defect correction, proactive engineering and efficiency instructions, 30 November 2026"
+    },
+    "FPA-GITHUB-MGMT-20261130": {
+      "actions": [
+        "install_configure_official_github_cli",
+        "private_fpa_development_synchronisation",
+        "native_workflow_execution_verification"
+      ],
+      "repositories": [
+        "LoznOz/fuel-prices-atlas",
+        "LoznOz/fuel-prices-atlas-lib"
+      ],
+      "authority": "Owner approves management option 1 and continuation to verified installable Dev ZIP"
+    },
+    "FPA-WORKFLOW-REG-20261130": {
+      "actions": [
+        "protected_main_workflow_registration_only"
+      ],
+      "repository": "LoznOz/fuel-prices-atlas",
+      "base": "8cff586342fcb83eceb250cee5843c31fbba7096",
+      "commit": "4b023e2eafbd945103a88de6556a6610273c4289",
+      "paths": [
+        ".github/workflows/startup04-native.yml"
+      ]
+    },
+    "FPA-CONDITIONAL-PACKAGE-20261130": {
+      "actions": [
+        "create_installation_package",
+        "verify_contents_provenance_checksum",
+        "deliver_fpa_dev_zip",
+        "installation_rollback_instructions"
+      ],
+      "conditions": [
+        "release_blockers_resolved",
+        "applicable_native_github_verification_passes",
+        "approved_functionality_preserved",
+        "all_applicable_acceptance_gates_satisfied"
+      ],
+      "delivery": "Established FPA_Dev_Deliveries directory",
+      "source": "Owner conditional installation package approval; no additional routine packaging approval required",
+      "code_sha256": "2bf1562a5fd9e3edeabc371f0fd023bfe835301150daf08e051ab86e5a3b4efe"
+    },
+    "DEV75-OWNER-CONDITIONAL-PACKAGE-20261202": {
+      "actions": [
+        "create_installation_package",
+        "verify_contents_provenance_checksum",
+        "deliver_fpa_dev_zip",
+        "installation_rollback_instructions"
+      ],
+      "source": "Owner Dev75 instruction and subsequent private-development GitHub clarification, 2 December 2026",
+      "conditions": [
+        "full_applicable_verification",
+        "source_bound_native_acceptance",
+        "all_G01_through_G06",
+        "exact_ZIP_review_activation"
+      ],
+      "version": "0.2.0b3.dev75",
+      "code_sha256": "939b09096843eb374a9895493919535e3aa3f8a4764b04be6f6da67c64815184",
+      "held": [
+        "haos_installation",
+        "provider_requests",
+        "main_integration",
+        "public_release",
+        "external_distribution"
+      ]
+    },
+    "READINESS01-DEV76-CONDITIONAL-PACKAGE-20261202": {
+      "actions": [
+        "create_installation_package",
+        "verify_contents_provenance_checksum",
+        "deliver_fpa_dev_zip",
+        "installation_rollback_instructions"
+      ],
+      "source": "Owner approved FPA-READINESS-01 consolidated scope, 2 December 2026; integration-only future publication clarification",
+      "conditions": [
+        "full_applicable_verification",
+        "source_bound_native_acceptance",
+        "all_G01_through_G06",
+        "exact_ZIP_review_activation"
+      ],
+      "version": "0.2.0b3.dev76",
+      "code_sha256": "f3599b8836389b999ee4880dcbf7b1357ba5aedadc6b7c6e168fbf6ccfd5e4f1",
+      "held": [
+        "haos_installation",
+        "provider_requests",
+        "main_integration",
+        "visibility_change",
+        "public_release",
+        "external_distribution",
+        "remote_governance_changes"
+      ]
+    }
+  },
+  "held": [
+    "production_runtime_main_integration",
+    "operational_inventory",
+    "haos_access_or_installation",
+    "provider_api",
+    "external_user_distribution",
+    "public_release"
+  ]
+}

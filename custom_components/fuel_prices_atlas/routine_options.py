@@ -1,0 +1,93 @@
+"""Native provider Options Flow; explicit enablement, no credential/grant fields."""
+import voluptuous as vol
+from . import provider_compliance as compliance
+from .fuelcheck_storage import StorageError
+from .routine_policy import KEY,OPTION,POLICIES,defaults,parse,estimates
+
+def provider(entry):
+    return next((p for p,v in POLICIES.items() if v['service']==entry.data.get('service')),None)
+
+async def step(flow,user_input=None):
+    p=provider(flow.config_entry);host=flow.hass.data.get(KEY)
+    if p=='NT':
+        from .nt_runtime import options_step
+        return await options_step(flow,user_input)
+    if p=='WA':
+        from .wa_support import options_step
+        return await options_step(flow,user_input)
+    if p is None or host is None:return flow.async_abort(reason='no_approved_providers')
+    current=parse(p,flow.config_entry.options.get(OPTION));errors={}
+    if user_input is not None:
+        try:
+            if type(user_input) is not dict or set(user_input)!={'enabled','price_minutes','catalogue_hours','rolling_limit','resume_after_review'}:
+                raise ValueError('invalid_routine_options')
+            value=parse(p,{**{k:v for k,v in user_input.items() if k!='resume_after_review'},'version':1})
+            if type(user_input['resume_after_review']) is not bool:raise ValueError('invalid_routine_options')
+            if value['enabled']:
+                from .local_installation import KEY as LOCAL
+                installation=flow.hass.data[LOCAL]
+                if installation.options[p]['enabled'] or p=='NSW' and installation.options['TAS']['enabled']:
+                    raise ValueError('legacy_and_routine_acquisition_cannot_mix')
+                policy_id = compliance.binding(p)
+                if policy_id is not None:
+                    reason = compliance.reason(policy_id, host.controls(p), action='acquire')
+                    if reason in ('compliance_review_missing', 'personal_use_review_incomplete',
+                                  'compliance_terms_changed', 'compliance_review_expired_or_invalid'):
+                        flow._routine_review_draft = {**value, 'resume_after_review': user_input['resume_after_review']}
+                        return await flow.async_step_provider_use()
+                    compliance.require(policy_id, host.controls(p), action='acquire')
+            first=OPTION not in flow.config_entry.options
+            if p in ('VIC','QLD') and not first and value==current and not user_input['resume_after_review']:
+                return flow.async_create_entry(title='',data=dict(flow.config_entry.options))
+            if p in ('VIC','QLD'):
+                await host.apply_provider_options(p,value,first=first,resume=user_input['resume_after_review'],
+                                             await_update=first or value!=current)
+                return flow.async_create_entry(title='',data={**flow.config_entry.options,OPTION:value})
+            host.paused.add(p)
+            store=await flow.hass.async_add_executor_job(lambda:host.prepare(p,value,first=first))
+            if user_input['resume_after_review']:
+                await flow.hass.async_add_executor_job(store.resume,host.clock())
+            host.clients.pop(p,None)
+            return flow.async_create_entry(title='',data={**flow.config_entry.options,OPTION:value})
+        except StorageError as error:
+            errors['base'] = ('routine_identity_conflict' if error.args == ('routine_identity_conflict',)
+                              else 'routine_configuration_rejected')
+        except Exception:
+            errors['base']='routine_configuration_rejected'
+    draft = getattr(flow, '_routine_review_draft', None)
+    presentation = draft if draft is not None else current
+    estimate_options = {key: presentation[key] for key in current}
+    return routine_form(flow,presentation,errors,accounting_summary(p,estimate_options))
+
+def accounting_summary(p,current):
+    estimate=estimates(p,current)
+    if p=='NT':
+        return ('One request per scheduler tick at most. Every token, reference or outlet-batch '
+                'reservation spends the local rolling allowance. Actual volume depends on '
+                'catalogue size and expiry. No numerical provider quota is declared.')
+    worst=estimate.get('worst_case_cold_dispatches',estimate.get('total'))
+    summary=f"Up to {worst} scheduled dispatches in 31 days under the conservative estimate; local rolling ceiling {current['rolling_limit']}. Every attempted operation spends allowance, including validation where applicable. This is not provider-account remaining telemetry."
+    return summary
+
+def routine_form(flow,current,errors,summary):
+    p=provider(flow.config_entry)
+    return flow.async_show_form(step_id='routine_updates',errors=errors,
+        description_placeholders={**flow._provider_options_copy(),'estimate':summary},
+        data_schema=vol.Schema({
+            vol.Required('enabled',default=current['enabled']):bool,
+            vol.Required('price_minutes',default=current['price_minutes']):vol.All(int,vol.Range(min=POLICIES[p]['minimum_minutes'],max=1440)),
+            vol.Required('catalogue_hours',default=current['catalogue_hours']):vol.All(int,vol.Range(min=24,max=720)),
+            vol.Required('rolling_limit',default=current['rolling_limit']):vol.All(int,vol.Range(min=1,max=POLICIES[p]['maximum_ceiling'])),
+            vol.Required('resume_after_review',default=current.get('resume_after_review', False)):bool}))
+
+
+async def help_step(flow,user_input=None):
+    p=provider(flow.config_entry)
+    if p is None or KEY not in flow.hass.data:
+        return flow.async_abort(reason='no_approved_providers')
+    if user_input is not None:
+        return await flow.async_step_provider_settings()
+    current=parse(p,flow.config_entry.options.get(OPTION))
+    return flow.async_show_form(step_id='routine_help',data_schema=vol.Schema({}),
+        description_placeholders={**flow._provider_options_copy(),
+            'estimate':accounting_summary(p,current)})

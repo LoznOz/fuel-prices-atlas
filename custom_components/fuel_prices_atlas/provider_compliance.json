@@ -1,0 +1,195 @@
+{
+  "schema": "fpa.compliance.declarations.v1",
+  "bindings": {
+    "NSW": null,
+    "ACT": null,
+    "TAS": null,
+    "QLD": "qld.private.consumer.v1",
+    "VIC": "vic.personal.delayed.v1",
+    "WA": null,
+    "NT": "nt.private.current.v1"
+  },
+  "integration_scope": "QLD declaration preserved; evidence-reviewed VIC private-beta implementation with separate live activation authority; reviewed NT current-price personal-use integration",
+  "policies": {
+    "qld.private.consumer.v1": {
+      "revision": 1,
+      "source": "Fuel Prices Queensland - State of Queensland data via Informed Sources",
+      "licence_title": "Fuel Price Data Licence Terms and Conditions - 2024",
+      "licence_url": "https://www.fuelpricesqld.com.au/documents/LimitedUseLicence.pdf?v=3",
+      "licence_sha256": "b050fe568779c2ed3b22b015d5e13aebe9f6f5d03f4479797e6ff8fd3716d200",
+      "notices": [
+        {
+          "notice_id": "QLD-4.2",
+          "source_ref": "QLD-L",
+          "clause": "4.2",
+          "text": "© State of Queensland (Department of Energy and Climate) [year]. In consideration of the State permitting use of this data you acknowledge and agree that the State gives no warranty in relation to the data (including accuracy, reliability, completeness, currency or suitability) and accepts no liability (including without limitation, liability in negligence) for any loss, damage or costs (including consequential damage) relating to any use of the data. Data must not be used for direct marketing or be used in breach of the privacy laws.",
+          "sha256": "e2e795f53339a8ad2f3186668ed09d41e3fc8617056cf23bc5d7d48df8e732e1",
+          "surfaces": [
+            "copies",
+            "reformatted_data",
+            "redisplayed_data",
+            "permitted_exports"
+          ],
+          "placement": "On any applicable copy; a central licences link alone is insufficient.",
+          "placeholders": {
+            "[year]": "Current calendar year in Australia/Brisbane; owner-reported Treasury clarification recorded 11 November 2026."
+          },
+          "implementation_verified": false
+        },
+        {
+          "notice_id": "QLD-4.3",
+          "source_ref": "QLD-L",
+          "clause": "4.3",
+          "text": "Based on or contains data provided by the State of Queensland (Department of Energy and Climate) [year]. In consideration of the State permitting use of this data you acknowledge and agree that the State gives no warranty in relation to the data (including accuracy, reliability, completeness, currency or suitability) and accepts no liability (including without limitation, liability in negligence) for any loss, damage or costs (including consequential damage) relating to any use of the data. Data must not be used for direct marketing or be used in breach of the privacy laws.",
+          "sha256": "e0384e43fde3f9991553401703c1752c425ca6441bd02df88a651ae9522f7219",
+          "surfaces": [
+            "licensed_data_products",
+            "permitted_exports",
+            "downstream_presentations"
+          ],
+          "placement": "On any Licensed Data Product, subject to permitted distribution.",
+          "placeholders": {
+            "[year]": "Current calendar year in Australia/Brisbane; owner-reported Treasury clarification recorded 11 November 2026."
+          },
+          "implementation_verified": false
+        }
+      ],
+      "year_requirement": "Dev59: owner-reported Queensland Treasury clarification, 11 November 2026. Display the current Australia/Brisbane calendar year. Original notice templates and historical review/grant validation remain unchanged.",
+      "freshness": "Provider-current reporting intent; source transaction meaning unresolved; live pump price & availability are not confirmed.",
+      "product_scope": "Personal, non-commercial use in the individual owner's HA installation only; no public/third-party/commercial data output.",
+      "operations": [
+        "brands",
+        "types",
+        "stations",
+        "prices"
+      ],
+      "retention": "Private own-purpose copies/backups only while authorised. No licence-derived numeric retention TTL. Stop all use after termination; no automatic evidence or accounting deletion.",
+      "operator_verbatim_review": {
+        "decision_reference": "FPA-QLD-NOTICE-YEAR-01: operator directive 2026-10-26",
+        "licence_sha256": "b050fe568779c2ed3b22b015d5e13aebe9f6f5d03f4479797e6ff8fd3716d200",
+        "notice_sha256": [
+          "e2e795f53339a8ad2f3186668ed09d41e3fc8617056cf23bc5d7d48df8e732e1",
+          "e0384e43fde3f9991553401703c1752c425ca6441bd02df88a651ae9522f7219"
+        ],
+        "scope": "Private Queensland Data Consumer test only; all other review, entitlement, accounting and stop-use gates remain mandatory.",
+        "interpretation_status": "Operator reviewed; supplied agreement does not define substitution. Unresolved interpretation; no provider approval inferred."
+      },
+      "acknowledgement": {
+        "text": "I have permission to use this provider for personal, non-commercial fuel-price comparison in my own Home Assistant installation. Data will remain private to the Home Assistant owner account and my encrypted personal backups, with no public or third-party data supply. I will retain the required notices, follow provider usage and retention conditions, acknowledge applicable usage-information and audit duties, and stop using the data if permission ends.",
+        "review_validity_seconds": 31536000,
+        "review_validity_basis": "Existing FPA review-expiry safeguard, automatically set to 365 days after explicit acknowledgement. Not a provider obligation, retention TTL or expiry of provider permission."
+      }
+    },
+    "vic.personal.delayed.v1": {
+      "revision": 2,
+      "source": "Service Victoria - Servo Saver",
+      "licence_title": "CC BY 4.0 plus Service Victoria API Terms and Acceptable Use Policy",
+      "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+      "licence_sha256": "bd76187988b1b3edbbf8e6f44c9224096c507e19acbe90bf7a79c17cdac031f6",
+      "assessment_fingerprint": true,
+      "intended_use_verified": true,
+      "activation_blocker": null,
+      "notices": [
+        {
+          "notice_id": "VIC-11.7",
+          "clause": "11.7 (retained indexed evidence)",
+          "text": "© State of Victoria accessed via the Victorian Government Service Victoria Platform",
+          "sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+        }
+      ],
+      "notice_year_required": false,
+      "freshness": "Victorian published prices are delayed by approximately 24 hours. Current pump prices may differ.",
+      "product_scope": "Personal, non-commercial use within the individual owner HA installation only. No public or third-party data supply.",
+      "operations": [
+        "brands",
+        "types",
+        "stations",
+        "prices"
+      ],
+      "retention": "Coherent validated snapshots replace the active dataset. Prior originals retain provenance and immutable accounting; no invented provider TTL. Stop use if authorisation ends.",
+      "conditions": {
+        "terms": "Published terms assessed; no hypothetical additional conditions imposed",
+        "attribution": "Clause 11.7 exact notice",
+        "licensing": "CC BY 4.0 plus applicable API terms",
+        "data_use": "Private personal own-installation comparison",
+        "transformations": "Exact AUD/L conversion and separately labelled FPA categories, distance and ordering; original bytes preserved",
+        "redistribution": "No public or third-party data service through FPA",
+        "caching": "Private coherent cache required for the application",
+        "retention": "Active snapshot replacement; no claim of provider numeric retention period",
+        "source_freshness": "24-hour delayed source; separate 24/30-hour FPA acquisition policy"
+      },
+      "source_links": [
+        {
+          "label": "Servo Saver Public API",
+          "url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api"
+        },
+        {
+          "label": "Creative Commons Attribution 4.0",
+          "url": "https://creativecommons.org/licenses/by/4.0/"
+        }
+      ],
+      "prior_assessment": {
+        "revision": 1,
+        "licence_sha256": "b073897f230203804f3a7ae328f9fc9b30bf50b4ca6c67d1b63cd47c43575260",
+        "intended_use_verified": false,
+        "activation_blocker": "vic_current_terms_and_derived_use_permission_unverified"
+      },
+      "assessment_reference": "FPA-VIC-PRIVATE-BETA-01: operator decisions 2026-11-01",
+      "readiness": "private_beta",
+      "live_activation_authority": "separate_operator_approval_required",
+      "acknowledgement": {
+        "text": "I have authorised individual access for private personal use in my Home Assistant installation. I will preserve source data, notices and licence links, keep access details private, and understand Victorian data is delayed. Enabling acquisition requires separate operator approval.",
+        "review_validity_seconds": 31536000
+      }
+    },
+    "nt.private.current.v1": {
+      "revision": 1,
+      "source": "MyFuel NT, Northern Territory of Australia",
+      "licence_title": "CC BY 4.0 and individual MyFuel NT API conditions",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "licence_sha256": "c1cc91994acd1ab2c49df9291cdb10aab5d1ce4ba77f0b0d82a7b0af31b09698",
+      "intended_use_verified": true,
+      "activation_blocker": null,
+      "notice_year_required": false,
+      "notices": [
+        {
+          "notice_id": "NT-attribution",
+          "clause": "5–6 and CC BY 4.0",
+          "text": "Source: MyFuel NT, Northern Territory of Australia. Licensed under CC BY 4.0. FPA converts prices to AUD/L, maps fuel categories and ranks by price and distance.",
+          "sha256": "2bcc29e1e81bc3167ec0bacf0b4a5a82c57a62c9a84b5f30c4229e0329e60a02"
+        }
+      ],
+      "freshness": "Provider-reported current price and availability at retrieval. No source update or effective timestamp is supplied. Live pump price & availability are not confirmed.",
+      "product_scope": "Personal, non-commercial use within the authorised individual’s private Home Assistant installation.",
+      "retention": "Private coherent cache and original evidence. FPA acquisition freshness is separate from retention. Stop use if authorisation ends.",
+      "operations": [
+        "reference",
+        "prices"
+      ],
+      "assessment_reference": "Dev72 MyFuel NT decisions NT-01 to NT-05, 23 November 2026",
+      "source_links": [
+        {
+          "label": "MyFuel NT",
+          "url": "https://consumeraffairs.nt.gov.au/myfuel-nt"
+        },
+        {
+          "label": "CC BY 4.0",
+          "url": "https://creativecommons.org/licenses/by/4.0/"
+        }
+      ],
+      "acknowledgement": {
+        "text": "I have individual MyFuel NT permission for personal, non-commercial fuel-price comparison in my own Home Assistant installation. I will keep credentials and data private, preserve source attribution, and stop use if access ends. Enabling routine updates requires separate authorisation.",
+        "review_validity_seconds": 31536000
+      }
+    }
+  },
+  "source_names": {
+    "NSW": "NSW FuelCheck - via API.NSW / OneGov",
+    "ACT": "FuelCheck - ACT data via API.NSW / OneGov",
+    "TAS": "FuelCheck TAS - via API.NSW / OneGov",
+    "QLD": "Fuel Prices Queensland - State of Queensland data via Informed Sources",
+    "VIC": "Service Victoria - Servo Saver",
+    "WA": "FuelWatch - Government of Western Australia",
+    "NT": "MyFuel NT, Northern Territory of Australia"
+  }
+}

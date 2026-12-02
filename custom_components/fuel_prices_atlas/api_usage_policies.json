@@ -1,0 +1,32 @@
+{
+  "schema": "fpa.api_usage_policy.v1",
+  "evidence_reviewed_on": "2026-10-26",
+  "evidence": "docs/compliance/FPA_PROVIDER_COMPLIANCE_AUDIT_2026-10-26.md",
+  "providers": {
+    "fuelcheck_onegov": {
+      "documented_restrictions": [],
+      "notes": "Published free-product tier of 2,500/month does not establish this account's entitlement, billing semantics or remaining quota. Shared account usage remains unresolved."
+    },
+    "qld_direct": {
+      "documented_restrictions": [
+        {"period": "day", "scope": "reference and site access", "description": "Reference and site access once daily (QLD-A)."},
+        {"period": "minute", "scope": "price access", "description": "Price access no more than once per minute (QLD-A)."}
+      ],
+      "notes": "These cadence restrictions do not establish a numerical monthly quota."
+    },
+    "vic_fair_fuel": {
+      "documented_restrictions": [
+        {"period": "60 seconds", "scope": "API requests", "description": "10 requests per 60 seconds; longer WAF evaluation windows also apply (VIC-A)."}
+      ],
+      "notes": "FPA's existing 60-second dispatch separation is stricter. No monthly entitlement or current remaining capacity is established."
+    },
+    "myfuel_nt": {
+      "documented_restrictions": [],
+      "notes": "The reviewed individual access terms specify no numerical quota or polling interval. FPA uses spaced calls, server cooldowns and a local rolling limit. The provider account remaining is unknown."
+    },
+    "wa_fuelwatch": {
+      "documented_restrictions": [],
+      "notes": "No authoritative numerical quota established by this audit. FPA's six-hour interval is a local operating control."
+    }
+  }
+}

@@ -1,0 +1,178 @@
+"""Correlated actionable issues from existing status, with no acquisition work."""
+import asyncio
+from datetime import UTC, datetime, timedelta
+from homeassistant.helpers.storage import Store
+
+KEY = '_fpa_operational_issues_v1'
+HOLD_TEXT = {
+    'authentication_failure': ('Provider access needs review', 'The provider rejected the configured access.', 'Review the connection credentials and provider access conditions.'),
+    'uncertain_request': ('A request outcome needs review', 'A reserved request has no confirmed terminal outcome and remains charged.', 'Preserve its journal evidence and review the supported recovery path before another request.'),
+    'clock_untrusted': ('Recorded time needs review', 'Recorded acquisition times conflict with the current clock.', 'Check Home Assistant time and retained evidence before resuming updates.'),
+    'consent_expired': ('Acquisition authority expired', 'The local acquisition authorisation has ended.', 'Review the source conditions and obtain the applicable bounded authorisation before resuming.'),
+    'repeated_validation_failure': ('Repeated response validation failure', 'The retained response failed the same validation repeatedly.', 'Review response validation and the supported recovery action.'),
+    'deterministic_validation_review': ('Response validation needs review', 'A retained response failed validation and needs investigation.', 'Review validation evidence before authorising recovery.'),
+    'processing_review_required': ('Response processing needs review', 'Response processing stopped before usable prices were published.', 'Review the retained stage evidence and recovery guidance.'),
+    'integrity_review_required': ('Stored evidence needs review', 'FPA cannot verify stored accounting or publication evidence.', 'Preserve diagnostics and restore or review the affected store before resuming.'),
+    'retry_limit_reached': ('Recovery allowance reached', 'The permitted recovery attempts have been used.', 'Review diagnostics and the remaining authorisation before resuming.'),
+    'credential_review_required': ('Provider access needs review', 'The provider rejected the configured access.', 'Review the connection credentials and provider access conditions.'),
+}
+
+
+def classify(provider, details, enabled=True):
+    if provider=='Station':
+        if not details.get('actionable_issues'):return None
+        return dict(id='Station:association_review',provider='Station',severity='warning',
+                    title='Saved station association needs review',cause='A saved station cannot be linked confidently to the current source record.',
+                    impact='Your favourites and recorded history are retained. Unaffected station associations continue to work.',
+                    automatic_recovery=False,remedy='Review the station association under Favourites before linking it to another station.',
+                    target='station_associations',evidence='Accepted station continuity and saved consumer associations')
+    recovery = details.get('recovery') or {}
+    state = recovery.get('state')
+    if (not enabled or details.get('automatic_updates_configured') is False or
+            state == 'operator_disabled'):
+        return None
+    if details.get('credential_status') in ('invalid_auth', 'rejected') or details.get('fetch_status') == 'invalid_auth':
+        state = 'credential_review_required'
+    if state in HOLD_TEXT:
+        title, cause, remedy = HOLD_TEXT[state]
+        severity = 'warning' if state=='consent_expired' else 'error'
+    elif recovery.get('operator_intervention_required') is True:
+        state = 'acquisition_review'
+        title, cause, remedy = ('Updates need review', 'Automatic acquisition is paused and requires intervention.',
+                                'Open Update management and review the recorded reason before resuming.')
+        severity = 'warning'
+    elif details.get('cache_state') in ('expired', 'expired_acquisition') and recovery.get('action') not in ('ready', 'wait'):
+        state = 'expired_prices'
+        title, cause, remedy = ('Saved prices expired', 'Previously accepted prices have reached their display deadline.',
+                                'Review Update management for the next permitted acquisition or required action.')
+        severity = 'warning'
+    else:
+        return None
+    return dict(id=provider + ':' + state, provider=provider, severity=severity, title=title,
+                cause=cause, impact='This source may have fewer eligible prices. Other eligible sources continue to work.',
+                automatic_recovery=False, remedy=remedy, target='update_management',
+                evidence='Existing provider status and retained recovery accounting')
+
+
+class Issues:
+    def __init__(self, hass):
+        self.hass=hass
+        self.store=Store(hass,1,'fuel_prices_atlas.issues_v1',private=True,atomic_writes=True)
+        self.lock=asyncio.Lock()
+        self.loaded=False
+        self.preferences={'notifications':True,'reminder_minutes':0}
+        self.decisions={}
+        self.active={}
+        self.notified={}
+
+    async def load(self):
+        if self.loaded:return
+        async with self.lock:
+            if self.loaded:return
+            raw=await self.store.async_load()
+            if raw is not None:
+                if (type(raw) is not dict or set(raw)!={'preferences','decisions'} or
+                        type(raw['decisions']) is not dict):
+                    raise ValueError('issue_preferences_require_review')
+                self.validate_preferences(raw['preferences'])
+                for key,value in raw['decisions'].items():
+                    if (type(key) is not str or type(value) is not dict or
+                            set(value)!={'action','until'} or value['action'] not in ('acknowledge','dismiss','remind')):
+                        raise ValueError('issue_preferences_require_review')
+                    if value['until'] is not None:
+                        until=datetime.fromisoformat(value['until'])
+                        if until.tzinfo is None:raise ValueError('issue_preferences_require_review')
+                self.preferences=raw['preferences'];self.decisions=raw['decisions']
+            self.loaded=True
+
+    @staticmethod
+    def validate_preferences(value):
+        if (type(value) is not dict or set(value)!={'notifications','reminder_minutes'} or
+                type(value['notifications']) is not bool or type(value['reminder_minutes']) is not int or
+                value['reminder_minutes'] not in (0,60,1440)):
+            raise ValueError('invalid_issue_preferences')
+
+    async def update(self, provider, details, enabled=True, current=None):
+        await self.load()
+        async with self.lock:
+            if current is not None and not current():return
+            await self._update(provider,details,enabled,current)
+
+    async def _update(self, provider, details, enabled, current):
+        issue=classify(provider,details,enabled)
+        old=[key for key,item in self.active.items() if item['provider']==provider]
+        resolved=[]
+        for key in old:
+            if issue is None or key!=issue['id']:
+                resolved.append(key)
+        # Resolve retained decisions at restart too, so a later fault is a new episode.
+        resolved.extend(key for key in self.decisions if key.startswith(provider+':') and
+                        (issue is None or key!=issue['id']))
+        if resolved:
+            decisions={key:value for key,value in self.decisions.items() if key not in resolved}
+            if decisions!=self.decisions:
+                packet=dict(preferences=self.preferences,decisions=decisions)
+                await self.store.async_save(packet)
+                if await self.store.async_load()!=packet:raise ValueError('issue_preferences_commit_unconfirmed')
+                self.decisions=decisions
+            if current is not None and not current():return
+            from homeassistant.components import persistent_notification
+            for key in resolved:
+                self.active.pop(key,None);self.notified.pop(key,None)
+                persistent_notification.async_dismiss(self.hass,'fpa_issue_'+key)
+        if issue:
+            if current is not None and not current():return
+            self.active[issue['id']]=issue
+            self.notify(issue)
+
+    def notify(self, issue):
+        from homeassistant.components import persistent_notification
+        key=issue['id'];decision=self.decisions.get(key,{})
+        if not self.preferences['notifications']:
+            persistent_notification.async_dismiss(self.hass,'fpa_issue_'+key)
+            return
+        now=datetime.now(UTC)
+        until=decision.get('until')
+        if until is not None and now<datetime.fromisoformat(until):return
+        if decision.get('action') in ('acknowledge','dismiss') and until is None:return
+        reminder=self.preferences['reminder_minutes']
+        last=self.notified.get(key)
+        if last is not None and (not reminder or now<last+timedelta(minutes=reminder)):return
+        content=issue['cause']+' '+issue['impact']+' '+issue['remedy']
+        content+=' [Review FPA issues](/fuel-prices-atlas?fpa_issue='+key+')'
+        persistent_notification.async_create(self.hass,content,title='FPA '+issue['provider']+' — '+issue['title'],notification_id='fpa_issue_'+key)
+        self.notified[key]=now
+
+    def public(self):
+        return dict(issues=[{**item,'acknowledged':self.decisions.get(key,{}).get('action')=='acknowledge',
+                            'dismissed':self.decisions.get(key,{}).get('action')=='dismiss',
+                            'remind_at':self.decisions.get(key,{}).get('until')} for key,item in sorted(self.active.items())],
+                    preferences=dict(self.preferences))
+
+    async def action(self,payload):
+        await self.load()
+        async with self.lock:
+            preferences=dict(self.preferences);decisions=dict(self.decisions)
+            if set(payload)=={'preferences'}:
+                self.validate_preferences(payload['preferences']);preferences=dict(payload['preferences'])
+            elif set(payload)=={'id','action'} and payload['id'] in self.active and payload['action'] in ('acknowledge','dismiss','remind','review'):
+                action=payload['action']
+                if action=='review':decisions.pop(payload['id'],None)
+                else:
+                    minutes=preferences['reminder_minutes'] or 60
+                    decisions[payload['id']]=dict(action=action,until=(datetime.now(UTC)+timedelta(minutes=minutes)).isoformat() if action=='remind' else None)
+            else:raise ValueError('invalid_issue_action')
+            # No publication of acknowledgement until atomic persistence succeeds.
+            packet=dict(preferences=preferences,decisions=decisions)
+            await self.store.async_save(packet)
+            if await self.store.async_load()!=packet:raise ValueError('issue_preferences_commit_unconfirmed')
+            self.preferences,self.decisions=preferences,decisions
+            from homeassistant.components import persistent_notification
+            for key in self.active:
+                persistent_notification.async_dismiss(self.hass,'fpa_issue_'+key)
+            return self.public()
+
+
+def manager(hass):
+    if KEY not in hass.data:hass.data[KEY]=Issues(hass)
+    return hass.data[KEY]

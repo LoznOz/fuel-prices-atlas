@@ -1,0 +1,220 @@
+"""Managed FuelWatch setup for offline development and retained prices."""
+from .startup_observer import observed, phase, note, lock_wait, run_executor
+import asyncio
+from datetime import UTC, datetime
+from hashlib import sha256
+import re
+from uuid import uuid4
+from homeassistant.helpers.storage import Store
+from .const import DOMAIN
+from .provider_options import receipt_store, write_receipt
+
+WA_ENABLE_OPTION='wa_explicit_activation_v1'
+SERVICE='wa_fuelwatch'
+REVIEW_KEY='_fpa_wa_use_review'
+REVIEW_REVISION=1
+SOURCE_NAME='FuelWatch, Government of Western Australia'
+SOURCE_URL='https://www.fuelwatch.wa.gov.au/'
+TERMS_URL='https://www.wa.gov.au/organisation/department-of-local-government-industry-regulation-and-safety/lgirs-terms-and-conditions-of-use'
+PERSONAL_USE='You may only use WA FuelWatch for personal, non-commercial purposes in your own Home Assistant installation.'
+ATTRIBUTION='You agree to acknowledge data sourced from FuelWatch, Government of Western Australia and to keep the source link with the data - as FPA does.'
+PERMISSION_GAP=(
+    'FuelWatch supports infrequent, attributed personal use of its RSS feed. '
+    'Use FuelWatch data only in your own Home Assistant installation for non-commercial purposes. '
+    'Enable updates only after authorising live FuelWatch requests for this installation. '
+    'Source: FuelWatch, Government of Western Australia.'
+)
+
+
+def source_information(notices):
+    return {
+        'source': SOURCE_NAME, 'licence_url': SOURCE_URL, 'link_label': 'FuelWatch source',
+        'status': 'fuelwatch_live_use_pending',
+        'notices': [{'id': sha256(notice.encode()).hexdigest(), 'text': notice} for notice in notices],
+        'freshness': 'Published daily periods start at 6 am AWST. Live pump price & availability are not confirmed.',
+    }
+
+
+def _bound_receipt(value, entry):
+    if type(value) is not dict or set(value) != {
+        'revision', 'account_id', 'connection_id', 'owner_id', 'confirmed_at',
+    }:
+        return False
+    if (type(value['revision']) is not int or value['revision'] != REVIEW_REVISION
+        or value['account_id'] != entry.data.get('account_id')
+        or value['connection_id'] != entry.data.get('connection_id')
+        or not isinstance(value['owner_id'], str)
+        or re.fullmatch('[0-9a-f]{32}', value['owner_id']) is None):
+        return False
+    try:
+        confirmed = datetime.fromisoformat(value['confirmed_at'])
+        return confirmed.utcoffset() is not None and confirmed <= datetime.now(UTC)
+    except (TypeError, ValueError):
+        return False
+
+
+def review_status(hass):
+    reviews = hass.data.get(REVIEW_KEY, {}).copy()
+    if len(reviews) != 1:
+        return 'review_unavailable' if reviews else 'confirmation_required'
+    return next(iter(reviews.values()))['status']
+
+
+async def attach_entry(hass, entry):
+    """Keep the durable review separate from grants and HA's batched options."""
+    from .startup import report_options
+
+    try:
+        receipt = await receipt_store(hass, entry).async_load()
+        owner = await hass.auth.async_get_owner()
+        if receipt is None:
+            status = 'confirmation_required'
+        elif not _bound_receipt(receipt, entry):
+            status = 'review_unavailable'
+        elif owner is None or not owner.is_active or receipt['owner_id'] != owner.id:
+            status = 'owner_review_required'
+        else:
+            status = 'personal_use_confirmed'
+    except Exception as error:
+        report_options(hass, 'WA', 'fuelwatch_review_restore', error)
+        status = 'review_unavailable'
+    state = {'status': status}
+    reviews = hass.data.setdefault(REVIEW_KEY, {})
+    reviews[entry.entry_id] = state
+
+    def unload():
+        if reviews.get(entry.entry_id) is state:
+            reviews.pop(entry.entry_id)
+
+    entry.async_on_unload(unload)
+
+
+async def confirmation_step(flow, user_input=None):
+    import voluptuous as vol
+    from .provider_options import LOCK
+    from .startup import report_options
+
+    entry = flow.config_entry
+    hass = flow.hass
+    owner = await hass.auth.async_get_owner()
+    if owner is None or not owner.is_active:
+        return flow.async_abort(reason='provider_use_owner_unavailable')
+    errors = {}
+    if user_input is not None:
+        if type(user_input) is not dict or set(user_input) != {'acknowledge'} or user_input['acknowledge'] is not True:
+            errors['base'] = 'provider_use_confirmation_required'
+        else:
+            try:
+                async with hass.data.setdefault(LOCK, asyncio.Lock()):
+                    reviews = hass.data.get(REVIEW_KEY, {})
+                    state = reviews.get(entry.entry_id)
+                    if state is None or len(reviews) != 1 or entry.data.get('service') != SERVICE:
+                        raise ValueError('fuelwatch_connection_changed')
+                    if state['status'] in ('owner_review_required', 'review_unavailable'):
+                        return flow.async_abort(reason='provider_use_stop_hold')
+                    latest_owner = await hass.auth.async_get_owner()
+                    if latest_owner is None or not latest_owner.is_active or latest_owner.id != owner.id:
+                        raise ValueError('provider_owner_changed')
+                    if reviews.get(entry.entry_id) is not state:
+                        raise ValueError('fuelwatch_connection_changed')
+                    receipt = {
+                        'revision': REVIEW_REVISION, 'account_id': entry.data['account_id'],
+                        'connection_id': entry.data['connection_id'], 'owner_id': owner.id,
+                        'confirmed_at': datetime.now(UTC).isoformat(),
+                    }
+                    await write_receipt(hass, entry, receipt)
+                    if reviews.get(entry.entry_id) is not state:
+                        raise ValueError('fuelwatch_connection_changed')
+                    latest_owner = await hass.auth.async_get_owner()
+                    if latest_owner is None or not latest_owner.is_active or latest_owner.id != owner.id:
+                        state['status'] = 'owner_review_required'
+                        return flow.async_abort(reason='provider_use_stop_hold')
+                    if reviews.get(entry.entry_id) is not state:
+                        raise ValueError('fuelwatch_connection_changed')
+                    state['status'] = 'personal_use_confirmed'
+            except Exception as error:
+                report_options(hass, 'WA', 'fuelwatch_review_save', error)
+                errors['base'] = 'provider_use_save_failed'
+            else:
+                if getattr(flow, '_routine_review_draft', None) is not None:
+                    return await flow.async_step_wa_dormant()
+                return flow.async_create_entry(title='', data=dict(entry.options))
+    return flow.async_show_form(
+        step_id='wa_use', errors=errors,
+        data_schema=vol.Schema({vol.Required('acknowledge',
+            default=review_status(hass) == 'personal_use_confirmed'): bool}),
+        description_placeholders={'source_url': SOURCE_URL, 'terms_url': TERMS_URL,
+            'personal_use': PERSONAL_USE, 'attribution': ATTRIBUTION,
+            'review_prompt': ('Confirm saves acceptance for this connection and returns to your unsaved Routine updates draft. Review and submit that draft to apply settings.'
+                if getattr(flow, '_routine_review_draft', None) is not None else '')},
+    )
+
+
+@observed('wa_connection_restore')
+async def attach(hass,installation):
+    # Separate additive HA Store; do not rewrite the immutable NSW/QLD/VIC
+    # installation identity, grants, or a legacy metropolitan feed journal.
+    store=Store(hass,1,f'{DOMAIN}.wa_dormant_connection',private=True,atomic_writes=True)
+    value=await store.async_load()
+    if value is None:
+        value={'version':1,'account':'local-'+uuid4().hex}
+        with phase(hass,'storage_commit'):
+            await store.async_save(value)
+            note('commit_returned')
+        check=await Store(hass,1,f'{DOMAIN}.wa_dormant_connection',private=True,atomic_writes=True).async_load()
+        note('readback_confirmed' if check==value else 'readback_unconfirmed')
+        if check!=value:raise ValueError('wa_identity_not_persisted')
+    if type(value) is not dict or set(value)!={'version','account'} or value['version']!=1 or type(value['account']) is not str or not value['account'].startswith('local-') or len(value['account'])!=38:
+        raise ValueError('wa_identity_invalid')
+    installation.accounts['WA']=value['account']
+    installation.options['WA']={'enabled':False,'grant':None}
+    from .provider_runtime import HOST,DEFINITIONS
+    host=hass.data[HOST]
+    host.options.setdefault('WA',{'acquisition_enabled':False})
+    host.states.setdefault('WA',{'status':'acquisition_disabled','requires_review':False})
+    from .data import runtime
+    state=runtime(hass);definition=next(d for d in DEFINITIONS if 'WA' in d.regions)
+    if state.definition(definition.service) is None:state.definitions=(*state.definitions,definition)
+
+
+async def options_step(flow,user_input=None):
+    import voluptuous as vol
+    from .routine_policy import KEY,OPTION,POLICIES,parse
+    entry=flow.config_entry
+    current=parse('WA',entry.options.get(OPTION))
+    current['enabled']=current['enabled'] and entry.options.get(WA_ENABLE_OPTION) is True
+    errors={}
+    if user_input is not None:
+        try:
+            if type(user_input) is not dict or set(user_input)-{'enabled','price_minutes','rolling_limit','resume_after_review'}:
+                raise ValueError('invalid_routine_options')
+            resume=user_input.get('resume_after_review',False)
+            if type(resume) is not bool or type(user_input.get('enabled')) is not bool:
+                raise ValueError('invalid_routine_options')
+            value=parse('WA',{**current,**{k:v for k,v in user_input.items() if k!='resume_after_review'}})
+            status = review_status(flow.hass) if value['enabled'] else None
+            if value['enabled'] and status != 'personal_use_confirmed':
+                if status == 'confirmation_required':
+                    flow._routine_review_draft = {**value, 'resume_after_review': resume}
+                    return await flow.async_step_wa_use()
+                errors['base']='wa_enable_confirmation_required'
+            else:
+                host=flow.hass.data.get(KEY)
+                existing=host is not None and 'WA' in host.stores
+                settings={**entry.options,OPTION:value,WA_ENABLE_OPTION:value['enabled']}
+                if value['enabled'] and host is None or resume and not existing:
+                    raise ValueError('routine_storage_unavailable')
+                if value['enabled'] or resume or existing and settings!=dict(entry.options):
+                    await host.apply_provider_options('WA',value,first=not existing,resume=resume,
+                        await_update=settings!=dict(entry.options))
+                return flow.async_create_entry(title='',data=settings)
+        except (ValueError,TypeError,OSError):errors['base']='routine_configuration_rejected'
+    explanation=('FuelWatch normally needs seven daily requests with the supported product mappings. '
+        'A cold cache can require a current-day bootstrap. The rolling allowance is local. '
+        'Saving with updates off schedules no requests.')
+    current = getattr(flow, '_routine_review_draft', current)
+    return flow.async_show_form(step_id='wa_dormant',errors=errors,
+        description_placeholders={'permission_gap':PERMISSION_GAP,'estimate':explanation},
+        data_schema=vol.Schema({vol.Required('enabled',default=current['enabled']):bool,
+            vol.Required('resume_after_review',default=current.get('resume_after_review', False)):bool,
+            vol.Required('rolling_limit',default=current['rolling_limit']):vol.All(int,vol.Range(min=1,max=POLICIES['WA']['maximum_ceiling']))}))

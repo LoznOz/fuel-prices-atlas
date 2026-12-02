@@ -1,0 +1,111 @@
+{
+  "schema": "fpa.panel-notice-presentation.v1",
+  "scope": "Display placement only. No provider-use clearance, entitlement or accounting effect.",
+  "sources": {
+    "NSW": {
+      "source": "NSW FuelCheck - via API.NSW / OneGov",
+      "short_source": "NSW FuelCheck - via API.NSW / OneGov",
+      "links": [],
+      "required_notices": [],
+      "licence_url": "https://api.nsw.gov.au/Home/Terms"
+    },
+    "ACT": {
+      "source": "FuelCheck - ACT data via API.NSW / OneGov",
+      "short_source": "FuelCheck - ACT data via API.NSW / OneGov",
+      "links": [],
+      "required_notices": [],
+      "licence_url": "https://api.nsw.gov.au/Home/Terms"
+    },
+    "TAS": {
+      "source": "FuelCheck TAS - via API.NSW / OneGov",
+      "short_source": "FuelCheck TAS - via API.NSW / OneGov",
+      "links": [],
+      "required_notices": [],
+      "licence_url": "https://api.nsw.gov.au/Home/Terms"
+    },
+    "QLD": {
+      "source": "Fuel Prices Queensland - State of Queensland data via Informed Sources",
+      "short_source": "Fuel Prices Queensland",
+      "links": [],
+      "required_notices": [],
+      "licence_url": "https://www.fuelpricesqld.com.au/documents/LimitedUseLicence.pdf?v=3"
+    },
+    "VIC": {
+      "source": "Service Victoria - Servo Saver",
+      "short_source": "Servo Saver · Service Victoria",
+      "links": [],
+      "required_notices": [
+        {
+          "id": "VIC-11.7",
+          "text": "© State of Victoria accessed via the Victorian Government Service Victoria Platform"
+        }
+      ],
+      "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy"
+    },
+    "NT": {
+      "source": "MyFuel NT, Northern Territory of Australia",
+      "short_source": "MyFuel NT · Northern Territory",
+      "links": [
+        {
+          "label": "MyFuel NT",
+          "url": "https://consumeraffairs.nt.gov.au/myfuel-nt"
+        },
+        {
+          "label": "CC BY 4.0",
+          "url": "https://creativecommons.org/licenses/by/4.0/"
+        }
+      ],
+      "required_notices": [
+        {
+          "id": "NT-attribution",
+          "text": "Source: MyFuel NT, Northern Territory of Australia. Licensed under CC BY 4.0. FPA converts prices to AUD/L, maps fuel categories and ranks by price and distance."
+        }
+      ],
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "WA": {
+      "source": "FuelWatch - Government of Western Australia",
+      "short_source": "FuelWatch · Western Australia",
+      "links": [],
+      "required_notices": [],
+      "licence_url": "https://www.fuelwatch.wa.gov.au/"
+    }
+  },
+  "collection_rules": [
+    {
+      "id": "qld-private-result-collection-v1",
+      "policy_id": "qld.private.consumer.v1",
+      "source": "Fuel Prices Queensland - State of Queensland data via Informed Sources",
+      "licence_url": "https://www.fuelpricesqld.com.au/documents/LimitedUseLicence.pdf?v=3",
+      "templates": [
+        {
+          "id": "QLD-4.2",
+          "text": "© State of Queensland (Department of Energy and Climate) [year]. In consideration of the State permitting use of this data you acknowledge and agree that the State gives no warranty in relation to the data (including accuracy, reliability, completeness, currency or suitability) and accepts no liability (including without limitation, liability in negligence) for any loss, damage or costs (including consequential damage) relating to any use of the data. Data must not be used for direct marketing or be used in breach of the privacy laws.",
+          "template_sha256": "e2e795f53339a8ad2f3186668ed09d41e3fc8617056cf23bc5d7d48df8e732e1"
+        },
+        {
+          "id": "QLD-4.3",
+          "text": "Based on or contains data provided by the State of Queensland (Department of Energy and Climate) [year]. In consideration of the State permitting use of this data you acknowledge and agree that the State gives no warranty in relation to the data (including accuracy, reliability, completeness, currency or suitability) and accepts no liability (including without limitation, liability in negligence) for any loss, damage or costs (including consequential damage) relating to any use of the data. Data must not be used for direct marketing or be used in breach of the privacy laws.",
+          "template_sha256": "e0384e43fde3f9991553401703c1752c425ca6441bd02df88a651ae9522f7219"
+        }
+      ],
+      "placement": "expanded_same_result_collection",
+      "evidence": "QLD 2024 instrument, clauses 4.2–4.5; UI-NOTICE-REVIEW-01"
+    },
+    {
+      "id": "vic-product-notice-v1",
+      "policy_id": "vic.personal.delayed.v1",
+      "source": "Service Victoria — Servo Saver",
+      "licence_url": "https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy",
+      "templates": [
+        {
+          "id": "VIC-11.7",
+          "text": "© State of Victoria accessed via the Victorian Government Service Victoria Platform",
+          "template_sha256": "5cda521c186170366e19c99f586fc7caf4160a969d6f45ad02bd1f6e76af26be"
+        }
+      ],
+      "placement": "expanded_same_result_collection",
+      "evidence": "VIC Terms 11.7; API-specific additions remain unresolved; UI-NOTICE-REVIEW-01"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "source_commit": "9c399dc",
+  "source_path": "tools/fpa_dev36_linux_posix_acceptance_01_20261031/native_lookup.py",
+  "sha256": "d9886e16df2cf22ba3886457e019268d674e8d83ed8bb830c3baa56c137fcbb5",
+  "scope": "unchanged narrow stdlib libc discovery guard; no historical Git ancestry or sealed private evidence imported"
+}

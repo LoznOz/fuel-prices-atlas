@@ -1,0 +1,105 @@
+[
+  [
+    "overview",
+    "Fuel overview",
+    [
+      "FPA-UX-02",
+      "FPA-UX-06",
+      "FPA-UX-07"
+    ],
+    "Check the Home context, Help and Exit."
+  ],
+  [
+    "find",
+    "Find fuel and source legend",
+    [
+      "FPA-UX-03",
+      "FPA-UX-05",
+      "FPA-UX-06",
+      "FPA-UX-07"
+    ],
+    "Check source spacing, ranking, selected state and Help."
+  ],
+  [
+    "search-tools",
+    "Search controls away from Home",
+    [
+      "FPA-UX-04",
+      "FPA-UX-06"
+    ],
+    "Check Change search and Use home retain appropriate actions."
+  ],
+  [
+    "station-details",
+    "Station details",
+    [
+      "FPA-UX-02",
+      "FPA-UX-07"
+    ],
+    "Check Back returns to the originating search and restores focus."
+  ],
+  [
+    "locations",
+    "Locations",
+    [
+      "FPA-UX-02",
+      "FPA-UX-06",
+      "FPA-UX-07"
+    ],
+    "Check related location navigation and Help."
+  ],
+  [
+    "stats",
+    "Statistics",
+    [
+      "FPA-UX-02",
+      "FPA-UX-06",
+      "FPA-UX-07"
+    ],
+    "Check related monitor navigation and Help."
+  ],
+  [
+    "settings",
+    "Settings",
+    [
+      "FPA-UX-06",
+      "FPA-UX-07"
+    ],
+    "Check category hierarchy, Help and Back."
+  ],
+  [
+    "sources",
+    "Manage sources",
+    [
+      "FPA-UX-01",
+      "FPA-UX-06"
+    ],
+    "Check source status and the route to update options."
+  ],
+  [
+    "confirmation",
+    "Enabling with confirmation missing",
+    [
+      "FPA-UX-01"
+    ],
+    "Check that review opens and the pending update settings are retained."
+  ],
+  [
+    "wa-today",
+    "WA prices · Today",
+    [
+      "FPA-WA-01",
+      "FPA-UX-05"
+    ],
+    "Check current price and period discoverability."
+  ],
+  [
+    "wa-tomorrow",
+    "WA prices · Tomorrow",
+    [
+      "FPA-WA-01",
+      "FPA-UX-05"
+    ],
+    "Check future labels, effective time and return to Today."
+  ]
+]

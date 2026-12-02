@@ -1,0 +1,82 @@
+{
+  "source": ".worktrees/fpa-adapter-01/src/fuelpricesau",
+  "byte_identical_files": {
+    "__init__.py": "79b4b49e7961a5aa8d030ca73ac9049409626a83ed3ee5e89fa64eae75609ce8",
+    "adapter_conformance.py": "ac1a3c87793cc3cfabf002faadf960948488e69e66879ccb8cf0ce5981111f3f",
+    "adapters/__init__.py": "d891b6c72e5ff6d2a5979a521ae99573ee8efbf137181358d46a601aa17b7967",
+    "adapters/_offline_json.py": "9467013d9e82d23624a85acf083267cdb42cfff2efdefefd14c1a7c93692cbde",
+    "adapters/fuelwatch_wa.py": "71c0d8428bfdb5bacde405c8422ac7f520b55e0ba0f736cde3ca8b2ac2b227dc",
+    "adapters/servo_saver_vic_exact.py": "27a1b653c71c09380518fca486f3d4e8055d143177dea305041e381e2b9d1671",
+    "capabilities.py": "bf9adc832de705964bdd8d3bf54ebd8f54efb8f6dafd8b449dff1c103446c0a9",
+    "contract_review.py": "851a54df9b9bada1daae5f9fbedfcbe4ea036998f3c150b6a7a81ffe942263ea",
+    "core_contract.py": "57f48216838fb8ffef1fec38af03709bd5efb3981f2f46f2f72a72d10287322f",
+    "coverage.py": "b16cd46af8a6d7eb1a8cda9a39c06de139ee02d4678b52e3d9398b384c7fbd0f",
+    "data_policy.py": "dca7934c29d06857c0180a1afe4d4e7baa1e0840e88f3b6f46ebe3cb52e2063b",
+    "exact_checkpoint.py": "e9641de47732703faa00950215f2f33a232efca5761f76e64f4375bc180c39fd",
+    "exact_repository_store.py": "8d0872d5fe5fbc93d60e6520c924ab598a38fdb1554c7427b521fdc750a197e4",
+    "exact_search.py": "952c827c1c1e77401bf49b4255946afc02ae30f4edd3da50f3167c1ee6c18155",
+    "models.py": "31531c863a90a1e194d4e233cb83deed8726cc7c73ce40500524442ada1aa966",
+    "observability.py": "b67e6ac5375f236b217fc45c3c51bf9dff50579d6dfbb87c5d8f6b929741351d",
+    "provider.py": "7906f8193c616f100d348b44cc4e2b5ce3adad3d37394fa8ae5c72b5b13cfb56",
+    "provider_profiles.py": "a22dc0a3a268796fdc3fead2249a041e77146f03425407e9b5d65f447a3965ca",
+    "provider_relevance.py": "0aea4e24c8a725a67974f50023428465f01bbafa410e52610e5b9c51ab53af4e",
+    "providers/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "providers/nsw_tas.py": "1cf1f8c936907d2f3e10bdff9998bf3b47e726841075fb4365f6d7b97000ee73",
+    "providers/qld.py": "5bef89c1bce752092568b02e29f412e8a805f64f5dd8e6df0c5aa119f9ced56d",
+    "providers/sa.py": "41b366ada83a8a3be9c59b06fe78c71e267b7ba95b5e17fb153fa0ff23267800",
+    "providers/vic.py": "458724d41af4123c5efced4144d15f613f74d4c356d1f45ddf2280933830c313",
+    "providers/wa.py": "28ad73c53d6970d56197938d785a528a917f5e74180cdb3d678153ee85a716a0",
+    "repository.py": "68336bb4e6cf919762869fe8b320162fec01ea24f6aeaffebc5a929285e60906",
+    "search_orchestration.py": "36762c3b7e07605b3a0f3c45cf3992d191c07b160a2ba62954e3e5cf5ee715e4"
+  },
+  "metadata_version": "0.0.0",
+  "metadata_declared_license": "MIT",
+  "namespace": "custom_components.fuel_prices_atlas._vendor.fuelpricesau",
+  "raw_data_included": false,
+  "transport_modules_included": false,
+  "inherited_overrides": {
+    "adapters/servo_saver_vic.py": {
+      "historic_base_sha256": "bfb511a2249e3f084a53f4b5afdf1113259b5f0646aca2ee1eedb62f436e5ace",
+      "packaged_sha256": "4b1b32d2b827d156e32f118b701a24a69ef8b970c3b5a1ace6b1eccd4ae3a945"
+    },
+    "adapters/servo_saver_vic_admission.py": {
+      "historic_base_sha256": "27b5a4e5245f6877c59637e10c24949479fa49baaac5cae4b45ef55ce454af99",
+      "packaged_sha256": "2b5adf5dde816c23a919d72bd9b92825bc031b8b50c88ab96a5a698712495442"
+    },
+    "exact_admission.py": {
+      "historic_base_sha256": "c7b9e2a3a1269b318b5f5cd9d025cb96a612254229a3d7bdf5affc8e51eaf04a",
+      "packaged_sha256": "511548217456fd41535bb8beb2ef09e43cec9fd86984abd02901e65a6562f5f7"
+    },
+    "exact_declarations.py": {
+      "historic_base_sha256": "1ef983e07e2934d946558c4ec5acfcc034a6a612b23c3e052e156a6c746d8927",
+      "packaged_sha256": "bd73d8304e15be4904d5134584e0b1d4532698d854a3184d7fb868862447749f"
+    },
+    "exact_prices.py": {
+      "historic_base_sha256": "20484ad57e6ec7b186de52300429a263a652844f4fd35cc191be3eb3d05798b7",
+      "packaged_sha256": "18a9d791d264b45c511e2dc66ef307e0d039fee4a187c271fd750021b64f0847"
+    },
+    "fixtures.py": {
+      "historic_base_sha256": "036843873a59346fce7b06713a1a80e989e0c13856781c574cc8cf3e602ba4a2",
+      "packaged_sha256": "cf5bcca7ef32563a2eeb6496479bd8e77ea3cf7b0d0defc70a5779e5936b055c"
+    },
+    "providers/vic_snapshot.py": {
+      "historic_base_sha256": "f1366bde20e1cc1dfd9fd7ef9808a57320c6a8e965cbf1c9dd1b8f56f2138a96",
+      "packaged_sha256": "59c24322308b439f24ad4a7ab769567cb6ddb16f57af3a6f7e4ec63d42300296"
+    },
+    "refresh.py": {
+      "historic_base_sha256": "903ae0b021b26dfb0267bea06c68e7b57ced695fbede7985499be28abf4a2c79",
+      "packaged_sha256": "d24fc965249a6278a6654c81c5d421aaaf078c2029bcca052dfef1f5324e8c68"
+    },
+    "state_store.py": {
+      "historic_base_sha256": "9728215c134c3f7c9c5792da1db1a6440f292c0a803d967099a3f3b876acd49b",
+      "packaged_sha256": "cd932059e645142a6e4e3a9f544d6885a0c15e24c812c934ef28d60f8aa60cf5"
+    }
+  },
+  "private_storage_reference_sha256": "ce844a61f2d0bd61c8881a3a587b452e3c0a655eaf5bf6c048b3035d3b203867",
+  "posix_backend_reference_sha256": "82cf45928c3a47d03ef6ffbda7f157b2fbbc1c78e776b089b8ed0db9af084895",
+  "packaged_storage_sha256": {
+    "offline_storage.py": "a38aec3b544d37dee80ad4dd9b5c9c5f901c4fbf42cf457a728394bdc2ebb458",
+    "_private_posix.py": "e41ae1255c8ae8abcb53d2fb0041d85cd6c1c06909f10bd29dcdfa8e812f05c5",
+    "_private_windows.py": "ce844a61f2d0bd61c8881a3a587b452e3c0a655eaf5bf6c048b3035d3b203867"
+  }
+}

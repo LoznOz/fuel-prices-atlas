@@ -1,0 +1,21 @@
+{
+  "authority": "Atlas governance tooling; shared runtime and co-distributed SDK authority is standalone library",
+  "files": {
+    "tools/engineering/gates.py": "0b4f589cd0c94983123d19145bc9eca143dfbc070a2ccd1010dfa54597c3392f",
+    "tools/engineering/receipt_plugin.py": "641ba6326e62f3b7fd615616d707f59a70984f890b29020da24e9519304458c6",
+    "tools/engineering/test_gates.py": "e5fb334b608ccabe6019a578f4eff182cb97d3454f6f7022324f6cff105b3016",
+    "tools/engineering/test_observed_gates.py": "4a99e211edb7a3a5a3f18f4d606fce785c7ce605bfd0c4720d33d8eb31c24a04",
+    "tools/engineering/test_provenance.py": "1d4772c4be4f69c0b06f271cdd50b7fcca953cda962c994a8dc15cd37e0b9012",
+    "tools/engineering/test_evidence_scope.py": "70f817f844ede96ed4833d09424fd2f8d1ed0fcdfb218e2ac5ab15f89b6f5996",
+    "tools/engineering/import_gate.py": "3ec5a1df4837a634401c6f415f89d327118553082f4f51564d23d5d1187d1f12",
+    "tools/startup04_ci/ci_home.py": "ea880a5328694430ad32a8b77421b200b7e2d288366519fa343b4e18d7d8e5b8",
+    "tools/startup04_ci/namespace.sh": "fda1ccabbc78e7d2f55f1d4e8d77c9d3855661be1d30c28822b0133fb7d18fd6",
+    "tools/startup04_ci/native_lookup.py": "d9886e16df2cf22ba3886457e019268d674e8d83ed8bb830c3baa56c137fcbb5",
+    "tools/startup04_ci/native_guard.py": "67d64b03a356f9ab9f5e3fee66498cc8a55753e0537db2e9b5d4f3d82f52ad45",
+    "tools/startup04_ci/pytest_worker.py": "919d6d08eeb2f3d91698a333544987a832f4573159c7a4e0dea95d0cff5b0323",
+    "tools/startup04_ci/run_linux.py": "2818dd444435e19516af618b46afff67fd692ab4c8199cef5a76b736283d5566",
+    "tools/startup04_ci/export_evidence.py": "b531aa6a45f3a36f1c80f081f36f7d4800ce2c391412df9256b4afefe7121b14",
+    "tools/startup04_ci/DEV36_REUSE.json": "bc4f3e8288731b61d94c77c3a53202e70639966d620fbad30e381c2107977ba8"
+  },
+  "scope": "exact tooling mirror; no runtime reverse reconciliation"
+}

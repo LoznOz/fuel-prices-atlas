@@ -1,0 +1,147 @@
+{
+  "provenance": "Authored offline synthetic records. Amounts are examples and do not establish the provider unit.",
+  "token_request": {
+    "grant_type": "password",
+    "username": "synthetic-user",
+    "password": "synthetic-password"
+  },
+  "reference": {
+    "Brands": [
+      {
+        "BrandIdentifier": "TEST",
+        "BrandName": "Example Fuel"
+      }
+    ],
+    "Fuels": [
+      {
+        "FuelCode": "B20",
+        "Description": "Biodiesel 20"
+      },
+      {
+        "FuelCode": "DL",
+        "Description": "Diesel"
+      },
+      {
+        "FuelCode": "E10",
+        "Description": "Ethanol blend 10"
+      },
+      {
+        "FuelCode": "E85",
+        "Description": "Ethanol blend 85"
+      },
+      {
+        "FuelCode": "LAF",
+        "Description": "Low Aromatic Fuel"
+      },
+      {
+        "FuelCode": "LPG",
+        "Description": "LPG"
+      },
+      {
+        "FuelCode": "P95",
+        "Description": "Premium 95"
+      },
+      {
+        "FuelCode": "P98",
+        "Description": "Premium 98"
+      },
+      {
+        "FuelCode": "PD",
+        "Description": "Premium Diesel"
+      },
+      {
+        "FuelCode": "U91",
+        "Description": "Unleaded 91"
+      }
+    ],
+    "Outlets": [
+      {
+        "FuelOutletIdentifier": "08009999",
+        "OutletName": "Example outlet",
+        "Address": "1 Example Road",
+        "Postcode": "0800",
+        "Suburb": "Example",
+        "FuelBrandIdentifier": "TEST",
+        "Longitude": 130.85,
+        "Latitude": -12.46
+      }
+    ],
+    "UnavailabilityCodes": [
+      {
+        "Code": "OutOfFuel",
+        "Description": "Out of fuel"
+      },
+      {
+        "Code": "NatDis",
+        "Description": "Natural disaster"
+      },
+      {
+        "Code": "PowerSup",
+        "Description": "Power supply"
+      },
+      {
+        "Code": "OutOfOrder",
+        "Description": "Out of order"
+      },
+      {
+        "Code": "TempClosure",
+        "Description": "Temporary closure"
+      }
+    ]
+  },
+  "postcode_request": {
+    "postCode": "0800"
+  },
+  "outlet_request": {
+    "FuelOutletIdentifier": [
+      "08009999"
+    ]
+  },
+  "current": [
+    {
+      "FuelOutletIdentifier": "08009999",
+      "AvailableFuel": [
+        {
+          "FuelCode": "U91",
+          "Price": "179.9",
+          "IsAvailable": true,
+          "UnavailableCode": null,
+          "UnavailableEta": ""
+        },
+        {
+          "FuelCode": "PD",
+          "Price": "190.2",
+          "IsAvailable": false,
+          "UnavailableCode": "OutOfFuel",
+          "UnavailableEta": ""
+        }
+      ]
+    }
+  ],
+  "scheduled_empty": [],
+  "scheduled_candidate": [
+    {
+      "FuelOutletIdentifier": "08009999",
+      "AvailableFuel": [
+        {
+          "FuelCode": "U91",
+          "Price": "184.5",
+          "IsAvailable": true,
+          "UpdatedAt": "2028-02-29T14:00:00.1234567"
+        }
+      ]
+    }
+  ],
+  "token_success": {
+    "access_token": "synthetic-token",
+    "Token_type": "bearer",
+    "expires_in": 3600,
+    ".issued": "Tue, 29 Feb 2028 06:00:00 GMT",
+    ".expires": "Tue, 29 Feb 2028 07:00:00 GMT",
+    "userName": "synthetic-user"
+  },
+  "token_rejected": {
+    "error": "invalid_grant",
+    "error_description": "Synthetic authentication failure"
+  }
+}

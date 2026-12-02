@@ -1,0 +1,42 @@
+{
+  "fuelcheck_onegov": {
+    "countries": ["AU"],
+    "coverage": "New South Wales, Australian Capital Territory and Tasmania; one shared connection. Coverage of an individual location is not guaranteed.",
+    "mechanism": "FuelCheck API with OAuth and a shared API Key / API Secret pair.",
+    "access": "Register with API.NSW, request Fuel API access for your own intended use, and wait for approval. Obtain your API Key and API Secret from your approved account. Account registration alone is not API authorisation. OneGov account-use clearance remains a separate requirement.",
+    "links": [["Fuel API and access", "https://api.nsw.gov.au/Product/Index/22"], ["Registration and approval instructions", "https://api.nsw.gov.au/Support"]],
+    "initial": "Initial acquisition needs authenticated reference and price data. NSW, ACT and Tasmania share connection credentials and request accounting. A token or successful HTTP response alone does not establish usable prices."
+  },
+  "qld_direct": {
+    "countries": ["AU"],
+    "coverage": "Queensland Fuel Price Reporting coverage supplied by the provider.",
+    "mechanism": "Fuel Price Reporting read API using a Subscriber Token.",
+    "access": "Follow the Queensland Government fuel-price data guidance to Fuel Prices Queensland. Register as a data consumer through its developer instructions, obtain approved access and your Subscriber Token. Retailer price-reporting registration is a different role.",
+    "links": [["Queensland Government data access", "https://www.treasury.qld.gov.au/research-and-publications/fuel-price-data/"], ["Fuel Prices Queensland developer registration", "https://www.fuelpricesqld.com.au/#developers"]],
+    "initial": "Station, brand and fuel reference data must be validated with prices before usable results appear. Each operation is separately accounted. A partial reference download is not usable price publication."
+  },
+  "vic_fair_fuel": {
+    "countries": ["AU"],
+    "coverage": "Victoria, through Service Victoria Servo Saver.",
+    "mechanism": "Servo Saver read API. Published prices have a 24-hour delay; Live pump price & availability are not confirmed.",
+    "access": "Apply for Servo Saver Public API access through Service Victoria. After approval, use the API Consumer ID issued to you. The public API page links the application, developer documentation and terms. Keep the ID private; do not use another person's ID.",
+    "links": [["Servo Saver application, documentation and conditions", "https://service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api"]],
+    "initial": "Validated reference data and delayed prices must be accepted and published. Live activation remains subject to separate authorisation. Delayed results never confirm the current pump price."
+  },
+  "wa_fuelwatch": {
+    "countries": ["AU"],
+    "coverage": "Western Australia FuelWatch RSS records. The geographic completeness of saved responses is unverified.",
+    "mechanism": "FuelWatch RSS; no individual API credentials or API account required by this connector.",
+    "access": "Review FuelWatch's source and conditions. There are no credential fields to obtain or enter. Save the native connection, confirm personal-use conditions and separately authorise and enable applicable updates. Credential-free access does not imply unrestricted data rights.",
+    "links": [["FuelWatch source", "https://www.fuelwatch.wa.gov.au/"], ["FuelWatch conditions", "https://www.wa.gov.au/organisation/department-of-local-government-industry-regulation-and-safety/lgirs-terms-and-conditions-of-use"]],
+    "initial": "Today and Tomorrow are separate published daily periods beginning at 6 am AWST. Tomorrow appears only when eligible saved following-day prices exist for the selected search. No completion time or statewide completeness is promised."
+  },
+  "myfuel_nt": {
+    "countries": ["AU"],
+    "coverage": "Northern Territory, through MyFuel NT.",
+    "mechanism": "MyFuel NT API using an individual API Username and Password.",
+    "access": "Use the official MyFuel NT information page to request API/data-consumer access from NT Consumer Affairs. Ask for the individual API username, password and API documentation for your authorised personal use. Retailer registration and an ordinary website login do not establish API access.",
+    "links": [["MyFuel NT information and access enquiries", "https://consumeraffairs.nt.gov.au/myfuel-nt"]],
+    "initial": "Initial setup acquires a token, references and outlet-price batches at least one minute apart. A coherent validated catalogue is required before publication. The progress display distinguishes scheduled, downloading, interrupted, held and published states. Scheduled future prices are not acquired by this connector."
+  }
+}
