@@ -95,3 +95,5 @@ right to use or redistribute provider data. FPA does not provide a public or
 shared fuel-data service. **Live pump price & availability are not confirmed**
 for delayed, historical or stale data. Government attribution does not imply
 endorsement.
+
+<!-- FPA-PUBLICATION-01: retained disposable protection witness, not release source. -->
