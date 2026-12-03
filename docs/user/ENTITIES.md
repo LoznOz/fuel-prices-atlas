@@ -55,7 +55,7 @@ cannot supply a price to a monitor or Find Fuel.
 ## Optional statistics and favourites
 
 Use **Stats → State Price Overview** to preview one fuel and area from eligible
-saved observations. Current, daily locked and delayed prices remain separate.
+saved observations. One combined lowest/highest comparison includes eligible current, daily and delayed observations. The winning observation retains its publication label.
 Administrators configure an explicit selection and HA statistics sensors under
 **Settings → Manage Sources → State Price Overview sensors**. These figures describe configured coverage.
 
@@ -82,9 +82,18 @@ A normal HA automation can use a numeric-state trigger below a chosen threshold.
 
 These are shared native HA entities and follow HA's normal entity/dashboard permissions; they are not a per-device private search. Use HA's access controls when deciding who may see configured monitor results. The authenticated FPA API separately checks source use and administrator-only configuration changes.
 
-State Price Overview extrema have fixed fuel, geographic jurisdiction, temporal
-class and lowest/highest identities from Dev59+ux2. Only the selected fuel/area
-is active (up to eight sensors); returning to an earlier selection restores its
-registry identity. Inactive records and Recorder history are retained. Legacy
-mutable-slot entries are disabled and never reused as fixed-series history.
+Combined extrema have fixed fuel, geographic scope and lowest/highest identities.
+Enable the two HA sensors in Settings → Manage sources. For Australia Premium
+Diesel their IDs are `sensor.fpa_au_premium_diesel_combined_lowest_price` and
+`sensor.fpa_au_premium_diesel_combined_highest_price`. They reflect the eligible
+saved prices used by Stats, including approved WA daily and VIC 24h delayed
+observations. Winning station, source, timestamps and publication class remain
+attributes. Configured coverage is incomplete; these are not whole-market claims.
+
+Earlier current, daily and delayed extrema are retired and retained disabled.
+Their entity IDs, unique IDs and Recorder history remain untouched. The combined
+pair starts fresh measurement series; update automations/cards to the new IDs
+without renaming an old sensor or copying its historical statistics. Returning to
+a previous fuel/area restores its combined identity. Missing eligible observations
+make the combined sensor unavailable; failed evaluation has a separate status.
 See the [complete identity and cleanup rules](../HA_ENTITY_REFERENCE.md).

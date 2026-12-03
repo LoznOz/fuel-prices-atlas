@@ -86,3 +86,17 @@ outside the proposed public tree; Git history is preserved and independently
 requires disclosure clearance. Current user guidance describes accepted Dev76;
 targeted physical correction acceptance is not exhaustive device/provider or
 actual Marketplace-installation acceptance. See [distribution preparation](PUBLICATION.md).
+
+
+## FPA-BETA-01 combined statistics
+
+The integration reduces its existing cached temporal extrema to two combined
+winners. The same result is used by the configured Stats preview and HA sensors;
+on-demand previews for other selections retain the existing eligible-cache path.
+Reduction is bounded by four groups, reused per snapshot until a candidate's
+expiry, and introduces no timer, acquisition or persisted dataset/history cache.
+The library/provider admission boundaries and accepted source pins are unchanged.
+WA permission is widened only for combined extrema and normal HA measurement
+history. Favourite and area-monitor persistence retain their prior policy.
+See the bounded decision in ARCHITECTURE_DECISIONS.md and the entity transition
+in the entity reference. New combined IDs preserve old temporal histories intact.

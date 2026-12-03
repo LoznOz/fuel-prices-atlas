@@ -100,6 +100,7 @@ class Row:
     source_notice:str|None=None
     source_selection:str|None=None
     identity_metadata:dict|None=field(default=None,repr=False,compare=False)
+    suburb:str|None=field(default=None,repr=False,compare=False)
     _fingerprint:str=field(init=False,repr=False,compare=False)
     def __post_init__(self):
         object.__setattr__(self,'_fingerprint',sha((self.provider+'\0'+self.source_domain+'\0'+self.station_code).encode()))
@@ -240,7 +241,7 @@ def _build_wa(documents,*,title,source_domain,coverage,profile,validate_request_
                 sid=sha(('\0'.join((name,address,suburb,str(lat),str(lon)))).encode())
                 row=Row('WA',source_domain,sid,name,address+', '+suburb,Coordinates(float(lat),float(lon)),
                     str(code),WA_PRODUCTS[code],multiply(amount,Decimal('.01')),raw,source,None,a,
-                    'published_daily',start,end,original=(brand,),source_notice=notice,source_selection=label,
+                    'published_daily',start,end,original=(brand,),source_notice=notice,source_selection=label,suburb=suburb,
                     identity_metadata=dict(point=[str(lat),str(lon)],brand=brand,source=a.body_sha256))
                 key=(sid,code,source)
                 selection[key]+=1

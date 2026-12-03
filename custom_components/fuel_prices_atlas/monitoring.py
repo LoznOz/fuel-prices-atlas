@@ -36,7 +36,7 @@ def wa_preview_current(row, now):
     return start <= now < end and timedelta(0) <= now-acquired <= MAX_AGE['WA']
 
 
-def price_statistics(rows, selection):
+def price_statistics(rows, selection, *, now=None):
     def jurisdiction(row):
         return row.get('geographical_jurisdiction') or row.get('source_state') or row['provider']
 
@@ -49,13 +49,16 @@ def price_statistics(rows, selection):
     def price(row):
         return Decimal(row['price_exact'])
 
+    temporal_groups={kind:{'count':len(group),'lowest':min(group,key=price),
+                           'highest':max(group,key=price)} for kind,group in groups.items()}
+    combined,deadline=model.combined_extrema(temporal_groups,now or datetime.now(UTC))
     partial_wa = any(row['provider']=='WA' for row in selected)
     return {'selection':selection,'coverage_complete':False,**({'partial_sources':['WA']} if partial_wa else {}),'scope':(
                 'Saved provider prices. Geographic completeness of the FuelWatch responses is unverified.' if partial_wa
                 else 'Configured covered provider data only; not the whole market'),
             'jurisdictions':sorted({jurisdiction(row) for row in selected}),
-            'temporal_groups':{kind:{'count':len(group),'lowest':min(group,key=price),
-                                    'highest':max(group,key=price)} for kind,group in groups.items()}}
+            'temporal_groups':temporal_groups,'combined':combined,'combined_until':deadline,
+            'matches':len(selected)}
 
 class FavouriteSaveRejected(ValueError):
     """Stable reasons for a save rejected before a configuration write."""
@@ -173,7 +176,8 @@ class PriceMonitors(DataUpdateCoordinator):
 
     def permitted(self,provider,viewer=None,*,surface='persistent'):
         if provider=='WA':
-            return surface=='preview' and wa_preview_allowed(self.hass,self.owner_id,viewer)
+            return surface in ('preview','statistics') and wa_preview_allowed(
+                self.hass,self.owner_id,self.owner_id if surface=='statistics' and viewer is None else viewer)
         cache=self.hass.data.get(DATA)
         if cache is None:return False
         from .provider_compliance import binding
@@ -219,7 +223,16 @@ class PriceMonitors(DataUpdateCoordinator):
                 rows=cache.monitor_projected_rows(config,now=now,viewer_id=self.owner_id)
             else:rows=cache.eligible_projected_rows(now=now,viewer_id=self.owner_id)
         wa_rows={model.favourite_key(model.identity(r)):r for r in rows if preview_wa and r['provider']=='WA'}
-        rows=[r for r in rows if permitted(r['provider'])]
+        statistics_rows=[]; persistent_rows=[]
+        statistics_wa=bool(config['statistics'] and config['statistics']['sensors'] and preview_wa)
+        for row in rows:
+            if permitted(row['provider']):
+                persistent_rows.append(row);statistics_rows.append(row)
+            elif row['provider']=='WA' and statistics_wa:
+                # Owner-approved extrema/normal HA measurement history only.
+                # Favourites, area monitors and private observed history stay held.
+                statistics_rows.append(row)
+        rows=persistent_rows
         wa_favourites={}
         indexed={}; by_native={}
         for row in rows:
@@ -241,10 +254,27 @@ class PriceMonitors(DataUpdateCoordinator):
                 'history_revision':len(config['history'].get(favourite['id'],[]))}
         selection=config['statistics']
         if selection and selection['sensors']:
-            stats=price_statistics(rows,selection)
+            stats=price_statistics(statistics_rows,selection,now=now)
         return {'monitors':values,'favourites':favourites,'statistics':stats,
                 **({'wa_monitor_preview':wa_previews} if wa_previews else {}),
                 **({'wa_favourite_preview':wa_favourites} if wa_favourites else {})}
+
+    def statistics_extrema(self, stats):
+        """Reuse one reduction per published statistics snapshot/deadline.
+
+        A single tuple replacement keeps the cache coherent for event-loop
+        sensor reads and executor-side public snapshots. Nothing is persisted.
+        """
+        now=datetime.now(UTC)
+        cached=getattr(self,'_statistics_extrema_cache',None)
+        if cached is not None and cached[0] is stats:
+            _,result,deadline=cached
+        else:
+            result=stats.get('combined');deadline=stats.get('combined_until')
+        if result is None or deadline and model.instant(deadline)<=now:
+            result,deadline=model.combined_extrema(stats.get('temporal_groups',{}),now)
+        self._statistics_extrema_cache=(stats,result,deadline)
+        return result,deadline
 
     def preview_statistics(self, selection, viewer_id):
         from .fuel_names import DEFAULTS
@@ -456,8 +486,12 @@ class PriceMonitors(DataUpdateCoordinator):
             if include_history and alias['primary'] in active and self.permitted(alias['item']['identity'][0], viewer_id)
         ]
         stats=value['values'].get('statistics')
-        if stats and any(not self.permitted(r['provider'],viewer_id) for g in stats['temporal_groups'].values() for r in (g['lowest'],g['highest'])):
+        if stats and any(not self.permitted(r['provider'],viewer_id,surface='statistics') for g in stats['temporal_groups'].values() for r in (g['lowest'],g['highest'])):
             value['values']['statistics']=None
+        elif stats:
+            original=(self.data or {}).get('statistics') or {}
+            combined,stats['combined_until']=self.statistics_extrema(original)
+            stats['combined']=deepcopy(combined)
         return value
 
     def public_generation(self,viewer_id):

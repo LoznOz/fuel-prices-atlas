@@ -24,3 +24,13 @@ Deferred means unresolved. This record does not grant publication or live author
 Expanded installed-load memory/performance, broader physical device/Companion/map
 acceptance, NT physical first-use and provider-specific rights/entitlement/retention
 uncertainties remain separate risks. No item above clears them by implication.
+
+
+## FPA-BETA-01 — approved development, 3 December 2026
+
+Replace eight temporal extrema with two combined eligible-price series; include
+WA within the owner's bounded local-extrema/normal Recorder-history decision.
+Owner selected new combined IDs so earlier identities/history are retained intact
+and disabled, not repurposed. Code, focused/native checks and contribution
+verification are in progress on codex/fpa-beta-01-extrema. Published b3, public
+main and HAOS remain unchanged. Candidate/physical acceptance is not yet claimed.

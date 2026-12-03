@@ -96,3 +96,12 @@ right to use or redistribute provider data. FPA does not provide a public or
 shared fuel-data service. **Live pump price & availability are not confirmed**
 for delayed, historical or stale data. Government attribution does not imply
 endorsement.
+
+
+### Development candidate: combined HA extrema
+
+FPA-BETA-01 adds two combined eligible-price sensors for the selected fuel and
+area, including daily and delayed observations. New IDs contain `combined`;
+earlier temporal IDs and histories remain retained disabled. See the
+[sensor guide](docs/user/ENTITIES.md) for the transition. This development work
+is not part of the unchanged published v0.2.0b3 release.
