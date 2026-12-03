@@ -1,6 +1,21 @@
 # Marketplace release management
 
-Current approved beta: **v0.2.0b3**, promoting accepted Dev76 with four version-stamp
+## v0.2.0b4 — combined extrema
+
+The combined-extrema correction passed automated verification and owner testing
+on HAOS/Core 2026.12.0. Release metadata aligns the manifest, build record, frontend
+and asset-cache version. The Core compatibility floor remains 2026.11.3.
+See the [transition and update notes](../releases/v0.2.0b4.md).
+
+Marketplace installs this release from its tagged source tree. A separate
+installation ZIP is unnecessary for this layout; the historical checklist's ZIP
+item applies only when distributing an installation archive. Preserve source
+integrity, applicable verification, protected-main checks and release authority.
+Reuse successful source-bound evidence for unchanged code. Existing provider
+permissions and decisions remain authoritative; routine release verification
+preserves safeguards without renewing those decisions.
+
+Initial retained beta: **v0.2.0b3**, promoting accepted Dev76 with four version-stamp
 changes and scoped documentation. Use the immutable GitHub pre-release source tree,
 no ZIP asset or new Dev build. See [publication and native acceptance](PUBLICATION.md)
 and [preserving upgrade](../user/INSTALLATION.md#upgrade-an-existing-installation).

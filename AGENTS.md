@@ -47,38 +47,6 @@ fuel-data redistribution rights. FPA supports personal non-commercial use within
 the user's own authorised Home Assistant installation.
 
 
-## Permanent owner directives — 4 December 2026
-
-### Settled provider decisions
-
-Existing provider permissions, compliance assessments and recorded owner decisions
-remain authoritative. Do not reopen, reassess, revalidate or seek approval again
-during routine development. Eligible WA daily and VIC delayed prices are approved
-for combined HA extrema and their normal HA measurement history within the bounded
-WA decision. Preserve existing operating conditions, attribution, request limits,
-retention boundaries and safeguards. Only genuinely new, material evidence directly
-contradicting an existing approval justifies raising provider compliance again.
-Technical tests verify software and safeguards, not renewed provider permission.
-Reuse applicable successful evidence. Correct recurring procedural reapproval
-requirements permanently. Outgoing privacy/source checks and new third-party
-material checks do not reopen settled provider rights.
-
-### Local owner acceptance deliveries
-
-Unless explicitly requested otherwise, deliver changed and newly required files
-only, ready for manual copying to the owner's existing installation. Preserve
-relative paths; identify the compatible installed baseline and all dependencies.
-List superseded files for manual removal, without deleting them. Provide original
-affected files or concise rollback steps, a short change summary, focused results
-and installation instructions. Verify baseline/overlay dependency closure and reuse
-applicable successful evidence. A transport ZIP may contain this file overlay;
-it is not a complete installation/release package. Full release-qualified
-G-01..G-06 packaging receipts, complete-ZIP UI Review activation and unrelated
-regression reruns are not prerequisites for this local acceptance lane. Review
-changed frontend behaviour proportionately using applicable existing evidence.
-If a partial delivery is technically unsuitable, explain why and prepare the
-appropriate complete candidate. Full installation/release packaging retains its
-existing gates; public release follows separate owner acceptance and approval.
-This explicit directive supersedes conflicting earlier local delivery rules.
-Security-policy/workflow approval, source integrity, Recorder history, provider
-safeguards, live HAOS, protected main and release boundaries remain unchanged.
+Begin each pull request description with a plain-English, user-facing paragraph
+explaining the problem, resulting behaviour and benefit. Technical details and
+verification evidence follow separately; see CONTRIBUTING.md.

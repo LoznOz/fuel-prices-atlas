@@ -49,7 +49,7 @@ is currently offered. [Providers and access](docs/user/PROVIDERS.md)
 ## Installation
 
 Requires **Home Assistant Core 2026.11.3 or later**. The current public beta is
-**v0.2.0b3**.
+**v0.2.0b4**.
 
 [![Open Fuel Prices Atlas in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=LoznOz&repository=fuel-prices-atlas&category=integration)
 
@@ -58,12 +58,14 @@ Requires **Home Assistant Core 2026.11.3 or later**. The current public beta is
    → Add from link** with `https://github.com/LoznOz/fuel-prices-atlas`.
 2. Open FPA's **full repository details page**, then **⋮ → Include pre-releases**
    and confirm. If the menu says **Exclude pre-releases**, they are already included.
-3. Choose **⋮ → Install another version → v0.2.0b3**, install and restart when prompted.
+3. Choose **⋮ → Install another version → v0.2.0b4**, install and restart when prompted.
 4. For a new setup, open **Settings → Devices & services → Add integration →
    Fuel Prices Atlas**. If upgrading, keep your existing entries and data; do not
    add FPA again. Confirm Marketplace shows the named beta as **Up-to-date**.
 
 Keep **Include pre-releases** enabled to receive future beta updates.
+For v0.2.0b4, [update earlier extrema sensor references](docs/releases/v0.2.0b4.md);
+earlier entities and Recorder history are retained.
 [Full installation, preserving upgrades and troubleshooting](docs/user/INSTALLATION.md)
 
 The separate Python library is bundled with the integration. Users do not need
@@ -104,4 +106,4 @@ FPA-BETA-01 adds two combined eligible-price sensors for the selected fuel and
 area, including daily and delayed observations. New IDs contain `combined`;
 earlier temporal IDs and histories remain retained disabled. See the
 [sensor guide](docs/user/ENTITIES.md) for the transition. This development work
-is not part of the unchanged published v0.2.0b3 release.
+is not part of the unchanged published v0.2.0b4 release.

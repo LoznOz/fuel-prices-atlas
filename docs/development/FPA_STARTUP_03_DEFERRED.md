@@ -26,21 +26,17 @@ acceptance, NT physical first-use and provider-specific rights/entitlement/reten
 uncertainties remain separate risks. No item above clears them by implication.
 
 
-## FPA-BETA-01 — approved development, 3 December 2026
+## FPA-BETA-01 — combined extrema, v0.2.0b4
 
-Replace eight temporal extrema with two combined eligible-price series; include
-WA within the owner's bounded local-extrema/normal Recorder-history decision.
-Owner selected new combined IDs so earlier identities/history are retained intact
-and disabled, not repurposed. Runtime ad9a125717a3fad5cd139bc58fb302a879f0a847
-passed 76 focused local checks, mandatory Contribution verification (1,097 cases
-and 21 subtests) on Core 2026.12.0 and both browser engines. The 4 December owner
-standard authorises an eight-file overlay for installed v0.2.0b3, with original
-files for rollback. Release-qualified packaging receipts are outside this local
-acceptance lane, not claimed as passed. Controlled-native workflow/security
-registration remains proposed and unactivated; it is not needed for this overlay.
-Existing code gates impose source/native/package requirements, not a new provider
-permission decision. The recurring procedural blocker was applying release
-requirements to local changed-file acceptance; AGENTS, MAINTAINING and the working
-agreement now distinguish those lanes permanently. Settled WA/VIC decisions are
-implemented, not reopened. Public b3/main and HAOS remain unchanged. Owner physical
-acceptance is pending; no broader native boot or installed-load acceptance claimed.
+Replace eight temporal extrema with two combined eligible-price series. Eligible
+WA daily and VIC 24h delayed prices participate with their source notices,
+freshness and publication meaning. Separate combined identities preserve earlier
+series and history; earlier entries are retained disabled. Shared library,
+provider acquisition, schedules and persistence boundaries are unchanged.
+
+Runtime ad9a125717a3fad5cd139bc58fb302a879f0a847 passed 76 focused checks,
+Contribution verification (1,097 tests and 21 subtests) on Core 2026.12.0,
+Chromium/WebKit journeys and 29 exact-overlay checks. The owner accepted the
+eight-file correction on HAOS/Core 2026.12.0 on 4 December 2026. Release metadata
+changes do not change the accepted runtime logic. No broader device/load acceptance
+is inferred. See [transition/update guidance](../releases/v0.2.0b4.md).

@@ -1,7 +1,7 @@
 # Install and maintain Fuel Prices Atlas
 
 Use Home Assistant Core **2026.11.3 or later** and an administrator account.
-The current public beta is **v0.2.0b3**. The Python library is bundled; no separate
+The current public beta is **v0.2.0b4**. The Python library is bundled; no separate
 library installation or development tools are needed.
 
 ## Marketplace installation
@@ -16,14 +16,14 @@ library installation or development tools are needed.
 2. Open FPA's **full repository details page**. Choose **⋮ → Include pre-releases**
    and confirm. **Exclude pre-releases** means they are already included. If the
    Installed-list card menu lacks this option, open the full details page.
-3. Choose **⋮ → Install another version → v0.2.0b3** and confirm installation.
+3. Choose **⋮ → Install another version → v0.2.0b4** and confirm installation.
    Selecting a beta manually does not itself enable future beta discovery;
    keep **Include pre-releases** enabled.
 4. Restart Home Assistant when prompted and reload the FPA page. For a new setup,
    open **Settings → Devices & services → Add integration → Fuel Prices Atlas**,
    or use the [setup link](https://my.home-assistant.io/redirect/config_flow_start/?domain=fuel_prices_atlas).
    Existing users keep their entries and do not add FPA again.
-5. Confirm FPA displays **v0.2.0b3** without a frontend mismatch warning, and
+5. Confirm FPA displays **v0.2.0b4** without a frontend mismatch warning, and
    Marketplace shows the named beta as installed and **Up-to-date**.
 
 ## Upgrade an existing installation
@@ -78,7 +78,8 @@ check **Include pre-releases** on the full FPA repository page first. Beta disco
 off can cause a misleading update offer even when the source is identical.
 Do not install the commit as a newer beta; confirm the installed/latest beta labels.
 
-This first beta has no earlier public release. **Install another version** is not
+The preceding v0.2.0b3 remains available. See the v0.2.0b4 release notes for
+combined-sensor transition and code rollback details. **Install another version** is not
 a general recovery procedure. If recovery is needed, stop routine updates and
 contact the maintainer for a compatible code/system recovery plan. Preserve current
 provider journals, grants and accounting: restoring an older complete backup can
@@ -127,3 +128,12 @@ retain your private backup/settings/journals, remove the FPA entries in
 of an upgrade.
 
 [Official Marketplace guidance](https://www.home-assistant.io/integrations/marketplace/)
+
+
+## v0.2.0b4 sensor transition
+
+This update replaces the earlier eight temporal extrema with two combined sensors.
+Earlier entities are automatically disabled and retained with their history.
+Update affected dashboard/automation references to the new combined IDs; do not
+rename historical series or delete entities/data. Follow the
+[release notes and rollback guidance](../releases/v0.2.0b4.md).

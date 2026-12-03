@@ -120,27 +120,3 @@ FPA-BETA-01 contribution verification targets Core 2026.12.0 through
 requirements-dev.txt. The unchanged mandatory workflow discovers the combined
 extrema regressions in tools/fpa_dev73. The minimum supported HA version and
 immutable published b3 release are unchanged.
-
-
-## Local owner acceptance overlays — standing standard, 4 December 2026
-
-The default local delivery is a baseline-bound overlay of changed/new required
-files. Include relative paths, exact baseline/source identity, dependencies,
-manual removal list, original affected files or rollback steps, concise changes,
-focused results and installation instructions. Verify that baseline plus overlay
-reproduces the tested component; reuse applicable successful evidence. A transport
-ZIP containing the overlay is not a complete installation/release package.
-Full G-01..G-06 packaging receipts, complete-ZIP reviewer activation and unrelated
-regression reruns are not prerequisites for this owner acceptance lane. The earlier
-complete-package builder and UI Review requirements apply to complete installation/
-release builds. Use a complete candidate only when the partial form is technically
-unsuitable, explaining why. Release preparation, workflow/security changes, main,
-provider calls and live HAOS retain separate authority. See AGENTS for the permanent
-owner directives superseding earlier local-delivery requirements.
-
-Settled provider permissions and recorded decisions are reused, never routinely
-renewed. Technical verification preserves operating safeguards without reassessing
-rights. Raise a provider decision only for genuinely new material evidence directly
-contradicting it; correct recurring reapproval requirements permanently. BETA-01
-includes approved WA daily and VIC delayed prices without new provider access,
-dataset retention or mixing of historical measurement series.

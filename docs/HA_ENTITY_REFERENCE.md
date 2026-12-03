@@ -110,7 +110,7 @@ HA also adds standard `friendly_name`, `icon`, `unit_of_measurement` and
 | --- | --- | --- |
 | `status` | string, `price_data_available` | Price-data status, not physical stock. Complete vocabulary: `price_data_available`, `no_eligible_price`, `fuel_reported_unavailable`, `source_use_not_cleared`, `evaluation_unavailable`. Last three apply to unavailable Favourite data. |
 | `scope` | string, `Configured eligible cache only; coverage incomplete` | Explicit coverage limit; never a whole-market assertion. |
-| `matches` | integer or null, `14` | Monitors: eligible matching station/fuel records in fixed radius; extrema: eligible records in that temporal group. Null means location/evaluation unavailable, not zero matches. Not supplied for fixed Favourites. |
+| `matches` | integer or null, `14` | Monitors: eligible matching station/fuel records in fixed radius; combined extrema: eligible records across selected coverage; earlier temporal extrema: records in that group. Null means location/evaluation unavailable, not zero matches. Not supplied for fixed Favourites. |
 | `canonical_fuel` | string, `premium_diesel` | Single canonical fuel identifier; available from monitor config or fixed extrema identity even without a winning row. No redundant display-label fuel attribute. |
 | `radius_km` | number or null, `30` | Fixed monitor radius in km; only Area monitors. |
 | `station_name` | string, `Mobil Ballina` | Winning/fixed station display name from the retained row; omitted without row. Can differ from the Favourite's editable saved label. |
@@ -394,7 +394,7 @@ mapping, custom-ID/collision handling and rollback implications are recorded in
 above describe their original build checkpoints.
 
 
-## FPA-BETA-01 transition — development candidate
+## v0.2.0b4 combined extrema transition
 
 This section supersedes the historical temporal-extrema arrangement above.
 Only two combined extrema are activated. Unique IDs are
@@ -417,3 +417,7 @@ remains qualified/incomplete. Prices use AUD/L, measurement and precision 3.
 WA daily and VIC 24h delayed prices participate with their original notices and
 labels. The scope includes only the owner's normal local HA measurement history,
 not a separate WA observation archive or dataset retention permission.
+
+
+See the [v0.2.0b4 release notes](releases/v0.2.0b4.md) for exact new/retired
+entity naming, automatic retirement, reference changes and rollback.

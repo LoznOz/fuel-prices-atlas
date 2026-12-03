@@ -1,14 +1,6 @@
 # Changelog
 
-## Local development delivery standard — 4 December 2026
-
-* Default local owner acceptance to baseline-bound changed-file overlays, with
-  dependency closure, rollback files and focused results; complete installation/
-  release gates remain scoped to their own delivery lane.
-* Reuse settled provider decisions and applicable successful technical evidence;
-  do not require routine provider reapproval. Preserve existing safeguards.
-
-## Unreleased — FPA-BETA-01 combined extrema
+## v0.2.0b4 — combined extrema, 4 December 2026
 
 * Publish two combined lowest/highest eligible-price sensors, including approved
   WA daily and VIC 24h delayed observations, from the existing cached Stats result.
@@ -17,7 +9,10 @@
 * Preserve source attribution, eligibility, provider safeguards and the existing
   combined Stats comparison. No new polling or provider request is introduced.
 * Clarify Help, configuration and the bounded WA extrema/history decision.
-  Published v0.2.0b3 remains unchanged; this is a development candidate only.
+  Existing v0.2.0b3 remains unchanged and available for code rollback.
+* Owner accepted the eight-file correction on HAOS/Core 2026.12.0. Align the four
+  release/frontend/cache stamps and document the automatic entity transition.
+  See [upgrade actions](docs/releases/v0.2.0b4.md).
 
 ## Marketplace acceptance documentation correction — 3 December 2026
 

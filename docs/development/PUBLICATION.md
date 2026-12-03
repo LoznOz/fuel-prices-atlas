@@ -178,3 +178,12 @@ The exact-ID entity enable/delay flow remains optional source-backed troubleshoo
 not a separately observed owner UI acceptance. No release, runtime or live HAOS
 change was made by Codex. Public README/installation now focus on the user journey;
 technical source identities and original observations remain in this record.
+
+
+## v0.2.0b4 - combined extrema, 4 December 2026
+
+The combined-extrema correction passed automated verification and owner testing
+on HAOS/Core 2026.12.0. This release uses matching version metadata and the tagged
+source tree; b3 stays available. Repository visibility/protection, the shared
+library and provider acquisition safeguards are unchanged. See the
+[user-facing release notes](../releases/v0.2.0b4.md).

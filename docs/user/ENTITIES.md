@@ -25,13 +25,14 @@ Each monitor has two numeric sensors: **FPA Home Premium Diesel Cheapest Price**
 | Temporal meaning | `temporal_class`: current, daily_locked, delayed_24h or generic delayed when duration is unknown; known 24-hour delayed sensors include `price_label: 24h delayed` |
 | Source conditions | Applicable required source attribution/notices |
 
-Eligible VIC prices can be selected with explicit delayed classification. WA supplies its existing cache status entity. Future FuelWatch prices use their 6 am Perth effective boundary, and the confirmed HA owner can view eligible WA prices in Favourites, area monitors and non-persistent statistics. WA Recorder and persisted price history are gated. Expired source rows are excluded. Existing provider cache and configuration sensors retain registry identities.
+Eligible VIC prices can be selected with explicit delayed classification. WA supplies its existing cache status entity. Future FuelWatch prices use their 6 am Perth effective boundary, and the confirmed HA owner can view eligible WA prices in Favourites, area monitors and non-persistent statistics. WA combined extrema support normal HA Recorder history; separate WA Favourite/area-monitor persistence remains gated. Expired source rows are excluded. Existing provider cache and configuration sensors retain registry identities.
 
 The confirmed HA owner can read current WA Favourites, area-monitor values
 and on-screen price statistics for WA or configured Australian coverage.
 These views use eligible cached prices and
 create no additional sensors or observed history.
-Persisted WA monitor, statistics and favourite-history surfaces remain held.
+Persisted WA area-monitor and favourite-history surfaces remain held. The two
+combined extrema and their normal HA measurement history are supported.
 
 Monitor sensors refresh from eligible saved data after cache publication or
 relevant configuration changes. Several notifications can share one evaluation.
