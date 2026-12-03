@@ -22,8 +22,9 @@ Routine verified codex branches and PRs use standing authority; direct main push
 force/deletion, tags/releases, security exceptions and protected operations keep gates.
 
 Publication/source verification reuses accepted Dev76 native/physical evidence within
-its scope. The owner must still accept actual Marketplace beta discovery/download,
-startup and same-domain Dev76 state preservation before external tester handoff.
+its scope. The owner has accepted the observed commit-based Marketplace install/restart and
+existing data presence. The current targeted findings below distinguish manual named-version selection,
+beta discovery and default-disabled entity visibility. No broader state/device acceptance is inferred.
 No personal-browser automation, production HAOS modification or provider request is
 part of publication. See [installation/upgrade](../user/INSTALLATION.md).
 
@@ -127,3 +128,53 @@ Official references: [Marketplace user guide](https://www.home-assistant.io/inte
 [metadata](https://contributors.home-assistant.io/marketplace/reference/hacs-json/),
 [branch rule setup](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule),
 [workflow security](https://docs.github.com/en/actions/reference/security/secure-use).
+
+## Core 2026.11.3 targeted Marketplace acceptance — 3 December 2026
+
+Owner environment: Core 2026.11.3, Supervisor 2026.11.0, OS 18.4, frontend
+20261028.8. Initial custom-link install offered 5da5e7a, matching the immutable
+v0.2.0b3 commit; upgrade/restart/header/existing data and Up-to-date commit versions
+passed. Owner subsequently selected the named pre-release via the repository menu's
+**Install another version**. With discovery still off, Marketplace offered the same
+5da5e7a commit as a misleading update from v0.2.0b3.
+
+Read-only registry evidence proves `switch.fuel_prices_atlas_pre_release` exists,
+unique_id 1481403530, disabled_by integration, hidden_by null, name null. The update
+entity is enabled with the same repository ID. Creation failure is disproven; no
+stable-release requirement suppresses switch creation. The exact reason a display
+name search did not list it is not inferred from this metadata; use the exact-ID
+supported link/enable controls documented in the installation guide.
+
+Pinned Core commit `92da9f154079459b9e547126f9bd9fce726de16a` and frontend commit
+`1ea5f1ab4f487eee3e4042099d3bc8806e0c68fa` were checked at blob identity. The release
+refresh knows prereleases (`data.releases=True`) but no normal publication populates
+`last_version`; beta opt-out therefore advertises main/last commit. Switch creation
+is unconditional for installed repos and its default enabled state follows show_beta.
+The manual release-list endpoint returns prereleases regardless of opt-in. The
+frontend chooser lists them without filtering, while its full repository menu also
+has **Include pre-releases**, which sets the same show_beta preference as switch On.
+
+Sources: [release refresh](https://github.com/home-assistant/core/blob/92da9f154079459b9e547126f9bd9fce726de16a/homeassistant/components/marketplace/repositories/base.py#L1592-L1627),
+[availability](https://github.com/home-assistant/core/blob/92da9f154079459b9e547126f9bd9fce726de16a/homeassistant/components/marketplace/repositories/base.py#L542-L556),
+[switch setup/default](https://github.com/home-assistant/core/blob/92da9f154079459b9e547126f9bd9fce726de16a/homeassistant/components/marketplace/switch.py#L19-L58),
+[manual releases endpoint](https://github.com/home-assistant/core/blob/92da9f154079459b9e547126f9bd9fce726de16a/homeassistant/components/marketplace/websocket/repository.py#L431-L484),
+[chooser](https://github.com/home-assistant/frontend/blob/1ea5f1ab4f487eee3e4042099d3bc8806e0c68fa/src/panels/marketplace/dialogs/dialog-marketplace-install.ts#L618-L681),
+[full-page opt-in menu](https://github.com/home-assistant/frontend/blob/1ea5f1ab4f487eee3e4042099d3bc8806e0c68fa/src/panels/marketplace/components/ha-marketplace-repository-overflow-menu.ts#L253-L286).
+
+Recommendation: **retain the existing immutable GitHub pre-release unchanged**.
+Use **Install another version → v0.2.0b3**, and **Include pre-releases** on the full
+repository page for future beta discovery. Optional entity controls: exact-ID search,
+Enabled/save, follow HA notice, then On. Enabling alone does not opt in. The earlier
+normal-publication flag proposal is withdrawn; no release, tag, runtime or build
+change is warranted. Source-method/scheduling reproduction passed 25 focused cases,
+including the same-commit false update and its correction through beta opt-in.
+**MP-ACCEPTANCE-01 closed within the verified scope — 3 December 2026.**
+After upgrading to Core **2026.12.0**, the owner confirmed in the actual Marketplace
+interface: FPA **v0.2.0b3 installed and set up**, **pre-releases included**, and the
+misleading same-commit update notification eliminated. This accepts the beta
+configuration/update-discovery journey; it does not establish broader Core/device,
+fresh-install, uninstall, rollback, history/accounting or provider acceptance.
+The exact-ID entity enable/delay flow remains optional source-backed troubleshooting,
+not a separately observed owner UI acceptance. No release, runtime or live HAOS
+change was made by Codex. Public README/installation now focus on the user journey;
+technical source identities and original observations remain in this record.

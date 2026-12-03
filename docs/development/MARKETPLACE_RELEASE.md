@@ -3,10 +3,19 @@
 Current approved beta: **v0.2.0b3**, promoting accepted Dev76 with four version-stamp
 changes and scoped documentation. Use the immutable GitHub pre-release source tree,
 no ZIP asset or new Dev build. See [publication and native acceptance](PUBLICATION.md)
-and [existing Dev76 preserving upgrade](../user/INSTALLATION.md#upgrade-an-existing-dev76-installation).
-Owner approval covers the exact public/protection/guard/probe/PR/release sequence;
-server main enforcement must be demonstrated before candidate merge. Native owner
-installation remains separately observed, and Chris handoff is conditional on it.
+and [preserving upgrade](../user/INSTALLATION.md#upgrade-an-existing-installation).
+Owner acceptance confirms commit-based installation over Dev76, restart, the beta
+header and existing data, followed by manual named-pre-release selection through
+**Install another version**. The FPA switch exists but is disabled by default.
+Use **Include pre-releases** on the full repository page, or enable the exact switch
+entity and turn it On. Beta discovery off explains the same-commit update offer.
+Retain the current GitHub pre-release flag, immutable tag and runtime unchanged.
+See the targeted source findings in PUBLICATION.md. Original main enforcement was
+demonstrated before candidate merge. On 3 December 2026 the owner confirmed on
+Core 2026.12.0 that v0.2.0b3 is installed/set up, pre-releases are included and
+the misleading same-commit update is gone. MP-ACCEPTANCE-01 is closed within that
+configuration/update-discovery scope, without broader compatibility or recovery
+claims. No new release or channel change is needed for Chris.
 The archive/library remain private; no provider or live HAOS action is implied.
 The historical assessment below is limited to its recorded checkpoint; it does not establish public installation acceptance.
 

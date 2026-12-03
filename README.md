@@ -48,27 +48,23 @@ is currently offered. [Providers and access](docs/user/PROVIDERS.md)
 
 ## Installation
 
-Requires **Home Assistant Core 2026.11.3 or later**. The initial public beta is
-**v0.2.0b3**, based on the accepted Dev76 runtime. Install through the built-in
-Marketplace under **Settings → Marketplace** using **Add from link**. Default
-catalogue inclusion is not required. Opt in to FPA pre-releases and confirm the
-exact beta version before installation. Native owner installation acceptance is
-recorded separately; independent beta testing may reveal platform/device issues.
+Requires **Home Assistant Core 2026.11.3 or later**. The current public beta is
+**v0.2.0b3**.
 
 [![Open Fuel Prices Atlas in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=LoznOz&repository=fuel-prices-atlas&category=integration)
 
-Open **Settings → Marketplace → Add from link**, enter
-`https://github.com/LoznOz/fuel-prices-atlas`, choose **Integration** if asked,
-and follow the installation prompts. Connect GitHub when prompted. Install FPA,
-follow any restart repair, then add **Fuel Prices Atlas** in **Settings → Devices
-& services**. The link above opens Marketplace; it does not install or activate a
-provider automatically. Enable FPA’s Pre-release entity and switch on its Marketplace
-device page before choosing `v0.2.0b3`. If that exact version is not offered, stop
-and report the screen rather than installing a moving branch commit.
+1. Back up Home Assistant, then open the **Marketplace link above** and add FPA.
+   Complete GitHub consent if prompted. Alternatively use **Settings → Marketplace
+   → Add from link** with `https://github.com/LoznOz/fuel-prices-atlas`.
+2. Open FPA's **full repository details page**, then **⋮ → Include pre-releases**
+   and confirm. If the menu says **Exclude pre-releases**, they are already included.
+3. Choose **⋮ → Install another version → v0.2.0b3**, install and restart when prompted.
+4. For a new setup, open **Settings → Devices & services → Add integration →
+   Fuel Prices Atlas**. If upgrading, keep your existing entries and data; do not
+   add FPA again. Confirm Marketplace shows the named beta as **Up-to-date**.
 
-**Already running Dev76?** Follow the [preserving upgrade procedure](docs/user/INSTALLATION.md#upgrade-an-existing-dev76-installation). Keep existing FPA entries and data; no new setup or migration is required.
-
-[Full installation, first setup, updates and removal](docs/user/INSTALLATION.md)
+Keep **Include pre-releases** enabled to receive future beta updates.
+[Full installation, preserving upgrades and troubleshooting](docs/user/INSTALLATION.md)
 
 The separate Python library is bundled with the integration. Users do not need
 access to its private repository or a separate library installation. Provider
@@ -84,8 +80,7 @@ does not validate access, enable updates or confirm prices are available.
 [Diagnostics and troubleshooting](docs/user/DIAGNOSTICS_AND_SUPPORT.md)
 
 Use **Settings → Diagnostics & support** for a sanitised local support snapshot.
-[GitHub Issues](https://github.com/LoznOz/fuel-prices-atlas/issues) is available to
-people with repository access while FPA is private. No response time or formal
+[GitHub Issues](https://github.com/LoznOz/fuel-prices-atlas/issues) is open for bug reports and feedback. No response time or formal
 support service is promised. Never post credentials, provider response bodies,
 private locations or backups.
 

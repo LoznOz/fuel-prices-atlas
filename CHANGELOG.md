@@ -1,5 +1,21 @@
 # Changelog
 
+## Marketplace acceptance documentation correction — 3 December 2026
+
+* Close MP-ACCEPTANCE-01 within owner-confirmed Core 2026.12.0 scope: named beta
+  installed/set up, pre-releases included and misleading same-commit update gone.
+* Simplify README/installation around the direct Marketplace link, Include
+  pre-releases, named beta and preserving upgrades. Keep optional exact-ID
+  troubleshooting and retain technical history in engineering records.
+* Record the owner’s successful commit 5da5e7a Marketplace install over Dev76,
+  restart, v0.2.0b3 header, existing data and Up-to-date update entity.
+* Correct first-install/custom-link and hidden system-integration instructions.
+* Distinguish normal-release filtering/default-branch updates from switch creation;
+  do not claim prerelease-only repositories suppress the switch in Core 2026.11.3.
+* Record the existing default-disabled switch and verified Install another version
+  route. Use full-page Include pre-releases or exact-ID Enabled then On for future
+  beta discovery and the same-commit update mismatch; keep the release unchanged.
+
 ## v0.2.0b3 — initial public beta, 3 December 2026
 
 * Publish the accepted Dev76 runtime as an opt-in tagged-source Marketplace beta.
