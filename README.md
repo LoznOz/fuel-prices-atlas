@@ -99,3 +99,5 @@ endorsement.
 <!-- FPA-PUBLICATION-01: retained disposable protection witness, not release source. -->
 
 <!-- Required-check witness corrected; release source remains on its separate PR. -->
+
+<!-- New unassociated direct-update rejection witness. -->
