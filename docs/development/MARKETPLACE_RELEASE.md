@@ -1,6 +1,13 @@
 # Marketplace release management
 
-Current 2 December preparation: see [distribution source, version and native acceptance](PUBLICATION.md).
+Current approved beta: **v0.2.0b3**, promoting accepted Dev76 with four version-stamp
+changes and scoped documentation. Use the immutable GitHub pre-release source tree,
+no ZIP asset or new Dev build. See [publication and native acceptance](PUBLICATION.md)
+and [existing Dev76 preserving upgrade](../user/INSTALLATION.md#upgrade-an-existing-dev76-installation).
+Owner approval covers the exact public/protection/guard/probe/PR/release sequence;
+server main enforcement must be demonstrated before candidate merge. Native owner
+installation remains separately observed, and Chris handoff is conditional on it.
+The archive/library remain private; no provider or live HAOS action is implied.
 The historical assessment below is limited to its recorded checkpoint; it does not establish public installation acceptance.
 
 
@@ -12,8 +19,8 @@ for the current evidence and compatibility floor.
 
 **FPA-GITHUB-02B — External distribution acceptance** covers actual native
 Marketplace installation, hosted validation acceptance, external provider-rights
-clearance, approved external releases and eventual catalog submission. Obtain
-separate owner approval before starting external distribution activities.
+clearance, approved external releases and eventual catalog submission. The FPA-PUBLICATION-01 owner approved the bounded initial beta execution; other
+external distribution, catalogue and release actions retain their own approval gates.
 Marketplace is the intended external distribution route. Atlas uses the source tree of
 the release tag with one custom_components/fuel_prices_atlas directory.
 Keep the root hacs.json at every release ref. No Marketplace ZIP asset or

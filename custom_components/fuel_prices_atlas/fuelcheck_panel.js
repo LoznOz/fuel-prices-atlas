@@ -1,5 +1,5 @@
 /* One HA panel. Search preferences belong to this HA user/server and browser. Device fixes remain transient. */
-const FPA_FRONTEND_BUILD='0.2.0b3.dev76';
+const FPA_FRONTEND_BUILD='v0.2.0b3';
 const FPA_STATION_TERM_REQUIRED='Enter a station name, address or suburb';
 class FpaFuelCheckReview extends HTMLElement {
  constructor(){super();this.attachShadow({mode:'open'});this.sequence=0;this.lookupSequence=0;this.locationSequence=0;this.userId=null;this.deviceFix=null;}
