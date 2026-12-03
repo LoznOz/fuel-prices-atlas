@@ -375,7 +375,7 @@ function fpaInstallMonitorUx(Panel){
   });
  },
  renderStatistics(parent,configure=false){
-  const data=this.monitorData;this.el('p',configure?'Optional HA sensors retain separate temporal classes and stable historical identities for the selected fuel and area. The combined on-screen extrema do not merge those Recorder series.':'Lowest and highest eligible prices across current, daily and delayed observations in configured coverage. Delayed observations do not confirm the pump price now.',parent);
+  const data=this.monitorData;this.el('p',configure?'Create two combined HA price sensors for the selected fuel and area, using the same eligible saved observations as Stats. These may include daily prices and 24-hour delayed prices. Earlier temporal sensor IDs and their history are retained disabled; the new combined IDs start separate measurement histories.':'Lowest and highest eligible prices across current, daily and delayed observations in configured coverage. Delayed observations do not confirm the pump price now.',parent);
   const filters=this.el('div','',parent);filters.className='stats-filters';
   const fuel=this.el('select','',this.el('label','Fuel:',filters));for(const p of this.catalog.products)this.option(fuel,p.code,p.label);fuel.value=data.statistics?.fuel||this.fuel.value;
   const state=this.el('select','',this.el('label','Area:',filters));for(const code of ['AU','NSW','ACT','TAS','QLD','VIC','WA','SA','NT'])this.option(state,code,code==='AU'?'Australia · configured coverage':code);state.value=data.statistics?.jurisdiction||'AU';
@@ -402,8 +402,7 @@ function fpaInstallMonitorUx(Panel){
     // extrema when equivalent. A different preview still uses the cached API.
     snapshot??=await this.api('monitors');
     const existing=snapshot?.values?.statistics;
-    const waPreview=['AU','WA'].includes(selection.jurisdiction)&&snapshot?.preview_only_providers?.includes('WA');
-    const stats=!waPreview&&existing?.selection?.fuel===selection.fuel&&existing.selection.jurisdiction===selection.jurisdiction?
+    const stats=existing?.selection?.fuel===selection.fuel&&existing.selection.jurisdiction===selection.jurisdiction?
       existing:await this.api('statistics_preview',selection);
     if(token!==revision||!results.isConnected)return;
     status.textContent='';this.renderStatisticsGroups(results,stats);
@@ -424,7 +423,8 @@ function fpaInstallMonitorUx(Panel){
   if(stats.partial_sources?.includes('WA'))this.el('p',stats.scope,parent).className='detail';
   if(!Object.keys(stats.temporal_groups).length)this.el('p','No eligible saved prices for this selection.',parent);
   this.el('p','Most current available prices, including any published with a 24-hour delay. Keep that delay in mind when comparing prices.',parent).className='detail';
-  const groups=Object.values(stats.temporal_groups);
+  const cached=stats.combined&&(!stats.combined_until||Date.parse(stats.combined_until)>Date.now());
+  const groups=cached?[stats.combined]:Object.values(stats.temporal_groups);
   const eligible=role=>groups.map(group=>group[role]).filter(row=>row&&this.isDisplayEligible(row)&&Number.isFinite(Number(row.price_exact)));
   const lows=eligible('lowest').sort((a,b)=>Number(a.price_exact)-Number(b.price_exact));
   const highs=eligible('highest').sort((a,b)=>Number(b.price_exact)-Number(a.price_exact));

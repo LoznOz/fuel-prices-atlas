@@ -146,7 +146,8 @@ def build(documents):
                 'NT', NAMESPACE, sid, raw.get('OutletName').value.strip(), address,
                 Coordinates(float(raw.get('Latitude').value), float(raw.get('Longitude').value)),
                 code, canonical, price, c.raw_fuel.get('Price').value, None,
-                None, document.envelope, 'provider_current', original=Evidence(c, outlet, brand)))
+                None, document.envelope, 'provider_current', original=Evidence(c, outlet, brand),
+                suburb=raw.get('Suburb').value.strip() or None))
     if not rows and not unavailable:
         raise ValueError('nt_cohort_without_usable_observations')
     return Snapshot('NT', tuple(documents), tuple(rows), tuple(sorted(rejected.items())),

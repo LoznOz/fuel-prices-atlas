@@ -24,3 +24,19 @@ Deferred means unresolved. This record does not grant publication or live author
 Expanded installed-load memory/performance, broader physical device/Companion/map
 acceptance, NT physical first-use and provider-specific rights/entitlement/retention
 uncertainties remain separate risks. No item above clears them by implication.
+
+
+## FPA-BETA-01 — combined extrema, v0.2.0b4
+
+Replace eight temporal extrema with two combined eligible-price series. Eligible
+WA daily and VIC 24h delayed prices participate with their source notices,
+freshness and publication meaning. Separate combined identities preserve earlier
+series and history; earlier entries are retained disabled. Shared library,
+provider acquisition, schedules and persistence boundaries are unchanged.
+
+Runtime ad9a125717a3fad5cd139bc58fb302a879f0a847 passed 76 focused checks,
+Contribution verification (1,097 tests and 21 subtests) on Core 2026.12.0,
+Chromium/WebKit journeys and 29 exact-overlay checks. The owner accepted the
+eight-file correction on HAOS/Core 2026.12.0 on 4 December 2026. Release metadata
+changes do not change the accepted runtime logic. No broader device/load acceptance
+is inferred. See [transition/update guidance](../releases/v0.2.0b4.md).

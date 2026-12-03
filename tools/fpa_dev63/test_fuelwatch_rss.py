@@ -393,6 +393,7 @@ def test_regional_prices_use_the_same_admission_ranking_and_attribution(title):
                     browse=dict(ranking=ranking, offset=0, limit=10, compact=True)), now=now)
                 first, second = result['results']
                 assert first['station_name'] == 'Example regional fuel'
+                assert first['suburb'] == 'Regional WA'
                 assert second['station_name'] == 'Example Fuel'
                 assert first['price_exact'] == exact and first['source_selection'] == title
                 assert first['compliance']['source'] == 'FuelWatch, Government of Western Australia'

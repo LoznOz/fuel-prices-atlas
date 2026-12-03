@@ -9,6 +9,7 @@ const out=process.argv[2],engine=process.argv[3]||'chromium';fs.mkdirSync(out,{r
   const ctx=await browser.newContext({viewport:{width,height},colorScheme:theme,locale:'en-AU',timezoneId:'Australia/Sydney',serviceWorkers:'block'});
   await ctx.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===origin&&u.pathname==='/fpa-fuelcheck-review')return r.fulfill({contentType:'text/html; charset=utf-8',body:captureHtml(tag,theme)});if(u.origin===origin&&u.pathname.endsWith('.png'))return r.fulfill({path:path.join(component,'brand/icon@2x.png')});return r.abort();});
   const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await mount(page);const root=page.locator(tag);
+  await require('../fpa_dev73/test_combined_ui.cjs')(page,root,{out,theme,device});
   await page.evaluate(()=>panel.showSection('home'));
   assert(await root.locator('header .ha-exit').isVisible());
   for(const name of ['Cheapest','Nearest','Favourites']){

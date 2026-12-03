@@ -12,7 +12,7 @@ from .status_projection import async_status
 from .settings_backup_view import SettingsBackup
 
 MANIFEST=Path(__file__).with_name('manifest.json')
-PANEL_ASSET_VERSION='v0.2.0b3'
+PANEL_ASSET_VERSION='v0.2.0b4'
 PANEL_REGISTERED = '_fpa_atlas_panel_registered'
 PANEL_ASSETS_REGISTERED = '_fpa_atlas_panel_assets_registered'
 PANEL_PATH = 'fuel-prices-atlas'

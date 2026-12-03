@@ -54,3 +54,8 @@ Describe the reason for the change, user-visible effects, tests and results
 in the pull request. Include any remaining verification gaps and note any
 added dependency or licence notice. Provider fuel data, credentials and access
 rights remain subject to the [source-specific conditions](docs/user/PROVIDERS.md).
+
+
+Every pull request description must begin with a plain-English, user-facing
+paragraph explaining the concrete problem, resulting behaviour and user benefit.
+Technical implementation details and verification evidence follow separately.

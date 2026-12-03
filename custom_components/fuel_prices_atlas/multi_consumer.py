@@ -469,6 +469,7 @@ class Cache(BaseCache):
             identity['consumer_identity']=[r.provider,'fpa.identity.v1',uid,r.native_product,r.canonical]
         return {**identity,'station_name':identity.get('resolved_name') or r.station_name,'station_brand':identity.get('resolved_brand'),'address':r.source_address,'station_code':r.station_code,
             'station_phone':self.station_phones.get((r.provider,r.station_code)),
+            'suburb':getattr(r,'suburb',None),
             'directions':destination(r),
             **({'price_quality':dict(self._row_cache['quality'][id(r)])} if id(r) in self._row_cache.get('quality',{}) else {}),
             'source_state':r.provider if r.provider in ('NSW','TAS','VIC','NT') else None,

@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.2.0b4 — combined extrema, 4 December 2026
+
+* Publish two combined lowest/highest eligible-price sensors, including approved
+  WA daily and VIC 24h delayed observations, from the existing cached Stats result.
+* Use new combined IDs; retain and disable earlier temporal identities without
+  renaming, deleting or mixing their Recorder series.
+* Preserve source attribution, eligibility, provider safeguards and the existing
+  combined Stats comparison. No new polling or provider request is introduced.
+* Clarify Help, configuration and the bounded WA extrema/history decision.
+  Existing v0.2.0b3 remains unchanged and available for code rollback.
+* Owner accepted the eight-file correction on HAOS/Core 2026.12.0. Align the four
+  release/frontend/cache stamps and document the automatic entity transition.
+  See [upgrade actions](docs/releases/v0.2.0b4.md).
+
 ## Marketplace acceptance documentation correction — 3 December 2026
 
 * Close MP-ACCEPTANCE-01 within owner-confirmed Core 2026.12.0 scope: named beta

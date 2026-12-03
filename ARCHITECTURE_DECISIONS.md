@@ -1346,3 +1346,29 @@ consolidated Dev73. Earlier fatal treatment of name/brand disagreement is
 superseded only within the documented continuity and provenance rules.
 See the [permanent decision](docs/decisions/FPA_STATION_METADATA_RECONCILIATION_01.md)
 and [Dev73 UI-05A](docs/development/ARCHITECTURE.md).
+
+
+## FPA-BETA-01 — Combined extrema and bounded WA publication
+
+Owner approved 3 December 2026. Two combined HA extrema use the same eligible
+configured-scope observations as Stats: current, WA published daily, VIC 24h
+delayed and other supported delayed observations. Classification is descriptive;
+future-effective, expired and ineligible observations remain excluded. Reuse the
+existing cached group extrema, with no additional dataset scans, provider calls
+or polling. The separate authoritative shared library is unchanged.
+
+WA's internal precautionary persistent-surface exclusion is lifted only for
+these two locally calculated extrema and their normal HA measurement history.
+The rationale is the same personal, non-commercial use of FuelWatch information
+already applied to nearest/cheapest and on-screen extrema. Required attribution,
+access confirmation and request safeguards remain. No blanket WA dataset archive,
+private observed-price history, redistribution or other provider-policy change is
+authorised. No explicit documented binding prohibition on this bounded use was
+identified; the superseded text recorded a verification gap, not a quoted ban.
+
+The owner explicitly chose new combined IDs after reviewing the Recorder scope
+conflict. Earlier temporal IDs/history remain untouched and are retained disabled;
+no series is relabelled, merged or deleted. Fixed combined identities include fuel,
+geographic scope and extrema role. Fresh histories must not inherit the earlier
+current-only IDs. No public-main merge, new beta publication, provider access or
+live HAOS deployment is authorised. Immutable v0.2.0b3 remains unchanged.

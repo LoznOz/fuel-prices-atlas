@@ -75,7 +75,7 @@ Help starts closed when entering a different screen or Settings category. Errors
 - **Favourites** shows the saved station and fuel combinations and their history retention settings.
 - **Appearance & display** saves optional search heading, station name/price/distance/border and grouped jurisdiction colours for this HA user and browser. Station distances and search radii share a single Distance setting, with theme-appropriate orange as the default. Tomorrow and delayed price labels have separate colour settings. The defaults are theme-adjusted purple and red. The Tomorrow period selector uses the same Tomorrow colour. Low-contrast selections use readable defaults. **Reset to defaults** clears saved appearance choices.
 - **Navigation preferences** sets the preferred directions app.
-- **Manage sources** contains status, attribution, update options and Area price monitors, temporal-class extrema sensors and **API request limits**. Read-only **Provider API activity** is under Stats, collapsed until opened (administrator only).
+- **Manage sources** contains status, attribution, update options and Area price monitors, combined extrema sensors and **API request limits**. Read-only **Provider API activity** is under Stats, collapsed until opened (administrator only).
 - **API credentials & provider setup** at the bottom of **Manage sources** opens Home Assistant's integration configuration and reauthentication for administrators.
 - **Diagnostics & support** contains support snapshots and technical accounting.
 - **Test locations** is available from **Locations** and **Find fuel → Change search**. Use the compact selector in Change search. Add, edit, delete or restore points under Locations in the current HA user’s browser. Selecting one creates a temporary search and leaves fixed Home and Saved places intact. Add and Edit use the established Home Assistant map with a movable marker and a name field. Save keeps the selected point. Cancel retains the previous point.
@@ -213,10 +213,12 @@ section colours. Insufficient-contrast selections are rejected. Preferences are
 scoped to this HA user, server and browser; they contain no GPS position.
 Area Price monitor and HA State Price Overview sensor configuration is under
 Manage sources. Stats viewing filters do not retarget native HA entities.
-State extrema permanently bind fuel, jurisdiction, temporal class and role.
+Combined extrema permanently bind fuel, jurisdiction and lowest/highest role.
 Changing the saved selection activates distinct identities; returning restores
-their retained registry IDs/history. At most eight extrema are active for the
-selected fuel/area. Inactive entries remain reserved rather than being reused.
+their retained registry IDs/history. Two combined extrema are active for the
+selected fuel/area, including eligible daily and delayed observations. Earlier
+temporal entries remain disabled with their original history; use the new
+combined IDs for dashboards and automations. Inactive entries remain reserved rather than being reused.
 
 ## API request limits
 

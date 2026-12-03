@@ -114,3 +114,9 @@ No credential or live provider access is part of contributor verification.
 At each close reconcile worktrees, dependencies, artifacts, checkpoint and recovery
 coverage. Report local, committed, uploaded, verified, integrated, packaged,
 released and physical states separately. Hold uncertain storage and consumers.
+
+
+FPA-BETA-01 contribution verification targets Core 2026.12.0 through
+requirements-dev.txt. The unchanged mandatory workflow discovers the combined
+extrema regressions in tools/fpa_dev73. The minimum supported HA version and
+immutable published b3 release are unchanged.

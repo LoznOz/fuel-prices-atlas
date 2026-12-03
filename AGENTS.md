@@ -45,3 +45,8 @@ environment and storage retirement is separate from routine scratch cleanup.
 No unattended removal. Public software licensing grants no provider account or
 fuel-data redistribution rights. FPA supports personal non-commercial use within
 the user's own authorised Home Assistant installation.
+
+
+Begin each pull request description with a plain-English, user-facing paragraph
+explaining the problem, resulting behaviour and benefit. Technical details and
+verification evidence follow separately; see CONTRIBUTING.md.

@@ -1,5 +1,5 @@
 # Reference native verification environment; provision before offline execution.
-homeassistant==2026.11.3
+homeassistant==2026.12.0
 pytest==9.1.1
 pytest-asyncio==1.4.0
 tzdata==2026.5
