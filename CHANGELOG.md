@@ -1,5 +1,14 @@
 # Changelog
 
+## Marketplace acceptance documentation correction — 3 December 2026
+
+* Record the owner’s successful commit 5da5e7a Marketplace install over Dev76,
+  restart, v0.2.0b3 header, existing data and Up-to-date update entity.
+* Correct first-install/custom-link and hidden system-integration instructions.
+* Distinguish normal-release filtering/default-branch updates from switch creation;
+  do not claim prerelease-only repositories suppress the switch in Core 2026.11.3.
+* Recommend an explicit release-channel decision; no release/tag/runtime change.
+
 ## v0.2.0b3 — initial public beta, 3 December 2026
 
 * Publish the accepted Dev76 runtime as an opt-in tagged-source Marketplace beta.

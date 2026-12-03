@@ -16,17 +16,39 @@ you need no private library repository or development tools.
    is a shortcut to the same repository.
 2. Complete GitHub device consent yourself when prompted and read the Marketplace
    notice. This uses public GitHub information; it is not provider authentication.
-3. On FPA's Marketplace device page under **Settings → Devices & services →
-   Marketplace**, enable its disabled **Pre-release** entity, then turn the switch
-   on. Return to the repository page and confirm **v0.2.0b3** before selecting
-   **Install**. If the beta control or exact version is not offered by your Core UI,
-   stop and report the screen; do not silently install a moving branch commit.
-4. Follow any restart repair under **Settings → System → Repairs**. For a first
-   setup, select **Add integration** when offered, or open
-   **Settings → Devices & services → Add integration → Fuel Prices Atlas**.
-   The [setup link](https://my.home-assistant.io/redirect/config_flow_start/?domain=fuel_prices_atlas)
-   also opens this flow. Confirm the FPA header shows the beta without a frontend
-   version mismatch warning.
+3. On Core 2026.11.3 the current repository contains only the `v0.2.0b3`
+   GitHub pre-release. With beta opt-in off, Marketplace offers commit **5da5e7a**
+   from the default branch. This is the same source commit as the immutable beta
+   tag. The owner installed this commit through Marketplace over Dev76, restarted
+   and confirmed FPA v0.2.0b3 with existing data. For this initial beta verify that
+   exact commit before **Install**; if a different commit is offered, stop and
+   obtain its approval/identity rather than assume it is the released beta.
+4. Follow the restart prompt. For a genuinely first FPA setup, select **Add
+   integration** or use **Settings → Devices & services → Add integration → Fuel
+   Prices Atlas**. Existing Dev76 users keep their entries and do not add FPA again.
+   Confirm the header is **v0.2.0b3** with no frontend mismatch.
+
+### Open the hidden Marketplace system integration
+
+Marketplace is a system integration and may be hidden from the normal Integrations
+listing. The owner-confirmed direct route is
+[open Marketplace integration](https://my.home-assistant.io/redirect/integration?domain=marketplace).
+This opens its devices/configuration in your own HA; the separate
+[custom-repository install link](https://my.home-assistant.io/redirect/marketplace_repository/?owner=LoznOz&repository=fuel-prices-atlas&category=integration)
+adds/opens FPA. They serve different purposes. Complete any My Home Assistant
+instance selection yourself.
+
+The owner has no FPA **Pre-release** entity, including disabled entities, while
+other repositories' disabled Pre-release entities are visible. Searching for or
+enabling a nonexistent entity is not an installation prerequisite. Do not remove,
+re-add or reset FPA to make it appear. This observation is recorded separately
+from the successful commit-based installation.
+
+In the pinned Core 2026.11.3 implementation a Pre-release switch is scheduled for
+**every installed repository**, disabled by default when beta opt-in is off. There
+is no stable-release requirement in that switch setup. Its absence on this instance
+therefore needs entity-registration/runtime evidence; the pre-release-only filter
+must not be presented as its proven cause.
 
 ## Upgrade an existing Dev76 installation
 
@@ -47,7 +69,7 @@ in their existing HA/FPA storage outside the component folder. The domain stays
 3. Keep every existing FPA integration/configuration entry. Do not remove entries,
    uninstall FPA, delete `.storage` files, clear Recorder/history, reset FPA or import
    old settings/backups over current state. Add the canonical repository in
-   Marketplace, opt in to pre-releases and install **v0.2.0b3** as above. Marketplace
+   Marketplace and verify/install current commit **5da5e7a** as above. Marketplace
    replaces component code; retain existing configuration and stored state. If it
    reports a conflicting repository/domain or asks to delete an existing setup,
    stop and report the exact prompt.
@@ -81,10 +103,28 @@ in their existing HA/FPA storage outside the component folder. The domain stays
 
 ## Updates and recovery
 
-Keep the Pre-release switch on to receive subsequent separately approved beta
-updates through **Settings → Updates**. Read notes, back up and follow restart
-instructions. Add-from-link update discovery uses the GitHub connection and can
-take up to 48 hours; do not repeatedly call a provider to investigate it.
+The observed installation tracks **commits**, not a named release: both installed
+and latest are `5da5e7a`, so **Up-to-date** is correct. FPA's own header reads its
+manifest and still displays `v0.2.0b3`; the two displays describe different things.
+
+A pre-release-only repository has no default normal release when beta opt-in is
+off. Marketplace falls back to the default branch. Future main commits, including
+documentation-only commits, can therefore become offered updates without a new
+FPA release. The immutable tag does not pin a default-branch installation. Do not
+assume the next offered commit has received release approval.
+
+The recommended managed beta channel is a normal GitHub publication flag with an
+explicit beta version/title, so Marketplace can follow approved immutable tags
+without relying on the missing switch. That channel change requires owner approval;
+it has **not** been made. Software maturity remains beta. Existing commit/branch
+installations may need a one-time explicit selection of the approved version after
+that decision; verify installed/latest version tracking, and keep all FPA data.
+No automatic conversion from a selected `main` branch is promised.
+
+Until then, keep the current verified installation and consult the maintainer before
+an offered commit update. With a GitHub connection, Add-from-link refresh can take
+up to 48 hours. Provider calls cannot diagnose Marketplace discovery. Read approved
+update notes, back up and restart as required.
 
 There is no earlier public FPA release for this first beta. **Install another
 version** is not a general recovery procedure. Stop routine updates and agree a
@@ -126,6 +166,7 @@ with a public report. Codex does not modify the owner's live HAOS for publicatio
 
 [Official Marketplace guidance](https://www.home-assistant.io/integrations/marketplace/)
 
-These instructions describe the approved route. Actual native owner Marketplace
-discovery/download/installation acceptance is recorded separately; publication and
-source equivalence alone do not establish a successful physical upgrade.
+Owner acceptance now establishes native custom-repository addition, commit-based
+installation over Dev76, restart, displayed beta version, existing data presence and
+an Up-to-date update entity. It does not establish named-release tracking, creation
+of the missing FPA switch, or every separate history/accounting/device check.

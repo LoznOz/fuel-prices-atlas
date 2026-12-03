@@ -22,8 +22,10 @@ Routine verified codex branches and PRs use standing authority; direct main push
 force/deletion, tags/releases, security exceptions and protected operations keep gates.
 
 Publication/source verification reuses accepted Dev76 native/physical evidence within
-its scope. The owner must still accept actual Marketplace beta discovery/download,
-startup and same-domain Dev76 state preservation before external tester handoff.
+its scope. The owner has accepted the observed commit-based Marketplace install/restart and
+existing data presence. Named-release update tracking and the missing FPA
+Pre-release entity require the targeted findings below before promising managed
+beta updates. No broader state/device acceptance is inferred.
 No personal-browser automation, production HAOS modification or provider request is
 part of publication. See [installation/upgrade](../user/INSTALLATION.md).
 
@@ -127,3 +129,32 @@ Official references: [Marketplace user guide](https://www.home-assistant.io/inte
 [metadata](https://contributors.home-assistant.io/marketplace/reference/hacs-json/),
 [branch rule setup](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule),
 [workflow security](https://docs.github.com/en/actions/reference/security/secure-use).
+
+## Core 2026.11.3 targeted Marketplace acceptance — 3 December 2026
+
+Owner environment: Core 2026.11.3, Supervisor 2026.11.0, OS 18.4, frontend
+20261028.8. Custom-link install offered commit 5da5e7a, matching the immutable
+v0.2.0b3 commit; upgrade over Dev76/restart/header/existing data and Up-to-date
+commit versions passed. The FPA Pre-release entity is absent despite other disabled
+Marketplace switches being visible. Do not attribute that absence to release
+filtering without runtime evidence.
+
+Pinned official Core commit: `92da9f154079459b9e547126f9bd9fce726de16a`.
+Its release fetch includes prereleases and sets `data.releases=True`, but without a
+normal publication leaves `last_version=None`; default beta opt-out filters the
+eligible tag list and falls back to main/last commit. Switch setup separately
+schedules every installed repository, with no release gate. Focused offline
+execution of those unmodified extracted methods passed 22 cases; entity registry
+persistence is not simulated or claimed diagnosed.
+
+Sources: [release refresh](https://github.com/home-assistant/core/blob/92da9f154079459b9e547126f9bd9fce726de16a/homeassistant/components/marketplace/repositories/base.py#L1592-L1627),
+[version fallback](https://github.com/home-assistant/core/blob/92da9f154079459b9e547126f9bd9fce726de16a/homeassistant/components/marketplace/repositories/base.py#L1888-L1909),
+[switch setup/default](https://github.com/home-assistant/core/blob/92da9f154079459b9e547126f9bd9fce726de16a/homeassistant/components/marketplace/switch.py#L19-L58).
+
+Recommendation, not executed: approve the existing beta release's normal-publication
+flag while retaining its beta name/version, immutable tag and exact source. This
+supplies a default version-based channel without depending on a switch. It is a
+release-channel decision, not proof that a missing registry entry will be created.
+No new release, retag, source rebuild, live HAOS or FPA runtime change is authorised
+by this documentation correction. Hold main promotion of this docs PR while the
+current installation follows main, to avoid an unapproved commit update.

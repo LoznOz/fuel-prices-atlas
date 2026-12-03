@@ -4,9 +4,13 @@ Current approved beta: **v0.2.0b3**, promoting accepted Dev76 with four version-
 changes and scoped documentation. Use the immutable GitHub pre-release source tree,
 no ZIP asset or new Dev build. See [publication and native acceptance](PUBLICATION.md)
 and [existing Dev76 preserving upgrade](../user/INSTALLATION.md#upgrade-an-existing-dev76-installation).
-Owner approval covers the exact public/protection/guard/probe/PR/release sequence;
-server main enforcement must be demonstrated before candidate merge. Native owner
-installation remains separately observed, and Chris handoff is conditional on it.
+Owner acceptance confirms commit-based installation over Dev76, restart, the beta
+header and existing data. The current pre-release-only publication defaults to
+commit tracking with beta opt-out; the missing FPA switch is a separate unresolved
+registration observation. See the targeted source findings in PUBLICATION.md.
+Owner approval covered the exact public/protection/guard/probe/PR/release sequence;
+server main enforcement was demonstrated before candidate merge. Managed
+named-release update tracking remains a separate decision for Chris.
 The archive/library remain private; no provider or live HAOS action is implied.
 The historical assessment below is limited to its recorded checkpoint; it does not establish public installation acceptance.
 

@@ -51,9 +51,11 @@ is currently offered. [Providers and access](docs/user/PROVIDERS.md)
 Requires **Home Assistant Core 2026.11.3 or later**. The initial public beta is
 **v0.2.0b3**, based on the accepted Dev76 runtime. Install through the built-in
 Marketplace under **Settings → Marketplace** using **Add from link**. Default
-catalogue inclusion is not required. Opt in to FPA pre-releases and confirm the
-exact beta version before installation. Native owner installation acceptance is
-recorded separately; independent beta testing may reveal platform/device issues.
+catalogue inclusion is not required. On Core 2026.11.3 the current pre-release-only
+repository defaults to commit `5da5e7a`; the owner installed that commit over Dev76,
+restarted successfully and confirmed FPA `v0.2.0b3` with existing data present.
+Named-release selection and the missing FPA Pre-release entity remain separate
+Marketplace acceptance findings. Independent beta testing may reveal device issues.
 
 [![Open Fuel Prices Atlas in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=LoznOz&repository=fuel-prices-atlas&category=integration)
 
@@ -62,9 +64,10 @@ Open **Settings → Marketplace → Add from link**, enter
 and follow the installation prompts. Connect GitHub when prompted. Install FPA,
 follow any restart repair, then add **Fuel Prices Atlas** in **Settings → Devices
 & services**. The link above opens Marketplace; it does not install or activate a
-provider automatically. Enable FPA’s Pre-release entity and switch on its Marketplace
-device page before choosing `v0.2.0b3`. If that exact version is not offered, stop
-and report the screen rather than installing a moving branch commit.
+provider automatically. For the current first beta, verify the offered commit is
+`5da5e7a`, which is also the immutable `v0.2.0b3` release commit. No Pre-release
+switch was needed for the owner’s successful installation. See the full guide for
+the hidden Marketplace system integration and current commit-based update limits.
 
 **Already running Dev76?** Follow the [preserving upgrade procedure](docs/user/INSTALLATION.md#upgrade-an-existing-dev76-installation). Keep existing FPA entries and data; no new setup or migration is required.
 
