@@ -168,4 +168,13 @@ Enabled/save, follow HA notice, then On. Enabling alone does not opt in. The ear
 normal-publication flag proposal is withdrawn; no release, tag, runtime or build
 change is warranted. Source-method/scheduling reproduction passed 25 focused cases,
 including the same-commit false update and its correction through beta opt-in.
-Owner confirmation of opt-in and final installed/latest labels remains separate.
+**MP-ACCEPTANCE-01 closed within the verified scope — 3 December 2026.**
+After upgrading to Core **2026.12.0**, the owner confirmed in the actual Marketplace
+interface: FPA **v0.2.0b3 installed and set up**, **pre-releases included**, and the
+misleading same-commit update notification eliminated. This accepts the beta
+configuration/update-discovery journey; it does not establish broader Core/device,
+fresh-install, uninstall, rollback, history/accounting or provider acceptance.
+The exact-ID entity enable/delay flow remains optional source-backed troubleshooting,
+not a separately observed owner UI acceptance. No release, runtime or live HAOS
+change was made by Codex. Public README/installation now focus on the user journey;
+technical source identities and original observations remain in this record.
