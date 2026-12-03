@@ -7,7 +7,9 @@
 * Correct first-install/custom-link and hidden system-integration instructions.
 * Distinguish normal-release filtering/default-branch updates from switch creation;
   do not claim prerelease-only repositories suppress the switch in Core 2026.11.3.
-* Recommend an explicit release-channel decision; no release/tag/runtime change.
+* Record the existing default-disabled switch and verified Install another version
+  route. Use full-page Include pre-releases or exact-ID Enabled then On for future
+  beta discovery and the same-commit update mismatch; keep the release unchanged.
 
 ## v0.2.0b3 — initial public beta, 3 December 2026
 

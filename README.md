@@ -54,8 +54,10 @@ Marketplace under **Settings → Marketplace** using **Add from link**. Default
 catalogue inclusion is not required. On Core 2026.11.3 the current pre-release-only
 repository defaults to commit `5da5e7a`; the owner installed that commit over Dev76,
 restarted successfully and confirmed FPA `v0.2.0b3` with existing data present.
-Named-release selection and the missing FPA Pre-release entity remain separate
-Marketplace acceptance findings. Independent beta testing may reveal device issues.
+The owner also selected the named beta through **Install another version**. Its
+Pre-release switch exists but is disabled by default; use **Include pre-releases**
+on the full repository page for beta update discovery. Independent testing may reveal
+device issues.
 
 [![Open Fuel Prices Atlas in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=LoznOz&repository=fuel-prices-atlas&category=integration)
 
@@ -65,9 +67,10 @@ and follow the installation prompts. Connect GitHub when prompted. Install FPA,
 follow any restart repair, then add **Fuel Prices Atlas** in **Settings → Devices
 & services**. The link above opens Marketplace; it does not install or activate a
 provider automatically. For the current first beta, verify the offered commit is
-`5da5e7a`, which is also the immutable `v0.2.0b3` release commit. No Pre-release
-switch was needed for the owner’s successful installation. See the full guide for
-the hidden Marketplace system integration and current commit-based update limits.
+`5da5e7a`, which is also the immutable `v0.2.0b3` release commit. On the full FPA
+repository page use **⋮ → Include pre-releases**, then **Install another version →
+v0.2.0b3**. No entity hunting or release change is required. See the full guide for
+the hidden system integration, exact-ID entity enable route and update-mode correction.
 
 **Already running Dev76?** Follow the [preserving upgrade procedure](docs/user/INSTALLATION.md#upgrade-an-existing-dev76-installation). Keep existing FPA entries and data; no new setup or migration is required.
 

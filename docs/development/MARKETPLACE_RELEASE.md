@@ -5,12 +5,14 @@ changes and scoped documentation. Use the immutable GitHub pre-release source tr
 no ZIP asset or new Dev build. See [publication and native acceptance](PUBLICATION.md)
 and [existing Dev76 preserving upgrade](../user/INSTALLATION.md#upgrade-an-existing-dev76-installation).
 Owner acceptance confirms commit-based installation over Dev76, restart, the beta
-header and existing data. The current pre-release-only publication defaults to
-commit tracking with beta opt-out; the missing FPA switch is a separate unresolved
-registration observation. See the targeted source findings in PUBLICATION.md.
-Owner approval covered the exact public/protection/guard/probe/PR/release sequence;
-server main enforcement was demonstrated before candidate merge. Managed
-named-release update tracking remains a separate decision for Chris.
+header and existing data, followed by manual named-pre-release selection through
+**Install another version**. The FPA switch exists but is disabled by default.
+Use **Include pre-releases** on the full repository page, or enable the exact switch
+entity and turn it On. Beta discovery off explains the same-commit update offer.
+Retain the current GitHub pre-release flag, immutable tag and runtime unchanged.
+See the targeted source findings in PUBLICATION.md. Original main enforcement was
+demonstrated before candidate merge; owner opt-in/update-label confirmation is
+recorded separately. No new release or channel change is needed for Chris.
 The archive/library remain private; no provider or live HAOS action is implied.
 The historical assessment below is limited to its recorded checkpoint; it does not establish public installation acceptance.
 
