@@ -98,4 +98,4 @@ endorsement.
 
 <!-- FPA-PUBLICATION-01: retained disposable protection witness, not release source. -->
 
-[Deliberate harmless enforcement witness](missing-publication-enforcement-witness.md)
+<!-- Required-check witness corrected; release source remains on its separate PR. -->
