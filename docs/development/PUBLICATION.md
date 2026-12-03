@@ -1,40 +1,35 @@
 # Public distribution preparation
 
-Preparation checkpoint, 2 December 2026. The integration is private; publication,
-main promotion, remote protection and external installation remain unapproved.
-The separate shared library and private development resources remain private.
-This guide is an acceptance procedure, not evidence that Marketplace installation
-has passed. See [installation](../user/INSTALLATION.md) and [release management](MARKETPLACE_RELEASE.md).
+Owner-approved bounded publication, 3 December 2026. The official active integration
+is `LoznOz/fuel-prices-atlas` (ID 1481403530), beginning at clean root
+`68262c501dcfbd7d48187fadfa55370fe29bbd08`. The original integration repository
+is the private/read-only historical archive; the separately maintained Python
+library remains private. Existing provider decisions and notices are authoritative.
 
-## Distribution source and version
+## Beta source and acceptance scope
 
-The proposed identity is `LoznOz/fuel-prices-atlas`. Use one integration directory,
-`custom_components/fuel_prices_atlas`, and root `hacs.json`. The manifest and build
-record both identify `0.2.0b3.dev76`; the complete reviewed library/client is bundled.
-Home Assistant supplies aiohttp; the manifest separately requires tzdata 2026.5.
-No private package or Git repository is needed at installation. The declared Core
-floor is 2026.11.3; qualification does not automatically extend to future Core versions.
+The approved initial public pre-release is **v0.2.0b3**, based on accepted Dev76.
+The manifest, current build release record and frontend/cache stamps match the tag.
+All other component bytes are unchanged: no data migration, acquisition, credentials,
+identity, history or accounting change. The beta uses its immutable GitHub release
+source tree with one component and root `hacs.json`; no ZIP asset or new Dev build.
+Core minimum remains 2026.11.3. Preserve historical build and contributor provenance.
 
-The [official release guide](https://contributors.home-assistant.io/marketplace/guides/releases/)
-allows a repository without releases to install its default-branch commit, displayed
-as a commit hash. Dev76 can therefore be an explicitly approved initial Add from
-link trial without cosmetic renumbering or a new ZIP. Promote the verified source
-before public visibility; the older current main must never be the trial download.
-This path has weaker immutable-version/rollback discovery than published releases.
-The `homeassistant` floor is only enforced for repositories with releases, so check
-the trial Core version explicitly. Any source update changes the moving trial target.
+Public visibility is followed immediately by the agreed main protection, then the
+exact ongoing guard's visibility field changes to public. Demonstrate server controls
+using bounded disposable probes before the protected metadata/docs PR merge/release.
+Routine verified codex branches and PRs use standing authority; direct main pushes,
+force/deletion, tags/releases, security exceptions and protected operations keep gates.
 
-A versioned release is a separate decision. The existing release gate accepts exact
-`vX.Y.Z` or `vX.Y.ZaN/bN/rcN` parity across tag, manifest and build record, not `.dev`
-versions. Do not bypass it or tag Dev76. A later approved beta release needs justified
-version metadata changes, renewed source-bound acceptance and a published GitHub
-release, with opt-in pre-release discovery. No ZIP asset is required by this source
-layout. Keep prior compatible versions for rollback.
+Publication/source verification reuses accepted Dev76 native/physical evidence within
+its scope. The owner must still accept actual Marketplace beta discovery/download,
+startup and same-domain Dev76 state preservation before external tester handoff.
+No personal-browser automation, production HAOS modification or provider request is
+part of publication. See [installation/upgrade](../user/INSTALLATION.md).
 
-## Proposed GitHub Free protection
+## Approved GitHub main protection
 
-Use a classic branch protection rule for exact `main`, after public visibility and
-explicit approval. [GitHub documents public Free support](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
+Use a classic branch protection rule for exact `main`, immediately after the approved public visibility change. [GitHub documents public Free support](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
 
 | Setting | Proposed value |
 | --- | --- |
@@ -88,7 +83,7 @@ Do not auto-merge unreviewed fork changes. Release approval remains separate.
 
 ## Marketplace installation acceptance procedure
 
-After disclosure/rights clearance and the applicable publication/test approvals:
+After the approved clean-source publication and applicable installation authority:
 
 1. Confirm the exact public repository/default source and intended version before
    opening the README badge. Test its official `marketplace_repository` redirect
@@ -111,7 +106,7 @@ After disclosure/rights clearance and the applicable publication/test approvals:
    understood. Keep private backup/journals outside the component folder.
 6. Rehearse compatible complete-code rollback with current journals preserved. A
    no-release trial may need a retained verified ZIP/source; it cannot claim
-   released-version selection. A release path must test **Install another version**.
+   released-version selection. The first beta has no earlier public release; do not use version selection as a generic downgrade.
    Never restore old accounting to obtain a successful rollback. Test fresh setup
    again, record limits and obtain separate live/physical/external-trial approvals.
 

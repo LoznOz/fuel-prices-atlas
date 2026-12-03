@@ -48,10 +48,12 @@ is currently offered. [Providers and access](docs/user/PROVIDERS.md)
 
 ## Installation
 
-Requires **Home Assistant Core 2026.11.3 or later**. The built-in Marketplace is
-under **Settings → Marketplace**. FPA is being prepared for public distribution. The repository is currently private and cannot yet be
-installed by Marketplace. The following is the prepared installation route after
-publication is authorised; default catalogue inclusion is not required.
+Requires **Home Assistant Core 2026.11.3 or later**. The initial public beta is
+**v0.2.0b3**, based on the accepted Dev76 runtime. Install through the built-in
+Marketplace under **Settings → Marketplace** using **Add from link**. Default
+catalogue inclusion is not required. Opt in to FPA pre-releases and confirm the
+exact beta version before installation. Native owner installation acceptance is
+recorded separately; independent beta testing may reveal platform/device issues.
 
 [![Open Fuel Prices Atlas in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=LoznOz&repository=fuel-prices-atlas&category=integration)
 
@@ -60,7 +62,11 @@ Open **Settings → Marketplace → Add from link**, enter
 and follow the installation prompts. Connect GitHub when prompted. Install FPA,
 follow any restart repair, then add **Fuel Prices Atlas** in **Settings → Devices
 & services**. The link above opens Marketplace; it does not install or activate a
-provider automatically. While the repository is private it cannot complete.
+provider automatically. Enable FPA’s Pre-release entity and switch on its Marketplace
+device page before choosing `v0.2.0b3`. If that exact version is not offered, stop
+and report the screen rather than installing a moving branch commit.
+
+**Already running Dev76?** Follow the [preserving upgrade procedure](docs/user/INSTALLATION.md#upgrade-an-existing-dev76-installation). Keep existing FPA entries and data; no new setup or migration is required.
 
 [Full installation, first setup, updates and removal](docs/user/INSTALLATION.md)
 

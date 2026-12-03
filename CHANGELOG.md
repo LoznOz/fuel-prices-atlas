@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.2.0b3 — initial public beta, 3 December 2026
+
+* Publish the accepted Dev76 runtime as an opt-in tagged-source Marketplace beta.
+* Align manifest, build record, frontend and cache-version stamps; no operational
+  logic, credentials, entities, storage, provider accounting or schema migration changes.
+* Document first installation, existing Dev76 data-preserving upgrade, beta updates
+  and sanitised issue reporting. Existing provider conditions and SA exclusion remain.
+* Native owner Marketplace acceptance and broader device/Core compatibility remain
+  separate from accepted Dev76 verification.
+
 ## Publication preparation follow-up — 3 December 2026
 
 * Remove build-specific wording from README screenshot descriptions and alternative
