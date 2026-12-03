@@ -1,5 +1,13 @@
 # Changelog
 
+## Local development delivery standard — 4 December 2026
+
+* Default local owner acceptance to baseline-bound changed-file overlays, with
+  dependency closure, rollback files and focused results; complete installation/
+  release gates remain scoped to their own delivery lane.
+* Reuse settled provider decisions and applicable successful technical evidence;
+  do not require routine provider reapproval. Preserve existing safeguards.
+
 ## Unreleased — FPA-BETA-01 combined extrema
 
 * Publish two combined lowest/highest eligible-price sensors, including approved

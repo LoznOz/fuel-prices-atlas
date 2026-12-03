@@ -100,3 +100,9 @@ WA permission is widened only for combined extrema and normal HA measurement
 history. Favourite and area-monitor persistence retain their prior policy.
 See the bounded decision in ARCHITECTURE_DECISIONS.md and the entity transition
 in the entity reference. New combined IDs preserve old temporal histories intact.
+
+
+Local owner acceptance uses baseline-bound changed-file overlays by default;
+see the standing 4 December 2026 standard in MAINTAINING and AGENTS. Release
+packaging remains separate. Settled provider decisions are authoritative and are
+not renewed by routine development or technical verification.
