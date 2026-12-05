@@ -49,7 +49,7 @@ is currently offered. [Providers and access](docs/user/PROVIDERS.md)
 ## Installation
 
 Requires **Home Assistant Core 2026.11.3 or later**. The current public beta is
-**v0.2.0b4**.
+**v0.2.0b5**.
 
 [![Open Fuel Prices Atlas in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=LoznOz&repository=fuel-prices-atlas&category=integration)
 
@@ -58,7 +58,7 @@ Requires **Home Assistant Core 2026.11.3 or later**. The current public beta is
    → Add from link** with `https://github.com/LoznOz/fuel-prices-atlas`.
 2. Open FPA's **full repository details page**, then **⋮ → Include pre-releases**
    and confirm. If the menu says **Exclude pre-releases**, they are already included.
-3. Choose **⋮ → Install another version → v0.2.0b4**, install and restart when prompted.
+3. Choose **⋮ → Install another version → v0.2.0b5**, install and restart when prompted.
 4. For a new setup, open **Settings → Devices & services → Add integration →
    Fuel Prices Atlas**. If upgrading, keep your existing entries and data; do not
    add FPA again. Confirm Marketplace shows the named beta as **Up-to-date**.
@@ -100,10 +100,13 @@ for delayed, historical or stale data. Government attribution does not imply
 endorsement.
 
 
-### Development candidate: combined HA extrema
+### v0.2.0b5 — provider connection maintenance
 
-FPA-BETA-01 adds two combined eligible-price sensors for the selected fuel and
-area, including daily and delayed observations. New IDs contain `combined`;
-earlier temporal IDs and histories remain retained disabled. See the
-[sensor guide](docs/user/ENTITIES.md) for the transition. This development work
-is not part of the unchanged published v0.2.0b4 release.
+QLD/VIC/WA transport now lives in the separately maintained, reviewed Python
+library, making provider connections independently testable and easier to maintain.
+Home Assistant retains configuration, compliance wiring, storage and lifecycle.
+The owner completed all eleven physical acceptance checks. No configuration,
+entity or manual data migration is required for this update from b4.
+See the [release and update notes](docs/releases/v0.2.0b5.md) and
+[architectural boundary](docs/development/ARCHITECTURE.md#permanent-architectural-conformance--fpa-arch-01).
+Onboarding and further architectural requirements remain separate work.

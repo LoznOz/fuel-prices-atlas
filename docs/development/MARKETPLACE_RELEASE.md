@@ -1,5 +1,17 @@
 # Marketplace release management
 
+## v0.2.0b5 — accepted transport separation
+
+The owner accepted all eleven FPA-ARCH-01 physical HAOS checks and authorised
+protected PR #5 promotion and this beta pre-release on 6 December 2026. Preserve
+the accepted b4-plus-three-file installation, apart from the four necessary
+release version/cache stamps. Reuse the exact library provenance and independent
+verification; mandatory final-head Contribution checks and protected merge remain.
+Tagged-source distribution continues with no ZIP asset or separate library
+publication. No configuration, entity or manual data migration is required from
+b4/the accepted candidate. See [release notes](../releases/v0.2.0b5.md).
+Earlier release/acceptance records below retain their historical scope.
+
 ## v0.2.0b4 — combined extrema
 
 The combined-extrema correction passed automated verification and owner testing

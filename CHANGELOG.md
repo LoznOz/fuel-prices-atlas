@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.2.0b5 — provider transport maintenance, 6 December 2026
+
+* Release the owner-accepted FPA-ARCH-01 transport extraction: QLD/VIC/WA protocols
+  have one independently testable library implementation and a small HA adapter.
+* All eleven owner-controlled physical HAOS checks passed, including normal
+  scheduled QLD/VIC/WA updates. Record acceptance separately from automated tests.
+* No configuration, entity or manual data migration is required from b4/the
+  accepted candidate. Preserve storage, accounting, schedules and provider rules.
+* Reuse verified library runtime fc37987 and independent native evidence at
+  69d5fbe. Change only the four installation version/cache stamps for release.
+* Keep BETA-02–05, FPA-OVERVIEW-01 and remaining architectural requirements open;
+  no onboarding changes or further refactoring are included.
+
+## FPA-ARCH-01 local acceptance candidate — 5 December 2026
+
+* Move QLD/VIC/WA request construction, authentication mechanics and shared Client
+  into the separately maintained library; consume the exact reviewed bundle.
+* Retain HA compliance/documents, durable accounting, storage and lifecycle through
+  a small adapter. Preserve FuelCheck/NT, entities, settings and user behaviour.
+* Add independent wire/failure and architectural-boundary verification; adopt
+  permanent conformance in architecture and contribution guidance.
+* Candidate against v0.2.0b4 only; physical acceptance and release remain pending.
+* Complete independent native-library verification (827 tests, 87 imports) after
+  correcting stale collection enrolment without changing runtime or gates.
+  Clear the unchanged three-file overlay for owner-controlled local acceptance;
+  retain separate physical and release authority.
+
 ## v0.2.0b4 — combined extrema, 4 December 2026
 
 * Publish two combined lowest/highest eligible-price sensors, including approved

@@ -1,7 +1,7 @@
 {
   "schema": "fpa.startup04.library-provenance.v2",
   "source_repository": "LoznOz/fuel-prices-atlas-lib",
-  "runtime_commit": "2d70ed1c83814a927799667eaff2964798487572",
+  "runtime_commit": "fc37987ef0911174e14a74b855ee3df03dd6c49f",
   "metadata_version": "0.0.0",
   "direction": "library_to_atlas",
   "functional_evidence": [
@@ -240,6 +240,10 @@
     {
       "path": "provider_relevance.py",
       "sha256": "0aea4e24c8a725a67974f50023428465f01bbafa410e52610e5b9c51ab53af4e"
+    },
+    {
+      "path": "provider_transport.py",
+      "sha256": "8bf6c0bf53e3181bc4c9ca0a4e998eff72996ca8c83faa4257f94e77dc1f4ce7"
     },
     {
       "path": "providers/__init__.py",

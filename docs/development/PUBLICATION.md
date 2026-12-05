@@ -187,3 +187,16 @@ on HAOS/Core 2026.12.0. This release uses matching version metadata and the tagg
 source tree; b3 stays available. Repository visibility/protection, the shared
 library and provider acquisition safeguards are unchanged. See the
 [user-facing release notes](../releases/v0.2.0b4.md).
+
+
+## v0.2.0b5 — FPA-ARCH-01 final acceptance, 6 December 2026
+
+The owner accepted all eleven bounded physical checks and authorised protected
+PR #5 promotion and this beta pre-release. It releases the exact accepted shared
+QLD/VIC/WA transport with only release-version/cache metadata changes. The reviewed
+library runtime remains fc37987; its independent native verification is complete.
+The library remains private and bundled; no standalone library publication occurs.
+Existing repository protections, provider controls and tagged-source Marketplace
+layout remain. No configuration, entity or manual data migration is required from
+b4/the accepted candidate. Broader acceptance and retained requirements stay open.
+See [user-facing release notes](../releases/v0.2.0b5.md).

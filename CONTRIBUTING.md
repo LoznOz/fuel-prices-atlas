@@ -22,6 +22,13 @@ describe materials already included.
 
 ## Testing and pull requests
 
+For provider/application/HA changes, identify the architectural owner and review
+the [permanent conformance requirements](docs/development/ARCHITECTURE.md#permanent-architectural-conformance--fpa-arch-01).
+Keep reusable logic library-owned, HA-specific wiring integration-owned and one
+authoritative implementation across a minimal explicit boundary. Record approved
+exceptions; seek owner approval for material departures. Run independent import
+and applicable boundary checks alongside functional tests.
+
 Fork or clone the appropriate repository and create a focused branch. The
 integration and shared library have separate source authority: shared runtime
 changes belong in the library and reach the integration through reviewed,

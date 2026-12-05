@@ -31,6 +31,41 @@ external distribution are distinct stages. Apply [MAINTAINING](../../MAINTAINING
 
 ## Provider-neutral boundaries
 
+### Permanent architectural conformance — FPA-ARCH-01
+
+Owner D1–D4, 5 December 2026, approve the two-repository direction and bounded
+QLD/VIC/WA transport extraction. Identify the owner of every affected provider,
+application and HA responsibility before implementation. Reusable provider/domain
+logic belongs in the independent library. HA retains configuration/entries,
+credential storage and session lifetime, scheduling/tasks, entities/devices and
+Recorder, permissions/authenticated interfaces, dedicated UI, platform storage
+wiring and lifecycle-safe publication. Library candidates include protocol/auth,
+provider policy, models/validation, search/comparison, calculations, application
+logic and persistence/transaction contracts; this direction does not authorise
+their wholesale migration.
+
+Keep the interface minimal and each shared responsibility authoritative in one
+place. Prefer the simplest maintainable implementation. Material departures need
+explicit owner approval and a recorded rationale/boundary. Assess conformance in
+relevant changes and PRs; functional passes alone do not establish it. Verify HA
+independence with the existing all-module import gate and enforce the extracted
+scope with `tools/engineering/test_transport_boundary.py`, including negative
+witnesses. Do not add parallel frameworks, acquisition engines or CI lanes.
+
+The pilot's `provider_transport.Client` is library-owned. The HA module is a small
+adapter for existing compliance stages, Document/Envelope identity, WA validation,
+budget-hold identity and optional observations. Session injection and the existing
+reserve/handoff/response/retain/failure sequence remain intact; the host store is
+the only durable charge owner. Observer failures cannot block core work. Host
+storage formats, lifecycle/generation protection and publication remain unchanged.
+FuelCheck's existing single-dispatch facade and NT transport are unchanged.
+These are bounded pilot exceptions, not a new permanent compatibility framework.
+Later credential validation/setup progress must reuse the same guarded path.
+
+BETA-02–05, the approved product overview and remaining BETA-07/08 work remain
+retained independent slices; onboarding need not await the complete architecture
+programme. None of those user-facing changes is implemented by this extraction.
+
 Connector metadata owns country, coverage, credential labels, source conditions,
 freshness and supported setup. Shared orchestration consumes it without regional
 presentation branches. Country selection means desired fuel-price country, never
@@ -100,3 +135,18 @@ WA permission is widened only for combined extrema and normal HA measurement
 history. Favourite and area-monitor persistence retain their prior policy.
 See the bounded decision in ARCHITECTURE_DECISIONS.md and the entity transition
 in the entity reference. New combined IDs preserve old temporal histories intact.
+
+
+## FPA-ARCH-01 physical acceptance and v0.2.0b5
+
+On 6 December 2026 the owner accepted all eleven HAOS checks: restart/load,
+no new errors/Repairs, QLD prices, VIC delayed prices, WA Today/Tomorrow,
+interstate searches, favourites/area monitors, Stats/combined extrema sensors,
+existing entities/dashboards, reload retention and scheduled QLD/VIC/WA updates.
+This closes the bounded transport pilot within that physical scope. The runtime
+library pin remains fc37987ef0911174e14a74b855ee3df03dd6c49f; independent native
+verification checkpoint 69d5fbe59093830b68f49018b7ade782ee4a68b5 has identical
+runtime/dependency/test/workflow bytes. Release changes only four version stamps
+in installation contents; no schema, setting or entity transition is introduced.
+ARCH-02–07, BETA-02–05, FPA-OVERVIEW-01 and other retained requirements remain
+separate. Owner acceptance does not grant Codex provider or operational HAOS access.
