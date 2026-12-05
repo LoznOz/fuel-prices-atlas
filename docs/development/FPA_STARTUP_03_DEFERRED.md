@@ -110,3 +110,20 @@ BETA-02–05, the product overview and remaining BETA-07/08 requirements remain
 retained independent slices. Architectural conformance is now a permanent part
 of the existing architecture/contribution guidance and verification lane.
 No provider request, HAOS change, protected-main merge or release is performed.
+
+
+### FPA-ARCH-01 closure — owner acceptance, 6 December 2026
+
+The owner reports all eleven physical HAOS checks passed and accepts FPA-ARCH-01:
+restart/load; no new errors/Repairs; QLD prices; correctly labelled VIC delayed
+prices; WA Today/Tomorrow; combined interstate searches; favourites/area monitors;
+Stats/combined extrema sensors; existing entities/dashboards; reload retention;
+normal scheduled QLD/VIC/WA updates. **Closed within this bounded scope.**
+Owner authorises protected PR #5 promotion and v0.2.0b5 beta publication under the
+unchanged safeguards. The accepted installation is b4 plus the exact three-file
+overlay; only four release/cache stamps change. Complete library pin and native
+evidence above remain authoritative; final-head mandatory verification still gates
+the protected merge. No new configuration, entity or manual data migration.
+Retain expanded-load/device/other-provider limitations, ARCH-02–07, BETA-02–05,
+FPA-OVERVIEW-01 and remaining BETA-07/08 requirements. No further refactoring,
+onboarding change, provider call or HAOS action by Codex is part of this release.

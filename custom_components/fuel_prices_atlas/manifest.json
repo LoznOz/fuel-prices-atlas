@@ -18,5 +18,5 @@
   "requirements": [
     "tzdata==2026.5"
   ],
-  "version": "v0.2.0b4"
+  "version": "v0.2.0b5"
 }

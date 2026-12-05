@@ -135,3 +135,18 @@ WA permission is widened only for combined extrema and normal HA measurement
 history. Favourite and area-monitor persistence retain their prior policy.
 See the bounded decision in ARCHITECTURE_DECISIONS.md and the entity transition
 in the entity reference. New combined IDs preserve old temporal histories intact.
+
+
+## FPA-ARCH-01 physical acceptance and v0.2.0b5
+
+On 6 December 2026 the owner accepted all eleven HAOS checks: restart/load,
+no new errors/Repairs, QLD prices, VIC delayed prices, WA Today/Tomorrow,
+interstate searches, favourites/area monitors, Stats/combined extrema sensors,
+existing entities/dashboards, reload retention and scheduled QLD/VIC/WA updates.
+This closes the bounded transport pilot within that physical scope. The runtime
+library pin remains fc37987ef0911174e14a74b855ee3df03dd6c49f; independent native
+verification checkpoint 69d5fbe59093830b68f49018b7ade782ee4a68b5 has identical
+runtime/dependency/test/workflow bytes. Release changes only four version stamps
+in installation contents; no schema, setting or entity transition is introduced.
+ARCH-02–07, BETA-02–05, FPA-OVERVIEW-01 and other retained requirements remain
+separate. Owner acceptance does not grant Codex provider or operational HAOS access.
