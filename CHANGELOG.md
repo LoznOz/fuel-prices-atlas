@@ -9,6 +9,10 @@
 * Add independent wire/failure and architectural-boundary verification; adopt
   permanent conformance in architecture and contribution guidance.
 * Candidate against v0.2.0b4 only; physical acceptance and release remain pending.
+* Complete independent native-library verification (827 tests, 87 imports) after
+  correcting stale collection enrolment without changing runtime or gates.
+  Clear the unchanged three-file overlay for owner-controlled local acceptance;
+  retain separate physical and release authority.
 
 ## v0.2.0b4 — combined extrema, 4 December 2026
 

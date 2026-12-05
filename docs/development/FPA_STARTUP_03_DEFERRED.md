@@ -64,9 +64,23 @@ passed unchanged on rerun. Later additions are test coverage only. Native
 Contribution run 47501652429 at runtime checkpoint `ec01748` passed 1,112 tests
 and 21 subtests on Python 3.14.10 / Core 2026.12.0, plus Chromium/WebKit journeys,
 documentation/installation checks and required Contribution verification.
-Independent native-library execution remains blocked by automatic approval
-review citing the historical STARTUP-04 upload hold; an exact owner confirmation
-has been requested. Its existing verification branch has not been pushed.
+Owner explicitly superseded the historical STARTUP-04 upload hold for this
+bounded action. Independent native-library run 47513709225 correctly failed
+the stale collection enrolment after adding the transport tests. Isolated
+verification checkpoint `69d5fbe59093830b68f49018b7ade782ee4a68b5` corrects only
+that enrolment and its changelog: all 722 prior nodes plus exactly 105 new nodes
+are retained. Enforcement, fixtures, workflow, runtime and tests are unchanged;
+the unrelated policy edit remains untouched in its original checkout.
+
+Corrected private native run 47513986716 passed all 827 tests and 87 isolated
+imports on Python 3.14.10 with loopback-only networking. Its complete exported
+evidence matches collection `6da8a5a0d181bd70b31667655e1e7d316b2f36c8068daab1227d1b076bff4ecd`
+and unchanged code fingerprint `04aed0e26469dedc88dd668d68e0f66f17e22a3386eb4dbdd9890f21a3249a90`.
+The consumed runtime pin remains `fc37987`: its complete runtime, dependency,
+test and workflow bytes are identical to the native verification checkpoint.
+The existing three-file acceptance overlay is unchanged. Reuse native integration
+run 47502128543 (1,112 tests and 21 subtests), differential and resource evidence;
+no successful local suites were rerun for the metadata-only correction.
 
 Matched Windows resource envelope: two batches of five fresh processes per
 variant, existing 100-event replay, 64-station variable-fuel parsing/validation,
@@ -86,8 +100,10 @@ source JSON decodes occur during admission; repeated queries perform zero JSON
 decodes, file reads/writes or provider requests. Synthetic permission projection
 matches the existing measurement method; it grants no production permission.
 
-ARCH-01 is implemented, with independent native-library and physical acceptance
-pending. Integration native acceptance above is verified. ARCH-02–07
+ARCH-01 implementation and applicable automated verification are complete.
+The existing overlay is cleared for owner-controlled local acceptance against
+v0.2.0b4; physical acceptance and any release remain pending. This clearance
+does not authorise Codex to change HAOS or issue provider requests. ARCH-02–07
 retain their assessment findings and subsequent approval boundaries; no broad
 planner, admission/query, monitoring, storage or legacy-path migration is implied.
 BETA-02–05, the product overview and remaining BETA-07/08 requirements remain
