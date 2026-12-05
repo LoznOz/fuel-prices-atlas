@@ -68,6 +68,8 @@ Keep private operational/recovery evidence outside outgoing commits.
 ## Development acceptance checklist
 
 - Record scope, exact source and affected-component verification before changes.
+- Identify responsibility ownership, verify architectural conformance and library
+  independence, and record approved exceptions before relevant PR review.
 - Preserve contracts, tests, data integrity, accounting and user functionality.
 - Exercise relevant lifecycle, concurrency, failure and recovery boundaries.
 - Update authoritative docs, Help and changelog with implementation.

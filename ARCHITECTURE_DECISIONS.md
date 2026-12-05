@@ -1372,3 +1372,22 @@ no series is relabelled, merged or deleted. Fixed combined identities include fu
 geographic scope and extrema role. Fresh histories must not inherit the earlier
 current-only IDs. No public-main merge, new beta publication, provider access or
 live HAOS deployment is authorised. Immutable v0.2.0b3 remains unchanged.
+
+## FPA-ARCH-01 — provider transport separation and permanent conformance
+
+Owner approved D1–D4 on 5 December 2026 against v0.2.0b4 and the completed
+FPA-OVERVIEW-01 / FPA-ARCH-REVIEW-01 assessments. Maintain two repositories;
+extract the existing QLD/VIC/WA helpers and shared transport Client into the
+HA-independent library. Keep host compliance/document/storage/lifecycle hooks
+and the single authoritative accounting transaction. FuelCheck/NT transport,
+storage formats, entities and behaviour remain unchanged. No new framework,
+acquisition engine, migration or provider permission is authorised.
+
+The permanent owner/responsibility matrix, justified pilot exceptions and
+proportionate conformance checks are maintained in the existing
+[architecture guide](docs/development/ARCHITECTURE.md#permanent-architectural-conformance--fpa-arch-01).
+Material departures require explicit approval. Retained onboarding can progress
+independently of later architecture slices; it is excluded from this extraction.
+Offline implementation, verification, local changed-file delivery and guarded
+development workflow are authorised. Main merge, release/library publication,
+live provider calls and operational HAOS changes remain separately gated.

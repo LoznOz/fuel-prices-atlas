@@ -40,3 +40,43 @@ Chromium/WebKit journeys and 29 exact-overlay checks. The owner accepted the
 eight-file correction on HAOS/Core 2026.12.0 on 4 December 2026. Release metadata
 changes do not change the accepted runtime logic. No broader device/load acceptance
 is inferred. See [transition/update guidance](../releases/v0.2.0b4.md).
+
+## FPA-ARCH-01 — bounded transport candidate, 5 December 2026
+
+Owner D1–D4 authorise the ARCH-01 pilot and permanent architectural conformance
+against b4 `717f05f1a84ef1e5467bb724fbc9126cfb4fad57`. Library implementation
+`fc37987ef0911174e14a74b855ee3df03dd6c49f` owns the existing QLD/VIC/WA helpers
+and Client. The complete 82-file Core/eight-file SDK bundle matches committed
+library objects; SDK and other library runtime bytes remain unchanged. HA retains
+compliance stages, Document/Envelope identity, WA validation, durable accounting,
+session/lifecycle and publication. No new engine, timer, persistent schema or cache.
+The unrelated pre-existing library policy edit is excluded from this candidate.
+
+New offline verification: independent library 827 passing tests; isolated imports
+87/87 without HA or an integration fallback; 202 exact b4/candidate synthetic
+transport comparisons (including every operation); 62 initial affected checks;
+15 final boundary/real host-journal checks. QLD/VIC tests exercise actual host
+ObservedSession and durable reservation/handoff/response, interrupted/cancelled
+bodies, generation invalidation and restart preservation with synthetic inputs.
+The complete Windows integration lane passed 1,101 cases and 21 subtests, with
+one inherited Git-environment failure; all five tests in that affected file
+passed unchanged on rerun. Later additions are test coverage only. Existing
+native Contribution/HA and independent-library evidence remain required.
+
+Matched Windows resource envelope: two batches of five fresh processes per
+variant, existing 100-event replay, 64-station variable-fuel parsing/validation,
+two drained queue/lock rounds and actual component imports. Exact output hashes,
+logical replay reads/charges and balanced directory operations agree. Compute
+CPU median is 0.297s for both; component import median wall 2.268s / 2.272s,
+CPU 2.172s / 2.141s, settled RSS 134.55 / 134.34 MiB (b4/candidate).
+No material regression is established within this small matched envelope;
+normal process/timer variation is not an improvement claim or statewide/HAOS
+acceptance. Existing expanded-load, identity-memory and physical risks remain.
+
+ARCH-01 is implemented, with native and physical acceptance pending. ARCH-02–07
+retain their assessment findings and subsequent approval boundaries; no broad
+planner, admission/query, monitoring, storage or legacy-path migration is implied.
+BETA-02–05, the product overview and remaining BETA-07/08 requirements remain
+retained independent slices. Architectural conformance is now a permanent part
+of the existing architecture/contribution guidance and verification lane.
+No provider request, HAOS change, protected-main merge or release is performed.

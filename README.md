@@ -107,3 +107,12 @@ area, including daily and delayed observations. New IDs contain `combined`;
 earlier temporal IDs and histories remain retained disabled. See the
 [sensor guide](docs/user/ENTITIES.md) for the transition. This development work
 is not part of the unchanged published v0.2.0b4 release.
+
+### Local architecture acceptance candidate
+
+FPA-ARCH-01 places QLD/VIC/WA transport in the separately maintained Python
+library, with HA retaining configuration, compliance wiring, storage and lifecycle.
+No entity, setting, data format or user-visible behaviour change is intended.
+This candidate targets the accepted v0.2.0b4 installation; it is not a release.
+See the [architectural boundary](docs/development/ARCHITECTURE.md#permanent-architectural-conformance--fpa-arch-01)
+and [changelog](CHANGELOG.md). Onboarding improvements remain separate work.

@@ -1,5 +1,15 @@
 # Changelog
 
+## FPA-ARCH-01 local acceptance candidate — 5 December 2026
+
+* Move QLD/VIC/WA request construction, authentication mechanics and shared Client
+  into the separately maintained library; consume the exact reviewed bundle.
+* Retain HA compliance/documents, durable accounting, storage and lifecycle through
+  a small adapter. Preserve FuelCheck/NT, entities, settings and user behaviour.
+* Add independent wire/failure and architectural-boundary verification; adopt
+  permanent conformance in architecture and contribution guidance.
+* Candidate against v0.2.0b4 only; physical acceptance and release remain pending.
+
 ## v0.2.0b4 — combined extrema, 4 December 2026
 
 * Publish two combined lowest/highest eligible-price sensors, including approved
