@@ -60,8 +60,13 @@ ObservedSession and durable reservation/handoff/response, interrupted/cancelled
 bodies, generation invalidation and restart preservation with synthetic inputs.
 The complete Windows integration lane passed 1,101 cases and 21 subtests, with
 one inherited Git-environment failure; all five tests in that affected file
-passed unchanged on rerun. Later additions are test coverage only. Existing
-native Contribution/HA and independent-library evidence remain required.
+passed unchanged on rerun. Later additions are test coverage only. Native
+Contribution run 47501652429 at runtime checkpoint `ec01748` passed 1,112 tests
+and 21 subtests on Python 3.14.10 / Core 2026.12.0, plus Chromium/WebKit journeys,
+documentation/installation checks and required Contribution verification.
+Independent native-library execution remains blocked by automatic approval
+review citing the historical STARTUP-04 upload hold; an exact owner confirmation
+has been requested. Its existing verification branch has not been pushed.
 
 Matched Windows resource envelope: two batches of five fresh processes per
 variant, existing 100-event replay, 64-station variable-fuel parsing/validation,
@@ -73,7 +78,16 @@ No material regression is established within this small matched envelope;
 normal process/timer variation is not an improvement claim or statewide/HAOS
 acceptance. Existing expanded-load, identity-memory and physical risks remain.
 
-ARCH-01 is implemented, with native and physical acceptance pending. ARCH-02–07
+A matched 2,500-station authored QLD bytes/admission/cache workload also ran in
+two batches of five fresh processes per variant. Complete outputs and operation
+counts agree. Ten cached queries used median 0.305s / 0.313s CPU; batch-two medians
+were equal at 0.313s, within the baseline envelope and timer variability. Two
+source JSON decodes occur during admission; repeated queries perform zero JSON
+decodes, file reads/writes or provider requests. Synthetic permission projection
+matches the existing measurement method; it grants no production permission.
+
+ARCH-01 is implemented, with independent native-library and physical acceptance
+pending. Integration native acceptance above is verified. ARCH-02–07
 retain their assessment findings and subsequent approval boundaries; no broad
 planner, admission/query, monitoring, storage or legacy-path migration is implied.
 BETA-02–05, the product overview and remaining BETA-07/08 requirements remain
