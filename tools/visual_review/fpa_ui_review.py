@@ -3,6 +3,7 @@ from argparse import ArgumentParser
 from contextlib import contextmanager, suppress
 from datetime import datetime, timezone, timedelta
 from hashlib import sha256
+from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from io import BytesIO
 import json
@@ -56,7 +57,7 @@ def export_filename(manifest, extension, kind='', sequence=1, offset=None):
     label = kind + '_' if kind else ''
     suffix = f'_{sequence:02d}' if sequence > 1 else ''
     dev = re.search(r'\.dev(\d+)(?:[.+-]|$)', manifest.get('after', {}).get('version', ''))
-    revision = 'Dev' + dev[1] if dev else revision
+    revision = 'Dev' + dev[1] if dev and not manifest.get('review') else revision
     return f'FPA_UI_Review_{revision}_{label}{stamp}{suffix}{extension}'
 
 
@@ -133,7 +134,28 @@ def verify_source(expected):
     committed = set(git(worktree, 'ls-tree', '-r', '--name-only', commit, '--', COMPONENT).splitlines())
     if git(worktree, 'status', '--porcelain', '--untracked-files=no', '--', COMPONENT):
         raise ValueError('Accepted component has tracked changes')
+    published = expected.get('source_kind') == 'published_release'
+    if published:
+        record = load(Path(expected['publication_record_path']))
+        if (record.get('schema') != 'fpa.published-release-source.v1'
+                or record.get('repository_id') != 1481403530
+                or record.get('version') != expected['version'] or record.get('commit') != commit
+                or record.get('archive_sha256') != expected['package_sha256']
+                or record.get('draft') is not False or record.get('immutable') is not True
+                or digest(Path(expected['publication_record_path']).read_bytes()) != expected['publication_record_sha256']):
+            raise ValueError('Published release provenance mismatch')
     with ZipFile(BytesIO(package)) as archive:
+        if published:
+            members = published_members(archive)
+            if set(members) != committed:
+                raise ValueError('Published archive inventory differs from Git component')
+            hashes = {}
+            for name, member in members.items():
+                original = archive.read(member)
+                if (worktree / name).read_bytes() != original:
+                    raise ValueError(f'Published component file differs from source: {name}')
+                hashes[name] = digest(original)
+            return hashes
         names = [item.filename for item in archive.infolist() if not item.is_dir()]
         if len(names) != len(set(names)) or not set(names) <= committed or committed - set(names) - SOURCE_ONLY:
             raise ValueError('Accepted package inventory differs from the Git component')
@@ -144,6 +166,33 @@ def verify_source(expected):
                 raise ValueError(f'Accepted component file differs from package: {name}')
             hashes[name] = digest(original)
     return hashes
+
+
+def published_members(archive):
+    """Map a GitHub source archive to its one component without repackaging it."""
+    names = archive.namelist()
+    if len(names) != len(set(names)):
+        raise ValueError('Duplicate published archive entries')
+    roots = set()
+    result = {}
+    for entry in archive.infolist():
+        name = entry.filename
+        parts = PurePosixPath(name).parts
+        if (not parts or name.startswith('/') or '..' in parts or ':' in name or '\\' in name
+                or (entry.external_attr >> 16) & 0o170000 == 0o120000):
+            raise ValueError('Unsafe published archive entry')
+        roots.add(parts[0])
+        if len(parts) > 2 and parts[1] == 'custom_components':
+            if parts[2] != 'fuel_prices_atlas':
+                raise ValueError('Published archive contains another integration')
+            if not entry.is_dir():
+                normalized = '/'.join(parts[1:])
+                if normalized in result:
+                    raise ValueError('Duplicate normalized component entry')
+                result[normalized] = name
+    if len(roots) != 1 or f'{COMPONENT}/manifest.json' not in result:
+        raise ValueError('Published archive requires one root and FPA component')
+    return result
 
 
 def verify_capture(run, manifest, expected, hashes):
@@ -226,6 +275,11 @@ def _activate(workspace, revision, expected):
     manifest_path = workspace / 'runs' / revision / MANIFEST
     checksum = digest(manifest_path.read_bytes())
     run, manifest = review_run(workspace / 'runs', revision)
+    info = manifest.get('review')
+    if info and (info['source_commit'] != expected['commit']
+                 or info['version'] != expected['version']
+                 or info['status'] == 'published_release' and expected.get('source_kind') != 'published_release'):
+        raise ValueError('Review identity does not match verified source')
     hashes = verify_source(expected)
     verify_capture(run, manifest, expected, hashes)
     verify_capture_conditions(manifest)
@@ -361,7 +415,7 @@ def refresh_captures(workspace, revision, staging):
         return destination
 
 
-def component(source, destination):
+def component(source, destination, published=False):
     if source.is_dir():
         candidates = [source, *(source / 'custom_components' / name
                                 for name in ('fuel_prices_atlas', 'fuel_prices_au'))]
@@ -374,6 +428,12 @@ def component(source, destination):
     if signature.exists() and signature.read_text(encoding='utf-8-sig').split()[0].lower() != digest(raw):
         raise ValueError(f'Package checksum mismatch: {source.name}')
     with ZipFile(BytesIO(raw)) as archive:
+        if published:
+            for name, member in published_members(archive).items():
+                entry = destination.joinpath(*PurePosixPath(name).parts)
+                entry.parent.mkdir(parents=True, exist_ok=True)
+                entry.write_bytes(archive.read(member))
+            return destination / COMPONENT
         names = archive.namelist()
         if len(set(names)) != len(names):
             raise ValueError('Duplicate ZIP entries')
@@ -394,11 +454,11 @@ def component(source, destination):
     return destination / 'custom_components' / domains.pop()
 
 
-def capture(node, source, destination, engine, browser_path):
+def capture(node, source, destination, engine, browser_path, published=False):
     destination.mkdir(parents=True)
-    assets = component(source, destination / 'package')
+    assets = component(source, destination / 'package', published=published)
     manifest = load(assets / 'manifest.json')
-    env = {**os.environ, 'FPA_COMPONENT': str(assets), 'FPA_UI_TEMP': str(destination / 'browser-temp'), 'FPA_UI_ORIGIN':'http://fpa-review.local:8123', 'PYTHONUTF8':'1'}
+    env = {**os.environ, 'FPA_COMPONENT': str(assets), 'FPA_UI_TEMP': os.environ.get('FPA_UI_TEMP', str(destination / 'browser-temp')), 'FPA_UI_ORIGIN':'http://fpa-review.local:8123', 'PYTHONUTF8':'1'}
     if browser_path:
         env['PLAYWRIGHT_BROWSERS_PATH'] = str(browser_path)
     summary = destination / 'captures.json'
@@ -406,10 +466,10 @@ def capture(node, source, destination, engine, browser_path):
         try:
             completed = subprocess.run([node, str(HERE / 'capture.cjs'), str(destination), engine],
                                        cwd=REPO, env=env, stdout=log, stderr=subprocess.STDOUT,
-                                       check=False, timeout=240)
+                                       check=False, timeout=600)
             failure = f'Renderer exited {completed.returncode}.'
         except subprocess.TimeoutExpired:
-            failure = 'Renderer timed out after 240 seconds.'
+            failure = 'Renderer timed out after 600 seconds.'
     if summary.is_file():
         evidence = load(summary)
     else:
@@ -423,6 +483,31 @@ def capture(node, source, destination, engine, browser_path):
         HERE / 'capture.cjs', HERE / 'capture_help.cjs', HERE / 'capture_state.cjs', HERE / 'preview_fixture.cjs', REPO / 'tools/fpa_dev63/test_ui.cjs')}
     evidence['source_sha256'] = digest(source.read_bytes()) if source.is_file() else None
     return evidence
+
+
+def review_identity(revision, version, commit, status, generated_at, intended=None):
+    if not re.fullmatch(r'[0-9a-f]{40}', commit):
+        raise ValueError('Review needs the exact source commit')
+    if status not in ('published_release', 'development_candidate', 'historical'):
+        raise ValueError('Unknown review status')
+    if status == 'published_release' and (revision != version or not PUBLIC_VERSION.fullmatch(version)):
+        raise ValueError('Published review identification must equal its public version')
+    if status == 'development_candidate' and (not PUBLIC_VERSION.fullmatch(intended or '')
+            or revision != f'{intended}-candidate-{commit[:12]}'):
+        raise ValueError('Candidate identification needs intended version and source revision')
+    return dict(status=status, version=version, intended_version=intended or version,
+                source_commit=commit, generated_at=generated_at)
+
+
+def review_presentation(manifest):
+    info = manifest.get('review')
+    if info:
+        return info
+    # Historical records remain untouched; classification is additive at render.
+    proof = manifest.get('verification', {})
+    return dict(status='historical', version=manifest.get('after', {}).get('version', 'unknown'),
+                intended_version=None, source_commit=proof.get('commit'),
+                generated_at=manifest.get('after', {}).get('captured_at'))
 
 
 def make_manifest(run, before, after, revision):
@@ -527,6 +612,9 @@ def read_history(path):
 def feedback_report(manifest, events):
     lines = ['# FPA UI Review feedback', '', f"Review {manifest['revision']}",
              f"Before {manifest['before']['version']} · After {manifest['after']['version']}", '']
+    identity = review_presentation(manifest)
+    lines.extend([f"Status: {identity['status']}", f"Source commit: {identity.get('source_commit') or 'unverified'}",
+                  f"Review generated: {identity.get('generated_at') or 'unrecorded'}", ''])
     groups = [(label, []) for label in (*DECISIONS, 'Unreviewed', 'Technical verification')]
     sections = dict(groups)
     for item in manifest['items'].values():
@@ -543,6 +631,8 @@ def feedback_report(manifest, events):
             info += ' · prior decision on different evidence'
         sections[label].append(info)
         for side, capture in item['captures'].items():
+            if side == 'before' and manifest.get('review', {}).get('single_source'):
+                continue
             issues = capture['issues'] if capture else ['Capture unavailable']
             for issue in issues:
                 sections['Technical verification'].append(f"{item['id']} · {side} · {issue}")
@@ -558,12 +648,16 @@ def render(manifest, token, revisions=()):
     template = (HERE / 'review-template.html').read_text(encoding='utf-8')
     head = template.split('<body>', 1)[0].replace('FPA Dev63 visual review %%REVISION%%', 'FPA UI Review')
     head = head.replace("base-uri 'none';", "connect-src 'self'; base-uri 'none';")
-    data = json.dumps({'manifest': manifest, 'token': token, 'revisions': revisions}).replace('<', '\\u003c')
+    manifest = {**manifest, 'presentation': review_presentation(manifest)}
+    labels = {name: ('Historical · ' + name if name.lower().startswith('dev') else name)
+              for name in revisions}
+    data = json.dumps({'manifest': manifest, 'token': token, 'revisions': revisions, 'revision_labels': labels}).replace('<', '\\u003c')
     body = (HERE / 'review-on-demand.html').read_text(encoding='utf-8')
     return (head + body.replace('%%DATA%%', data)).encode('utf-8')
 
 
 REVISION_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,79}')
+PUBLIC_VERSION = re.compile(r'v\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?')
 BROWSER_PORT = 8768
 
 
@@ -579,6 +673,12 @@ def review_run(runs, revision, expected=None):
         raise ValueError('Review manifest revision mismatch')
     dev = re.match(r'Dev(\d+)(?:[._-]|$)', revision, re.IGNORECASE)
     after = manifest.get('after')
+    info = manifest.get('review')
+    if info:
+        validated = review_identity(revision, after['version'], info['source_commit'], info['status'],
+                                    info['generated_at'], info.get('intended_version'))
+        if validated['version'] != info['version']:
+            raise ValueError('Review version mismatch')
     if dev and (not isinstance(after, dict) or not re.search(
             rf'(?:^|[.+-])dev{dev[1]}(?:[.+-]|$)', str(after.get('version')), re.IGNORECASE)):
         raise ValueError('Review revision does not match the captured build version')
@@ -638,13 +738,16 @@ def preview_asset(directory, manifest, path, theme='light', proof=None):
     if theme not in ('light', 'dark'):
         raise ValueError('Unknown preview theme')
     revision = manifest['revision']
+    identity = review_presentation(manifest)
+    badge = (f"{identity['version']} · {identity['status'].replace('_', ' ')} · "
+             f"Source {identity.get('source_commit') or 'unverified'} · Generated {identity.get('generated_at') or 'unrecorded'}")
     palette = ('#212121', '#727272', '#fafafa', '#ffffff') if theme == 'light' else ('#e1e1e1', '#9b9b9b', '#111111', '#1c1c1c')
     names = ('primary-text-color', 'secondary-text-color', 'primary-background-color', 'card-background-color')
     css = ';'.join('--' + name + ':' + value for name, value in zip(names, palette))
     query = '?revision=' + revision
     return (f'<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>FPA {revision} controlled preview</title><style>html{{font-size:14px}}html,body{{margin:0;height:100%;{css}}}body{{display:grid;grid-template-rows:auto minmax(0,1fr)}}aside{{font:12px system-ui;padding:6px;background:#fff3ce;color:#222}}aside a{{color:#164b8c}}</style>'
-            f'<aside>{revision} · Exact delivered frontend; synthetic data/backend. HA maps/native backend and custom themes are not reproduced. Physical parity unconfirmed. <a href="/preview{query}&amp;theme=light">Light</a> · <a href="/preview{query}&amp;theme=dark">Dark</a> · <a href="/{query}">Review feedback</a></aside><fuel-prices-atlas></fuel-prices-atlas>'
+            f'<aside>{escape(badge)} · Exact source frontend; synthetic data/backend. HA maps/native backend and custom themes are not reproduced. Physical parity unconfirmed. <a href="/preview{query}&amp;theme=light">Light</a> · <a href="/preview{query}&amp;theme=dark">Dark</a> · <a href="/{query}">Review feedback</a></aside><fuel-prices-atlas></fuel-prices-atlas>'
             f'<script src="/preview-panel.js{query}"></script><script src="/preview-fixture.js{query}"></script>').encode('utf-8'), 'text/html; charset=utf-8'
 
 
@@ -741,14 +844,14 @@ def serve(run, history, port, launch, browse=False, expected=None):
                         return self.send(help_review.render(manifest,directory,token),'text/html; charset=utf-8')
                     events=read_history(history.with_name('help-decisions.json'))
                     result=events if path=='/help-history.json' else dict(
-                        revision=manifest['revision'],inventory=help_review.inventory(directory),decisions=events)
+                        revision=manifest['revision'],review=review_presentation(manifest),inventory=help_review.inventory(directory),decisions=events)
                     return self.export(manifest, json.dumps(result).encode('utf-8'), 'application/json; charset=utf-8', '.json', 'Help') if path == '/help-feedback.json' else self.send(json.dumps(result).encode('utf-8'), 'application/json; charset=utf-8')
                 except (ValueError,OSError,KeyError,TypeError):
                     return self.send(b'Help review unavailable. Existing records retained.','text/plain',409)
             if path == '/review-status.json':
                 status = dict(revision=manifest['revision'], version=manifest['after']['version'],
                               pid=os.getpid(), port=server.server_port, bind_address=server.server_address[0], started_at=started,
-                              verification=manifest.get('verification'))
+                              verification=manifest.get('verification'), review=review_presentation(manifest))
                 return self.send(json.dumps(status).encode('utf-8'), 'application/json; charset=utf-8')
             images = {capture['path']: capture for item in manifest['items'].values()
                       for capture in item['captures'].values() if capture and capture.get('path')}
@@ -825,7 +928,11 @@ def main():
     parser.add_argument('--baseline', type=Path)
     parser.add_argument('--candidate', type=Path)
     parser.add_argument('--workspace', type=Path, default=REPO / '.ui-review')
-    parser.add_argument('--revision', default='Dev67')
+    parser.add_argument('--revision', default='Dev67', help='Public release version; candidates use version-candidate-commit12; Dev names are historical only')
+    parser.add_argument('--published-source', action='store_true', help='Capture one verified published GitHub source archive, without a historical baseline')
+    parser.add_argument('--review-status', choices=('published_release','development_candidate','historical'))
+    parser.add_argument('--intended-version')
+    parser.add_argument('--publication-record', type=Path)
     parser.add_argument('--engine', default='webkit', choices=['webkit', 'chromium'])
     parser.add_argument('--browser-path', type=Path)
     parser.add_argument('--node', default=shutil.which('node') or 'node')
@@ -858,19 +965,55 @@ def main():
                 and args.expected_commit and args.expected_package_sha256):
             parser.error('Activation requires the accepted package, worktree, version, commit and package SHA-256')
         try:
-            activate(workspace, args.revision, dict(source_path=str(args.source_worktree.resolve()),
+            expected = dict(source_path=str(args.source_worktree.resolve()),
                      package_path=str(args.candidate.resolve()), version=args.expected_version,
-                     commit=args.expected_commit, package_sha256=args.expected_package_sha256))
+                     commit=args.expected_commit, package_sha256=args.expected_package_sha256)
+            if args.published_source:
+                if not args.publication_record:
+                    parser.error('Published source activation requires the verified publication record')
+                expected.update(source_kind='published_release', publication_record_path=str(args.publication_record.resolve()),
+                                publication_record_sha256=digest(args.publication_record.read_bytes()))
+            expected['reviewer_path'] = str(REPO)
+            activate(workspace, args.revision, expected)
         except (ValueError, OSError, KeyError) as error:
             parser.error(str(error))
         return
-    if bool(args.baseline) != bool(args.candidate):
+    if args.published_source:
+        if not (args.candidate and args.expected_version and args.expected_commit and args.publication_record
+                and args.source_worktree and args.expected_package_sha256):
+            parser.error('Published capture needs archive, source worktree, exact version/commit/hash and publication record')
+        review_identity(args.revision, args.expected_version, args.expected_commit, 'published_release', now())
+        verify_source(dict(source_path=str(args.source_worktree.resolve()), package_path=str(args.candidate.resolve()),
+            version=args.expected_version, commit=args.expected_commit, package_sha256=args.expected_package_sha256,
+            source_kind='published_release', publication_record_path=str(args.publication_record.resolve()),
+            publication_record_sha256=digest(args.publication_record.read_bytes())))
+        run.mkdir(parents=True, exist_ok=False)
+        after = capture(args.node, args.candidate.resolve(), run/'after', args.engine, args.browser_path, published=True)
+        before = dict(version='No comparison selected', items={}, errors=[])
+        manifest = make_manifest(run, before, after, args.revision)
+        if after['errors']:
+            parser.error('Published source capture failed; prior default retained. See renderer.log.')
+        verify_capture_conditions(manifest)
+        manifest['review'] = review_identity(args.revision, after['version'], args.expected_commit,
+                                             'published_release', now())
+        manifest['review']['single_source'] = True
+        atomic_json(run / MANIFEST, manifest)
+        help_review.combine(run, atomic_json, single_source=True)
+    elif bool(args.baseline) != bool(args.candidate):
         parser.error('Supply both build paths')
-    if args.baseline:
+    elif args.baseline:
+        if not (args.review_status and args.expected_version and args.expected_commit):
+            parser.error('New reviews need explicit release/candidate status and exact source revision')
+        review_identity(args.revision, args.expected_version,
+                        args.expected_commit, args.review_status, now(), args.intended_version)
         run.mkdir(parents=True, exist_ok=False)
         before = capture(args.node, args.baseline.resolve(), run / 'before', args.engine, args.browser_path)
         after = capture(args.node, args.candidate.resolve(), run / 'after', args.engine, args.browser_path)
-        atomic_json(run / 'review-manifest.json', make_manifest(run, before, after, args.revision))
+        manifest = make_manifest(run, before, after, args.revision)
+        if args.review_status:
+            manifest['review'] = review_identity(args.revision, after['version'], args.expected_commit,
+                args.review_status, now(), args.intended_version)
+        atomic_json(run / 'review-manifest.json', manifest)
         help_review.combine(run,atomic_json)
     try:
         expected = verified_default(workspace) if not args.capture_only else None

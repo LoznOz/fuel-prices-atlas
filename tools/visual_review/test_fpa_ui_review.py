@@ -535,7 +535,7 @@ class ReviewTest(unittest.TestCase):
             with opener.open(base+'/') as response:
                 self.assertIn('charset=utf-8',response.headers['Content-Type'])
                 page=response.read().decode('utf-8',errors='strict')
-            data=json.loads(re.search(r'const \{manifest, token, revisions\} = (.*);',page)[1])
+            data=json.loads(re.search(r'const \{manifest, token, revisions[^\n]*?\} = (.*);',page)[1])
             payload={**self.payload,'comment':text}
             request=Request(base+'/decision?revision=Dev69',json.dumps(payload,ensure_ascii=False).encode('utf-8'),
                             headers={'Origin':base,'X-FPA-Review':data['token'],'Content-Type':'application/json; charset=utf-8'})
@@ -547,6 +547,64 @@ class ReviewTest(unittest.TestCase):
                 self.assertIn(text,response.read().decode('utf-8',errors='strict'))
             with opener.open(base+'/history.json?revision=Dev69&offset=-660') as response:
                 self.assertEqual(json.loads(response.read())[0]['comment'],text)
+
+
+class ReleaseIdentityTest(unittest.TestCase):
+    def test_release_and_candidate_names_and_legacy_classification(self):
+        commit='a'*40
+        info=review.review_identity('v0.2.0b5','v0.2.0b5',commit,'published_release','2026-12-06T01:00:00Z')
+        self.assertEqual(info['source_commit'],commit)
+        with self.assertRaisesRegex(ValueError,'public version'):
+            review.review_identity('Dev77','v0.2.0b5',commit,'published_release','now')
+        with self.assertRaisesRegex(ValueError,'intended version'):
+            review.review_identity('v0.2.0b6','v0.2.0b5',commit,'development_candidate','now','v0.2.0b6')
+        candidate=review.review_identity('v0.2.0b6-candidate-'+commit[:12],'v0.2.0b5',commit,'development_candidate','now','v0.2.0b6')
+        self.assertEqual(candidate['intended_version'],'v0.2.0b6')
+        legacy={'revision':'Dev76','after':{'version':'0.2.0b3.dev76','captured_at':'then'},'verification':{'commit':commit}}
+        self.assertEqual(review.review_presentation(legacy)['status'],'historical')
+        self.assertNotIn('review',legacy)
+
+    def test_candidate_exports_use_public_target_and_exact_revision(self):
+        commit='a'*40
+        manifest={'revision':'v0.2.0b6-candidate-'+commit[:12],'after':{'version':'0.2.0b3.dev76'},'review':{'status':'development_candidate'}}
+        name=review.export_filename(manifest,'.json','Help',offset=-660)
+        self.assertTrue(name.startswith('FPA_UI_Review_v0.2.0b6-candidate-'+commit[:12]+'_Help_'))
+        self.assertNotIn('Dev76',name)
+
+    def test_published_archive_verifies_exact_source_and_rejects_tampering(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary)
+            commit='a'*40
+            paths={f'{review.COMPONENT}/manifest.json':b'{"version":"v0.2.0b5"}',f'{review.COMPONENT}/atlas_ui.js':b'published bytes'}
+            for p,b in paths.items():
+                f=root/p;f.parent.mkdir(parents=True,exist_ok=True);f.write_bytes(b)
+            package=root/'published.zip'
+            with ZipFile(package,'w') as archive:
+                archive.writestr('repo-root/README.md','Not a component')
+                for p,b in paths.items():archive.writestr('repo-root/'+p,b)
+            record=root/'release.json'
+            review.atomic_json(record,dict(schema='fpa.published-release-source.v1',repository_id=1481403530,version='v0.2.0b5',commit=commit,archive_sha256=review.digest(package.read_bytes()),draft=False,immutable=True))
+            expected=dict(source_path=str(root),commit=commit,version='v0.2.0b5',package_path=str(package),package_sha256=review.digest(package.read_bytes()),source_kind='published_release',publication_record_path=str(record),publication_record_sha256=review.digest(record.read_bytes()))
+            replies=[str(root),commit,'\n'.join(paths),'']
+            with patch.object(review,'git',side_effect=replies):
+                self.assertEqual(set(review.verify_source(expected)),set(paths))
+            (root/f'{review.COMPONENT}/atlas_ui.js').write_bytes(b'wrong')
+            with patch.object(review,'git',side_effect=replies),self.assertRaisesRegex(ValueError,'differs from source'):
+                review.verify_source(expected)
+            with ZipFile(package,'a') as archive:archive.writestr('repo-root/../escape','blocked')
+            with self.assertRaisesRegex(ValueError,'Unsafe published'):
+                review.component(package,root/'extracted',published=True)
+
+    def test_published_metadata_cannot_label_a_different_archive(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);(root/review.COMPONENT).mkdir(parents=True)
+            (root/review.COMPONENT/'manifest.json').write_text('{"version":"v0.2.0b5"}')
+            package=root/'source.zip'
+            with ZipFile(package,'w') as archive:archive.writestr('repo-root/'+review.COMPONENT+'/manifest.json','{}')
+            record=root/'release.json';review.atomic_json(record,dict(schema='fpa.published-release-source.v1',repository_id=1481403530,version='v0.2.0b4',commit='a'*40,archive_sha256=review.digest(package.read_bytes()),draft=False,immutable=True))
+            expected=dict(source_path=str(root),commit='a'*40,version='v0.2.0b5',package_path=str(package),package_sha256=review.digest(package.read_bytes()),source_kind='published_release',publication_record_path=str(record),publication_record_sha256=review.digest(record.read_bytes()))
+            with patch.object(review,'git',side_effect=[str(root),'a'*40,'','']),self.assertRaisesRegex(ValueError,'provenance mismatch'):
+                review.verify_source(expected)
 
 
 if __name__ == '__main__':

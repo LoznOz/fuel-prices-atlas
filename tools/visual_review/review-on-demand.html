@@ -10,6 +10,7 @@
   <h1>FPA UI Review</h1>
   <a id="help-review">Review Help content</a>
   <p id="builds"></p>
+  <p id="review-identity" class="note" style="overflow-wrap:anywhere"></p>
   <p id="provenance"></p>
   <p class="note" id="capture-acceptance">Controlled capture verification is separate from owner visual acceptance. Captures use synthetic data; native maps/backend are simulated. Original pictures and saved feedback remain retained.</p>
   <p id="preview-links" hidden><a id="preview-light" target="_blank" rel="noopener">Open delivered frontend · light</a> · <a id="preview-dark" target="_blank" rel="noopener">Open delivered frontend · dark</a>. Uses this window’s actual width; match HA panel width, theme and settings before comparison.</p>
@@ -48,7 +49,7 @@
   <div id="status" role="status">Loading review records…</div>
 </aside>
 <script>
-const {manifest, token, revisions} = %%DATA%%;
+const {manifest, token, revisions, revision_labels={}} = %%DATA%%;
 document.getElementById('help-review').href='/help?revision='+encodeURIComponent(manifest.revision);
 const get = id => document.getElementById(id);
 const elements = Object.fromEntries(['builds','revision','latest','screen','device','outstanding','progress','title','requirements','criteria','pair','checks','decision','comment','history','save-progress','discard','status'].map(id => [id,get(id)]));
@@ -90,7 +91,7 @@ function list(parent, values) {
 function figure(side, capture) {
   const result = document.createElement('figure');
   const label = document.createElement('figcaption');
-  label.textContent = sides[side] + ' · ' + manifest[side].version;
+  label.textContent = (manifest.review?.single_source?'Published frontend':sides[side]) + ' · ' + manifest[side].version;
   result.append(label);
   if (!capture?.path) {
     const paragraph = document.createElement('p');
@@ -132,11 +133,12 @@ function show(item) {
   document.querySelector('article').hidden = !item;
   if (!item) { lock(); return; }
   elements.title.textContent = item.title;
-  const change = item.changed === null ? 'Comparison unavailable' : item.changed ? 'Changed capture' : 'Unchanged capture';
+  const change = manifest.review?.single_source ? 'Single-source review' : item.changed === null ? 'Comparison unavailable' : item.changed ? 'Changed capture' : 'Unchanged capture';
   elements.requirements.textContent = [...item.requirements, manifest.engine, change].join(' · ');
   elements.criteria.textContent = item.criteria;
-  elements.pair.replaceChildren(...Object.entries(item.captures).map(([side,capture]) => figure(side,capture)));
-  const checks = Object.entries(item.captures).flatMap(([side,capture]) => [
+  elements.pair.replaceChildren(...Object.entries(item.captures).filter(([side])=>!manifest.review?.single_source||side==='after').map(([side,capture]) => figure(side,capture)));
+  if(manifest.review?.single_source)elements.pair.style.gridTemplateColumns='minmax(0,1fr)';
+  const checks = Object.entries(item.captures).filter(([side])=>!manifest.review?.single_source||side==='after').flatMap(([side,capture]) => [
     ...(capture?.issues || ['Capture unavailable']).map(issue => sides[side] + ' · ' + issue),
     ...(capture?.actions || []).map(action => sides[side] + ' · ' + action)
   ]);
@@ -203,7 +205,7 @@ elements['save-progress'].addEventListener('click', async () => {
       url.hash = location.hash;
       window.history.replaceState(null, '', url);
     }
-    elements.revision.replaceChildren(...revisions.map(name => new Option(name, name)));
+    elements.revision.replaceChildren(...revisions.map(name => new Option(revision_labels[name]||name, name)));
     elements.revision.value = manifest.revision;
     elements.revision.addEventListener('change', () => {
       const url = new URL('/', location.origin);
@@ -221,10 +223,13 @@ elements['save-progress'].addEventListener('click', async () => {
   const notes = manifest.verification_notes || [];
   get('verification').hidden = !notes.length;
   list(get('verification-notes'), notes);
-  elements.builds.textContent = 'Before ' + manifest.before.version + ' · After ' + manifest.after.version + ' · ' + manifest.revision;
+  elements.builds.textContent = manifest.review?.single_source ? 'Published release ' + manifest.after.version + ' · Direct published-source capture; no historical baseline' : 'Before ' + manifest.before.version + ' · After ' + manifest.after.version + ' · ' + manifest.revision;
+  const identity=manifest.presentation;
+  const statuses={published_release:'Published release',development_candidate:'Development candidate',historical:'Historical reference'};
+  get('review-identity').textContent=(statuses[identity.status]||'Historical reference')+' · FPA '+identity.version+(identity.status==='development_candidate'?' · Intended release '+identity.intended_version:'')+' · Source commit '+(identity.source_commit||'unverified')+' · Review generated '+(identity.generated_at?timestamp(identity.generated_at):'unrecorded');
   const proof = manifest.verification;
   get('provenance').textContent = proof
-    ? 'Verified Git commit ' + proof.commit + ' · Source ' + proof.source_path + ' · Verified ' + timestamp(proof.verified_at) + ' · Package provenance verified; environment/physical parity is separate'
+    ? 'Source/asset provenance verified ' + timestamp(proof.verified_at) + ' · Environment/physical parity is separate'
     : 'Historical capture · Git source verification unavailable';
   const records = resource('/history.json'); records.searchParams.set('records','1');
   const response = await fetch(records);

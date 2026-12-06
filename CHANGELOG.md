@@ -1,5 +1,15 @@
 # Changelog
 
+## UI Review procedure maintenance — 6 December 2026
+
+* Review published releases directly from their verified immutable source archive;
+  identify reviews by public version, with exact source, generation date and status.
+* Identify development candidates by intended version and source revision. Keep
+  Dev76 and existing feedback/captures explicitly historical, without rewriting them.
+* Separate the maintained reviewer implementation from the reviewed source in the
+  local Startup procedure; retain provenance/default and export safeguards.
+* Developer tooling/documentation only: no FPA runtime, release or HAOS change.
+
 ## v0.2.0b5 — provider transport maintenance, 6 December 2026
 
 * Release the owner-accepted FPA-ARCH-01 transport extraction: QLD/VIC/WA protocols

@@ -1,5 +1,26 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## FPA-UI-RELEASE-01 — review source identification, 6 December 2026
+
+The owner requires the existing reviewer to follow the latest published FPA
+release source, rather than retaining a historical Dev build as the current view.
+Public-version identification, complete source commit, generation date and
+Published release/Development candidate/Historical status are part of the review
+acceptance artifact. Candidates identify their intended version and exact revision.
+Keep Dev76, other historical captures and feedback; do not reinterpret their
+limited physical acceptance as acceptance of a new review. This is local developer
+tooling and procedure work only, with focused source/render/export verification.
+The FPA component, published v0.2.0b5, provider rules and HAOS are unchanged.
+
+Completed locally: the verified immutable published source at
+`3e456db2e8389cba495298286f67b830837ce432` supplies the default v0.2.0b5
+review (33 views, 48 Help entries). Dev76 and 803 historical files remain intact.
+Focused reviewer verification passed: 37 tests, 18 subtests, displayed image/hash
+checks and desktop/phone identity, export and source-mismatch checks. The existing
+MAINTAINING procedure now requires release/candidate identity and source evidence.
+Simulated HA/data/map and device/physical acceptance limitations remain visible;
+this completion does not extend earlier owner visual acceptance.
+
 Consolidated 2 December 2026. Stable identifiers and unresolved limitations are
 retained here; detailed historical logs and operational evidence remain private.
 Deferred means unresolved. This record does not grant publication or live authority.
