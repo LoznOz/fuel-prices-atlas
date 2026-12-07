@@ -22,14 +22,28 @@ async function runNative({engine='chromium',out}){
  const descriptor=prepared.stdout.trim().split(/\r?\n/).at(-1),origin='http://127.0.0.1:'+port;
  const credentials=JSON.parse(fs.readFileSync(descriptor,'utf8'));
  assert.equal(typeof credentials.username,'string');assert.equal(typeof credentials.password,'string');assert(credentials.password.length>0,'Owned descriptor requires its per-instance synthetic password');
- const log=fs.openSync(path.join(out,'native-'+engine+'-backend.log'),'wx');
+ const logPath=path.join(out,'native-'+engine+'-backend.log'),log=fs.openSync(logPath,'wx');
  const worker=spawn(python,['-X','utf8','-B',helper,'serve',descriptor],{cwd:source,stdio:['ignore',log,log]});
- const results=[],blocked=[];let browser,page,stage='Core availability',lastObserved=null;
- const safeText=text=>String(text).split(credentials.password).join('[synthetic password redacted]').replace(/SYNTHETIC-[A-Z-]+/g,'[synthetic input redacted]');
+ const results=[],blocked=[];let browser,page,stage='Core availability',lastObserved=null,lastTransportError=null,workerError=null;
+ worker.once('error',error=>{workerError=error;});
+ const safeText=text=>String(text).split(credentials.password).join('[synthetic password redacted]').replace(/SYNTHETIC-[A-Z-]+/g,'[synthetic input redacted]')
+  .replace(/(["']?(?:password|client_secret|subscriber_token|access_token|refresh_token)["']?\s*[:=]\s*)(["'])(.*?)\2/gi,'$1"[credential redacted]"')
+  .replace(/(Bearer\s+)[A-Za-z0-9._~+\/-]+/gi,'$1[credential redacted]');
+ async function pollStatus(){
+  if(workerError)throw Error('Native Core worker spawn failed: '+workerError.message);
+  if(worker.exitCode!==null||worker.signalCode!==null)throw Error('Native Core worker exited: code='+worker.exitCode+' signal='+worker.signalCode);
+  let response;
+  try{response=await fetch(origin+'/api/fpa_native_review/status',{signal:AbortSignal.timeout(5000)});}
+  catch(error){lastTransportError=error.cause?.code||error.name;return false;}
+  if(!response.ok){lastTransportError='HTTP '+response.status;return false;}
+  try{return await response.json();}
+  catch(error){if(error instanceof SyntaxError)throw error;lastTransportError=error.cause?.code||error.name;return false;}
+ }
  try{
-  const status=await waitFor(async()=>{if(worker.exitCode!==null)throw Error('Native Core worker exited '+worker.exitCode);try{const r=await fetch(origin+'/api/fpa_native_review/status');return r.ok?await r.json():false;}catch{return false;}},'native Core listener',180000);
+  const status=await waitFor(pollStatus,'native Core listener',180000);
   assert.equal(status.review.source_commit,revision);assert.equal(status.ha_core,'2026.12.0');assert.equal(status.ha_frontend,'20261125.4');
-  const ready=await waitFor(async()=>{const r=await fetch(origin+'/api/fpa_native_review/status');const value=await r.json();return value.native_dialogs?.status==='initializing'?false:value;},'genuine frontend bootstrap',180000);
+  stage='genuine frontend bootstrap';
+  const ready=await waitFor(async()=>{const value=await pollStatus();return !value||value.native_dialogs?.status==='initializing'?false:value;},'genuine frontend bootstrap',180000);
   assert.equal(ready.native_dialogs.status,'ready','Genuine native frontend blocked: '+JSON.stringify(ready.native_dialogs));
   const playwright=require(process.env.FPA_PLAYWRIGHT||'playwright');browser=await playwright[engine].launch({headless:true});
   for(const [device,width,height]of [['desktop',1440,960],['phone',390,844]]){
@@ -68,7 +82,7 @@ async function runNative({engine='chromium',out}){
    await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-complete.png')});fs.writeFileSync(path.join(out,'native-'+engine+'-'+device+'-steps.json'),JSON.stringify(observed,null,2));console.log(JSON.stringify({native_ui:'PASS',engine,device,source_commit:revision,journeys:results.filter(r=>r.device===device),entries:entries.length,saved_places:places.length}));await context.close();page=null;
   }
   return results;
- }catch(error){let aria='<page unavailable>',location=null;if(page){await page.screenshot({path:path.join(out,'native-'+engine+'-failure.png')}).catch(()=>{});aria=safeText(await page.locator('body').ariaSnapshot().catch(()=>'<unavailable>')).split('\n').filter(line=>!/password|subscriber.token|client.secret|access.token/i.test(line)).join('\n').slice(0,5000);const url=new URL(page.url());location=url.origin+url.pathname;fs.writeFileSync(path.join(out,'native-'+engine+'-failure.txt'),'Stage: '+stage+'\n'+aria);}console.error(JSON.stringify({native_ui:'FAIL',engine,source_commit:revision,stage,url:location,last_flow:lastObserved,aria}));throw Error('Native '+engine+' '+stage+': '+safeText(error.message));}
+ }catch(error){let aria='<page unavailable>',location=null;if(page){await page.screenshot({path:path.join(out,'native-'+engine+'-failure.png')}).catch(()=>{});aria=safeText(await page.locator('body').ariaSnapshot().catch(()=>'<unavailable>')).split('\n').filter(line=>!/password|subscriber.token|client.secret|access.token/i.test(line)).join('\n').slice(0,5000);const url=new URL(page.url());location=url.origin+url.pathname;fs.writeFileSync(path.join(out,'native-'+engine+'-failure.txt'),'Stage: '+stage+'\n'+aria);}const backendTail=safeText(fs.readFileSync(logPath,'utf8')).slice(-8000);console.error(JSON.stringify({native_ui:'FAIL',engine,source_commit:revision,stage,url:location,last_flow:lastObserved,worker_exit_code:worker.exitCode,worker_exit_signal:worker.signalCode,last_transport_error:lastTransportError,aria,backend_tail:backendTail}));throw Error('Native '+engine+' '+stage+': '+safeText(error.message));}
  finally{if(browser)await browser.close();if(worker.exitCode===null&&worker.signalCode===null){await new Promise(resolve=>{const timer=setTimeout(resolve,10000);worker.once('exit',()=>{clearTimeout(timer);resolve();});worker.kill('SIGINT');});if(worker.exitCode===null&&worker.signalCode===null)worker.kill('SIGKILL');}fs.closeSync(log);fs.writeFileSync(path.join(out,'native-'+engine+'-results.json'),JSON.stringify({source_commit:revision,synthetic:true,stage,results,blocked_external_requests:blocked,workspace},null,2));}
 }
 module.exports={runNative};
