@@ -83,7 +83,9 @@ async function runNative({engine='chromium',out}){
    const readNative=command=>page.evaluate(command=>document.querySelector('home-assistant').hass.callWS(command),command);
    const step=expected=>waitFor(()=>last?.step_id===expected&&last,device+' native step '+expected);
    const submit=()=>dialog().getByRole('button',{name:/^(Next|Submit|Save|Confirm)$/i}).last().click();
-   async function select(label,option){const field=dialog().getByRole('combobox',{name:label});await field.click();const target=page.getByRole('option',{name:option}).or(page.locator('ha-list-item,ha-dropdown-item,ha-combo-box-item').filter({hasText:option}));await target.filter({visible:true}).first().click();}
+   // Matched ha-select renders ha-picker-field type=button and its own
+   // ha-dropdown-item choices (11945 frontend chunk), rather than a combobox.
+   async function select(label,option){await dialog().getByRole('button',{name:label}).click();await dialog().locator('ha-select ha-dropdown-item').filter({hasText:option}).filter({visible:true}).first().click();}
    // Exact matched frontend's dialog-data-entry-flow renders Finish for saved
    // entries and a footer Close for abort results. Scope to the footer so its
    // always-present header Close cannot race the result's actual rendering.
