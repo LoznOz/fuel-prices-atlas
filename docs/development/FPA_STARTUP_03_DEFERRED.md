@@ -66,6 +66,14 @@ generation publication. Never silently defer integrity checks or claim usable
 search before eligibility succeeds. Full restart, owner reload and empty initial
 setup need distinct acceptance. No deferral is implemented or authorised here.
 
+The measured local runtime checkpoint `630edd7` remains retained in a local
+recovery branch. Uploaded clean checkpoint `55dda4f469306caeecd7a4a5b0e895dfc38189ca`
+has identical complete component bytes (no runtime change). The publication guard
+rejected fixed synthetic credential assignments in developer fixtures before any
+upload. Per-instance/per-test generated credentials replace them; the unpublished
+checkpoint range was reassembled with its original history retained locally.
+No remote history, guard, exception or protected-main rule was changed.
+
 D2 adds a library-owned pure proof decision and HA-owned durable ordering. Only
 newly attested NT reference/prices and shared FuelCheck full/reference reservations
 qualify. A read-back-verified durable handoff precedes the actual transport handler.
