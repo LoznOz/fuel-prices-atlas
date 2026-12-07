@@ -48,6 +48,7 @@ async function runNative({engine='chromium',out}){
  const results=[],blocked=[];let browser,page,stage='Core availability',lastObserved=null,lastTransportError=null,workerError=null;
  worker.once('error',error=>{workerError=error;});
  const safeText=text=>String(text).split(credentials.password).join('[synthetic password redacted]').replace(/SYNTHETIC-[A-Z-]+/g,'[synthetic input redacted]')
+  .replace(/([?&](?:token|code|authSig|access_token|refresh_token)=)[^&#\s"'<>]+/gi,'$1[credential redacted]')
   .replace(/(["']?(?:password|client_secret|subscriber_token|access_token|refresh_token)["']?\s*[:=]\s*)(["'])(.*?)\2/gi,'$1"[credential redacted]"')
   .replace(/(Bearer\s+)[A-Za-z0-9._~+\/-]+/gi,'$1[credential redacted]');
  async function pollStatus(){
@@ -76,11 +77,14 @@ async function runNative({engine='chromium',out}){
    const readNative=command=>page.evaluate(command=>document.querySelector('home-assistant').hass.callWS(command),command);
    const step=expected=>waitFor(()=>last?.step_id===expected&&last,device+' native step '+expected);
    const submit=()=>dialog().getByRole('button',{name:/^(Next|Submit|Save|Confirm)$/i}).last().click();
-   async function select(label,option){const field=dialog().getByRole('combobox',{name:label});await field.click();const target=page.getByRole('option',{name:option}).first();if(await target.count())await target.click();else await page.locator('ha-list-item,ha-dropdown-item,ha-combo-box-item').filter({hasText:option}).last().click();}
-   async function finish(){const button=dialog().getByRole('button',{name:/^(Finish|Done|Skip and finish)$/i});if(await button.count())await button.last().click();await waitFor(async()=>!await page.getByRole('dialog').count(),'native result closed');}
-   async function add(){last=null;await page.goto(origin+'/config/integrations/dashboard');await page.getByRole('button',{name:'Add integration',exact:true}).click();const search=dialog().getByRole('textbox');if(await search.count())await search.first().fill('Fuel Prices Atlas');await dialog().getByText('Fuel Prices Atlas',{exact:true}).last().click();await step('consumer_country');}
+   async function select(label,option){const field=dialog().getByRole('combobox',{name:label});await field.click();const target=page.getByRole('option',{name:option}).or(page.locator('ha-list-item,ha-dropdown-item,ha-combo-box-item').filter({hasText:option}));await target.filter({visible:true}).first().click();}
+   // Exact matched frontend's dialog-data-entry-flow renders Finish for saved
+   // entries and a footer Close for abort results. Scope to the footer so its
+   // always-present header Close cannot race the result's actual rendering.
+   async function finish(){await dialog().locator('ha-dialog-footer').getByRole('button',{name:/^(Finish|Done|Skip and finish|Close)$/i}).last().click();await waitFor(async()=>!await page.getByRole('dialog').count(),'native result closed');}
+   async function add(){last=null;await page.goto(origin+'/config/integrations/dashboard');await page.getByRole('button',{name:'Add integration',exact:true}).click();await dialog().getByRole('textbox').first().fill('Fuel Prices Atlas');await dialog().getByText('Fuel Prices Atlas',{exact:true}).last().click();await step('consumer_country');}
    async function chooseQueensland(){await submit();await step('consumer_jurisdiction');await select(/state or territory/i,/Queensland/);await submit();}
-   async function cancel(){const close=dialog().getByRole('button',{name:/^(Close|Cancel)$/i});if(await close.count())await close.first().click();else await page.keyboard.press('Escape');const confirm=page.getByRole('button',{name:/^(Yes|Discard|Abort|Cancel setup)$/i});if(await confirm.count())await confirm.last().click();await waitFor(async()=>!await page.getByRole('dialog').count(),'native cancellation');}
+   async function cancel(){await dialog().getByRole('button',{name:'Close',exact:true}).first().click();const confirm=page.getByRole('button',{name:/^(Yes|Discard|Abort|Cancel setup)$/i}).last();const action=await waitFor(async()=>!await page.getByRole('dialog').count()?'closed':await confirm.isVisible()?'confirm':false,'native cancellation result or confirmation');if(action==='confirm')await confirm.click();await waitFor(async()=>!await page.getByRole('dialog').count(),'native cancellation');}
    async function entryRow(title){await page.goto(origin+'/config/integrations/integration/fuel_prices_atlas');const row=page.locator('ha-config-entry-row').filter({hasText:title});await row.first().waitFor();return row.first();}
    await page.goto(origin+'/config/integrations/dashboard');await page.getByRole('textbox',{name:'Username',exact:true}).fill(credentials.username);await page.getByRole('textbox',{name:'Password',exact:true}).fill(credentials.password);await page.getByRole('button',{name:'Log in',exact:true}).click();await page.getByRole('button',{name:'Add integration',exact:true}).waitFor();
    const before=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});assert.equal(before.length,device==='desktop'?0:2,'Each browser starts from the expected genuine saved state');
