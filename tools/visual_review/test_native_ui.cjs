@@ -1,7 +1,7 @@
 /* Genuine Core/frontend journeys. No request fulfilment, flow API writes or UI clones. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {spawn,spawnSync}=require('node:child_process');
-const net=require('node:net');
+const net=require('node:net'),os=require('node:os');
 const source=path.resolve(__dirname,'../..');
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function waitFor(fn,label,timeout=60000){const end=Date.now()+timeout;while(Date.now()<end){const value=await fn();if(value)return value;await delay(100);}throw Error('Timed out: '+label);}
@@ -12,7 +12,12 @@ async function runNative({engine='chromium',out}){
  assert(process.env.FPA_UI_TEMP,'FPA_UI_TEMP must identify an owned disposable parent outside Git');
  fs.mkdirSync(path.resolve(process.env.FPA_UI_TEMP),{recursive:true});
  const python=process.env.FPA_PYTHON||'python',helper=path.join(__dirname,'native_review.py');
- const parent=fs.mkdtempSync(path.join(path.resolve(process.env.FPA_UI_TEMP),'native-ui-'+engine+'-'));
+ // Runner work/temp ancestors can carry inherited ACLs that the real private
+ // store correctly rejects. Only this fresh native fixture uses runner home;
+ // browser profiles retain FPA_UI_TEMP. Never alter an ancestor's ACL or mode.
+ const nativeBase=process.platform==='linux'?os.homedir():path.resolve(process.env.FPA_UI_TEMP);
+ const parent=fs.mkdtempSync(path.join(nativeBase,'.fpa-native-ui-'+engine+'-'));
+ if(process.platform==='linux')assert.equal(fs.statSync(parent).mode&0o777,0o700,'Fresh native fixture must be private');
  const workspace=path.join(parent,'FPA_UI_Review_Native'),port=await freePort(),reviewerPort=await freePort();
  const commit=spawnSync('git',['-C',source,'rev-parse','HEAD'],{encoding:'utf8'});assert.equal(commit.status,0);
  const revision=commit.stdout.trim(),args=['-X','utf8','-B',helper,'prepare','--workspace',workspace,'--source',source,'--commit',revision,'--status','development_candidate','--intended-version','v0.2.0b6','--port',String(port),'--reviewer-port',String(reviewerPort)];
@@ -82,7 +87,20 @@ async function runNative({engine='chromium',out}){
    await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-complete.png')});fs.writeFileSync(path.join(out,'native-'+engine+'-'+device+'-steps.json'),JSON.stringify(observed,null,2));console.log(JSON.stringify({native_ui:'PASS',engine,device,source_commit:revision,journeys:results.filter(r=>r.device===device),entries:entries.length,saved_places:places.length}));await context.close();page=null;
   }
   return results;
- }catch(error){let aria='<page unavailable>',location=null;if(page){await page.screenshot({path:path.join(out,'native-'+engine+'-failure.png')}).catch(()=>{});aria=safeText(await page.locator('body').ariaSnapshot().catch(()=>'<unavailable>')).split('\n').filter(line=>!/password|subscriber.token|client.secret|access.token/i.test(line)).join('\n').slice(0,5000);const url=new URL(page.url());location=url.origin+url.pathname;fs.writeFileSync(path.join(out,'native-'+engine+'-failure.txt'),'Stage: '+stage+'\n'+aria);}const backendTail=safeText(fs.readFileSync(logPath,'utf8')).slice(-8000);console.error(JSON.stringify({native_ui:'FAIL',engine,source_commit:revision,stage,url:location,last_flow:lastObserved,worker_exit_code:worker.exitCode,worker_exit_signal:worker.signalCode,last_transport_error:lastTransportError,aria,backend_tail:backendTail}));throw Error('Native '+engine+' '+stage+': '+safeText(error.message));}
+ }catch(error){let aria='<page unavailable>',location=null;if(page){await page.screenshot({path:path.join(out,'native-'+engine+'-failure.png')}).catch(()=>{});aria=safeText(await page.locator('body').ariaSnapshot().catch(()=>'<unavailable>')).split('\n').filter(line=>!/password|subscriber.token|client.secret|access.token/i.test(line)).join('\n').slice(0,5000);const url=new URL(page.url());location=url.origin+url.pathname;fs.writeFileSync(path.join(out,'native-'+engine+'-failure.txt'),'Stage: '+stage+'\n'+aria);}const backendTail=safeText(fs.readFileSync(logPath,'utf8')).slice(-8000);console.error(JSON.stringify({native_ui:'FAIL',engine,source_commit:revision,stage,url:location,last_flow:lastObserved,worker_exit_code:worker.exitCode,worker_exit_signal:worker.signalCode,last_transport_error:lastTransportError,aria,backend_tail:backendTail}));
+  if(process.platform==='linux'&&(stage==='Core availability'||stage==='genuine frontend bootstrap'||/_acl|private.*acl/i.test(backendTail))){
+   const probe=spawnSync(python,['-c',`import os,sys,json,stat
+from pathlib import Path
+p=Path(sys.argv[1]); rows=[]
+for item in (p,*p.parents):
+ s=item.lstat(); row=dict(path=str(item),mode=oct(stat.S_IMODE(s.st_mode)),uid=s.st_uid,gid=s.st_gid,symlink=stat.S_ISLNK(s.st_mode))
+ try: row['acl_attributes']=[n for n in os.listxattr(item,follow_symlinks=False) if 'acl' in n.lower()]
+ except OSError as e: row['xattr_errno']=e.errno
+ rows.append(row)
+print(json.dumps(dict(euid=os.geteuid(),ancestors=rows)))`,parent],{encoding:'utf8',timeout:5000});
+   console.error('Native fixture read-only placement check: '+safeText(probe.stdout||probe.stderr).slice(-8000));
+  }
+  throw Error('Native '+engine+' '+stage+': '+safeText(error.message));}
  finally{if(browser)await browser.close();if(worker.exitCode===null&&worker.signalCode===null){await new Promise(resolve=>{const timer=setTimeout(resolve,10000);worker.once('exit',()=>{clearTimeout(timer);resolve();});worker.kill('SIGINT');});if(worker.exitCode===null&&worker.signalCode===null)worker.kill('SIGKILL');}fs.closeSync(log);fs.writeFileSync(path.join(out,'native-'+engine+'-results.json'),JSON.stringify({source_commit:revision,synthetic:true,stage,results,blocked_external_requests:blocked,workspace},null,2));}
 }
 module.exports={runNative};
