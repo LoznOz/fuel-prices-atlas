@@ -43,17 +43,58 @@ package assets and visible simulation limits are mandatory. A synthetic map or
 native-flow fixture does not establish physical Home Assistant acceptance.
 Preserve existing review feedback; use a new workspace for independent testing.
 
-Interactive review uses the shipped version-bound frontend; the journey picker
-and scenario controls supply development-only data, not replacement FPA markup.
-Exercise dropdown selections and dependent screens through their real controls,
-then navigation, confirmation/cancel, validation failures and recovery states.
-Preserve screenshot/Help review and distinguish a synthetic API contract from a
-genuine native HA dialog. Current fixtures emulate HA map/native responses; Python
-flow tests alone do not establish native frontend/backend journeys. A future
-native-dialog bridge needs a disposable real HA instance, matching official HA
-frontend, synthetic users/data and fake transports with external traffic blocked.
-That assessment is retained in the engineering record; its implementation remains
-separately controlled. Reuse the existing browser/HA tooling, not a copied FPA UI.
+Interactive review uses the shipped version-bound frontend. Existing screenshot,
+Help, journey and scenario views remain available and explicitly synthetic. Native
+HA dialog review uses the genuine matching Core 2026.12.0 and official frontend
+20261125.4, provisioned as development dependencies only. It is a separate owned
+synthetic HA installation, without operational credentials, provider access or
+production runtime dependencies. An ordinary gallery fixture is not native proof.
+
+Native sessions use an exact committed component snapshot and an explicit
+published release or intended-version development candidate identity. They show
+version, complete commit, generation date and status. Keep published b5 as the
+verified default/reference and Dev76 historical. Preserve all captures and
+feedback. Use fresh headless test profiles; never attach personal browser sessions.
+The isolated backend denies external and undeclared local networking and access
+to operational storage. Map tiles/search remain blocked; native selectors do not
+establish geographical geocoding or physical Companion/HAOS acceptance.
+
+### Genuine native review: platform and source checks
+
+Native review is developer tooling, separate from the verified gallery/default.
+Use `tools/visual_review/native_review.py prepare` with `--workspace` pointing to
+an explicitly owned `FPA_UI_Review_Native` outside Git, `--source`, exact `--commit`
+and `--status`. Candidates also require `--intended-version`; the manifest stays
+unchanged. `serve <descriptor>` starts only its loopback synthetic Core. `register
+--review-workspace <existing-workspace> <descriptor>` adds an explicit native
+selection without changing the gallery/default. A published selection must match
+the existing verified published gallery identity and source commit. Use only the
+printed synthetic login and `SYNTHETIC-` credential values.
+
+The maintained reviewer exposes `/native?revision=<exact-revision>`, validates
+source hashes and live identity, and shows the actual Core service-bootstrap
+preflight separately from backend health. Missing dependencies produce an explicit
+blocked page; an HTTP listener or successful login does not establish working
+native dialogs. Retain the existing FPA preview/gallery and historical feedback.
+
+Current Windows limitation: genuine Core `get_services` validates supported
+features by importing all base component classes, including Assist. Its official
+`pymicro-vad==1.0.1` and `pyspeex-noise==1.0.2` dependencies have no compatible
+Windows wheels and no documented Windows build route. No native compiler is
+installed. Do not fabricate service responses, replace native controls, patch
+Core or relax storage/network guards to clear this blocker. Local interactive
+native journeys remain incomplete pending a separately agreed platform/build
+approach; the native page accurately reports this. This is unrelated to the
+published integration's HAOS operation.
+
+Existing Linux Contribution CI provisions the official development-only pins
+before offline execution and runs `test_native_ui.cjs` through the existing
+Chromium/WebKit readiness lane. The stock Linux compiler builds the official
+vendored C++ dependencies; no new workflow, local Linux infrastructure or production dependency
+is introduced. Required Linux native failures fail Contribution verification.
+Windows readiness reports native coverage as **BLOCKED**, separately from the
+existing frontend journey results. `FPA_PYTHON` optionally selects the provisioned
+interpreter; `FPA_FRONTEND_ASSETS` selects a verified development overlay only.
 
 Build only after source/provenance, independent tests, applicable native lifecycle
 and packaging authority pass G-01..G-06. The deterministic builder is

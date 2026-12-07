@@ -89,7 +89,12 @@ private locations or backups.
 ## Development and licensing
 
 Unreleased engineering corrections address in-progress update notifications and
-FuelWatch diagnostic status. They are prepared for subsequent consolidation;
+FuelWatch diagnostic status. The approved development work also reduces repeated
+restoration processing, narrowly reconciles positively proven unsent requests
+with charges retained, and adds an isolated native HA review prototype. Full local native dialogs are
+blocked by Home Assistant native dependencies on Windows; existing FPA previews
+and screenshots remain available. These changes
+are prepared for subsequent consolidation;
 the published beta remains v0.2.0b5. See the [changelog](CHANGELOG.md) and
 [engineering record](docs/development/FPA_STARTUP_03_DEFERRED.md).
 

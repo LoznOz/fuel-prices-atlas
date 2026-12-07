@@ -9,6 +9,7 @@
 <header>
   <h1>FPA UI Review</h1>
   <a id="help-review">Review Help content</a>
+  · <a href="/native" id="native-review">Genuine native HA dialogs</a>
   <p id="builds"></p>
   <p id="review-identity" class="note" style="overflow-wrap:anywhere"></p>
   <p id="provenance"></p>
@@ -51,6 +52,7 @@
 <script>
 const {manifest, token, revisions, revision_labels={}} = %%DATA%%;
 document.getElementById('help-review').href='/help?revision='+encodeURIComponent(manifest.revision);
+document.getElementById('native-review').href='/native?revision='+encodeURIComponent(manifest.revision);
 const get = id => document.getElementById(id);
 const elements = Object.fromEntries(['builds','revision','latest','screen','device','outstanding','progress','title','requirements','criteria','pair','checks','decision','comment','history','save-progress','discard','status'].map(id => [id,get(id)]));
 const items = Object.values(manifest.items);

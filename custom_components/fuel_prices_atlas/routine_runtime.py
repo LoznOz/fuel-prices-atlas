@@ -371,6 +371,8 @@ class Host:
                         continue
                     if OPTION in entry.options:
                         store=self.prepare(p,self.read_options_for_apply(p))
+                        if POLICIES[p].get('pretransport_operations') and self.enabled(p,restoring=True):
+                            self.reconcile_pretransport(p,self.cached_states[p],utc(self.clock()),restoring=True)
                         if p=='VIC' and self.enabled(p,restoring=True):
                             self.reconcile_vic(store,self.cached_states[p],utc(self.clock()),restoring=True)
                         if p=='VIC':
@@ -480,7 +482,8 @@ class Host:
                     timedelta(hours=1) if selected and selected.affected_members else timedelta(minutes=self.options(p)['price_minutes']))
                 with sync_lock(self.hass,'routine_lock',self._io_lock):
                     self.verify_seed(p)
-                    store.reserve(kind,self.clock(),gap)
+                    store.reserve(kind,self.clock(),gap,
+                        guarded_transport=kind in POLICIES[p].get('pretransport_operations',()))
                     self.cached_states[p]=store.state()
             client.claim_full_transport(reserve,executor=self.hass.async_add_executor_job)
         else:
@@ -517,6 +520,85 @@ class Host:
         from .startup import report_options
         self.errors['QLD']='qld_'+operation+'_journal_requires_review'
         report_options(self.hass,'QLD','qld_'+operation+'_accounting',error)
+
+    @serialized
+    def reconcile_pretransport(self,p,state,now,*,restoring=False):
+        """Close only positively guarded, never-handed-off data reservations."""
+        if (not POLICIES[p].get('pretransport_operations') or not state['pending']
+                or not self.enabled(p,restoring=restoring) or p in self.acquisition_owners):
+            return state
+        store=self.stores[p];generation=self.generations.get(p,0)
+        try:
+            self.verify_seed(p)
+            fresh=store.state()
+            if len(fresh['pending'])!=1:return fresh
+            identity,event=next(iter(fresh['pending'].items()))
+            operation=event.get('endpoint_operation',event['operation'])
+            # Cheap rejection only; no proof or trust is minted before the
+            # retained cohort and complete journal are actually verified.
+            if (event.get('transport_guard') is None or identity!=len(fresh['events'])
+                    or identity in fresh['handoffs'] or identity in fresh['responses']
+                    or operation not in POLICIES[p]['pretransport_operations']):
+                return fresh
+            retained=store.load_cache(state=fresh)
+            if p=='NT':
+                from .nt_snapshots import Cache,restore
+                # Verify the retained cohort; do not publish it, advance its
+                # first-price clock or discard staged price batches.
+                verified,_=restore(retained or Cache())
+                if operation=='prices' and not (verified.pending or verified.accepted):
+                    raise ValueError('routine_pretransport_cohort_unverified')
+            if (generation!=self.generations.get(p,0) or not self.enabled(p,restoring=restoring)
+                    or p in self.acquisition_owners):
+                return fresh
+            proof=store.pretransport_candidate(now,cohort_verified=True,owner_active=False)
+            if (proof is None or proof.request_id!=identity or proof.operation!=operation
+                    or proof.reserved_at!=datetime.fromisoformat(event['at'])):
+                return store.state()
+            processing={'request_id':proof.request_id,'operation':proof.operation,'reason_code':'pretransport_guard_verified',
+                'lifecycle_outcome':'interrupted_before_handoff','last_verified_stage':'reservation',
+                'reconciled':True,'charge_retained':True,
+                'minimum_not_before':proof.minimum_not_before.isoformat()}
+            deadlines=[now+timedelta(seconds=60),*store.pretransport_deadlines(fresh,proof)]
+            scheduling=None
+            if p=='NSW':
+                event=fresh['pending'][proof.request_id]
+                reserved=event.get('recovery_reservation')
+                if reserved is not None and (type(reserved) is not dict
+                        or reserved.get('schema')!='fpa.recovery.schedule.v1'
+                        or reserved.get('purpose') not in ('initial','recovery','normal')
+                        or type(reserved.get('attempts_used')) is not int or reserved['attempts_used']<0):
+                    raise ValueError('routine_pretransport_schedule_unverified')
+                charges=store._charges(fresh['events'])
+                selected=recovery.decision(self,p,{**fresh,'pending':{}},charges,
+                    self.effective_ceiling(p),now,restoring=restoring)
+                legacy=recovery.journal_facts(fresh,p,recovery.policy(p,self.options(p)))['legacy']
+                if legacy is not None:deadlines.append(legacy)
+                purpose=reserved['purpose'] if reserved is not None else 'normal'
+                used=reserved['attempts_used']-int(purpose=='recovery') if reserved is not None else selected.attempts_used
+                if used<0:raise ValueError('routine_pretransport_schedule_unverified')
+                selected=replace(selected,mode=purpose,attempts_used=used)
+                scheduling=recovery.evidence(self,p,selected,proof.operation,'interrupted_before_handoff',
+                    now,0,None,None,processing,fresh)
+                if reserved is not None:
+                    scheduling['recovery_episode']=reserved['recovery_episode']
+                deadlines.append(now+timedelta(seconds=scheduling['local_delay_seconds']))
+            store.complete([proof.request_id],proof.operation,'interrupted_before_handoff',now,max(deadlines),
+                processing_diagnostic=processing,scheduling=scheduling,pretransport=proof,
+                commit_guard=lambda:self.stores.get(p) is store and generation==self.generations.get(p,0)
+                    and self.enabled(p,restoring=restoring) and p not in self.acquisition_owners)
+            result=store.state()
+            self.cached_states[p]=result
+            return result
+        except BudgetHold:
+            # Options/unload may retire this owner while its worker verifies
+            # evidence. Leave the original reservation for the next live owner.
+            return state
+        except Exception as error:
+            from .startup import report_options
+            self.errors[p]=p.lower()+'_pretransport_requires_review'
+            report_options(self.hass,p,'pretransport_reconciliation',error)
+            return state
 
     @serialized
     def reconcile_qld(self,store,state,charges,now,*,restoring=False):
@@ -603,6 +685,9 @@ class Host:
             self.seed_verified[p]=False;self.errors[p]='routine_storage_requires_review';return None
         state,charges=store.read_accounting();v=self.options(p)
         self.cached_states[p]=state
+        if state['pending'] and POLICIES[p].get('pretransport_operations'):
+            state=self.reconcile_pretransport(p,state,now)
+            if p in self.errors:return None
         if p=='VIC' and state['pending']:
             state=self.reconcile_vic(store,state,now)
             if p in self.errors or self.vic_publication_pending:return None
@@ -681,6 +766,9 @@ class Host:
         try:
             if self.nt_reload:
                 await self.drained_io(self.load,'NT',self.stores['NT'])
+            if self.cached_states['NT']['pending']:
+                await self.drained_io(self.reconcile_pretransport,'NT',self.cached_states['NT'],utc(self.clock()))
+                if 'NT' in self.errors:return
             if self.nt_engine is None:
                 self.nt_engine=Engine(self,self.stores['NT'],self.entry('NT'))
             await self.nt_engine.tick()

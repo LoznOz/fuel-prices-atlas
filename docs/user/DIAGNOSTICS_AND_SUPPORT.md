@@ -54,6 +54,16 @@ is not a promise of the next daily update. Operational health does not establish
 complete geographical coverage. Published v0.2.0b5 does not yet contain these
 corrections; do not reinstall, resume recovery or change credentials to obtain them.
 
+The approved development candidate can also close a newly guarded NT or shared
+FuelCheck data reservation when verified evidence proves that transport never
+started. Its original charge and spacing remain, and the journal records the
+local closure. This does not publish prices or trigger an immediate request.
+Older unmarked reservations, authentication/compound transactions, unknown
+transport outcomes and unverifiable journals still require safe review. Never
+remove records, reset allowances or interpret a missing handoff alone as proof.
+The owner's 6 December evidence already shows no pending requests and requires
+no recovery; this change does not authorise action on that installation.
+
 **Stats → Provider API activity** is administrator-only and loaded on demand.
 It distinguishes reservations, recorded responses and successful publications.
 Refreshing this saved activity makes no provider request. Detailed accounting and

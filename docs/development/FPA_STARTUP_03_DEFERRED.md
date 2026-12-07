@@ -1,5 +1,112 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## FPA-PARALLEL-ENGINEERING-02 — approved implementation, 7 December 2026
+
+This supersedes the implementation holds in the historical assessment below only
+for owner-approved D1 restoration efficiency, D2 positively proven pre-transport
+closure and D3 isolated genuine native HA dialog review. Baseline is Draft PR #6
+`8a0c27f27dbc4d871120948feac9cbc9beb8fce9`; operational comparison remains published
+b5 `3e456db2e8389cba495298286f67b830837ce432`. Previous notification, WA diagnostic
+and version-format corrections remain. Staged startup deferral, broader recovery,
+provider requests, operational changes, version advance, packages, main merge and
+release remain excluded. BETA-02–05, FPA-OVERVIEW-01, geographical search and other
+retained architectural requirements are not closed by this cycle.
+
+D1 reduces immutable signature work, bounds NT JSON reuse to reference/current
+price roles within a synchronous generation and bounds FuelCheck timestamp reuse
+to each build. Mutable timezone and forged decoded-tree witnesses preserve fresh
+validation. Admission diagnostics read unchanged records once; pruning reverifies
+survivors and later loads read fresh evidence. No decoded cache survives its
+validation owner. Existing b5 initial journal/VIC replay reuse is a baseline, not
+a new improvement. Performance and staged-initialisation conclusions follow the
+matched measurement receipts; physical HAOS savings are not inferred.
+
+Matched performance verification completed: nine fresh-process Windows/Core
+2026.12.0 samples alternate three sources over identical authored bodies and
+journal chains. Each has 256 stations per NSW/TAS/VIC domain, 220 NT outlets/22
+batches, 1,000 completed journal events per connection and 32 admission reports.
+Actual component, ConfigEntryManager, native sensors and eligible owner projection
+execute. The explicit private-directory and pre-seeded Installation seams exclude
+native privacy/filesystem performance; warm imports/base HA boot are outside the
+measurement. QLD/WA do not have populated histories in this workload.
+
+| Measured seconds, median of three | Published b5 | PR #6 baseline | Candidate |
+| --- | ---: | ---: | ---: |
+| Component setup | 1.982 | 1.983 | 1.786 |
+| Routine restore | 1.982 | 1.982 | 1.786 |
+| Component/entries/first eligible owner projection | 4.107 | 4.088 | 3.832 |
+| Process CPU, measured work | 3.844 | 3.859 | 3.734 |
+| Owner entry setup | 1.656 | 1.652 | 1.630 |
+
+Routine restoration is about 10% faster and first usable projection about 7%
+faster than b5 for this fixture. Provider wall medians (b5 → candidate) are NT
+0.980 → 0.902 s, FuelCheck 0.300 → 0.242 s and VIC 0.701 → 0.643 s. Provider
+thread CPU and executor durations are retained, alongside process CPU. RSS/peak
+RSS remain approximately 279 MiB; no material retained-memory increase is shown.
+Median maximum 10 ms heartbeat gaps are 0.167 → 0.160 s; this is bounded-workload
+observation, not a full-boot lag guarantee. Nested timings must not be summed.
+
+Three single larger interrupted/count probes use 2,048 stations per domain and
+the same journals/NT batches. Exact fixtures and eligible outputs match. NT JSON
+decodes fall 67 → 23, admission record reads 64 → 32; journal event reads stay
+3,005. Existing NSW/NT uncertain reservations stay pending without invented proof.
+Observed ready times are 15.77 → 14.78 s, with counting instrumentation and one
+sample per source; these are not repeated throughput statistics. Peak memory is
+about 364 MiB on both. Original timings, source/tool/input hashes, CPU, memory,
+logical reads and limitations remain in the existing private audit. Windows probes
+do not independently measure physical I/O or predict the owner's HAOS savings.
+
+Revised staged-initialisation recommendation: retain the objective, but first
+address the remaining owner projection/index/monitor costs (large candidate owner
+entry 7.73 s versus routine restore 5.65 s). Keep journal/accounting verification,
+rights/expiry, ownership and eligible projection ahead of any ready/publication
+signal. Future staging can consider optional diagnostics/maintenance and derived
+views after their dependencies are safe, with explicit loading states and atomic
+generation publication. Never silently defer integrity checks or claim usable
+search before eligibility succeeds. Full restart, owner reload and empty initial
+setup need distinct acceptance. No deferral is implemented or authorised here.
+
+D2 adds a library-owned pure proof decision and HA-owned durable ordering. Only
+newly attested NT reference/prices and shared FuelCheck full/reference reservations
+qualify. A read-back-verified durable handoff precedes the actual transport handler.
+Fresh origin, journal, cohort, owner and clock checks plus atomic terminal recheck
+retain charges, evidence, original spacing, server floors and retry budgets.
+Legacy/unmarked, auth/compound, unknown, handed-off and unverifiable work remains
+held. The D-06 same-authority valid-prefix rollback limitation remains; this is not
+external anti-rollback protection. The owner's supplied incident evidence has no
+pending requests and requires no recovery action.
+
+Authoritative runtime: library `7e56a2ea5630b2a8da5a40556bb1e80dd39dc18e`, complete
+83-file Core/eight-file SDK bundle consumed from committed Git objects. Independent
+verification/enrolment checkpoint `7875331dde4b4c3d47c9cead52ae2ba5ce49ba6d` has
+identical runtime. Windows independent suite: 883 passes. Private Linux run
+[47757333414](https://github.com/LoznOz/fuel-prices-atlas-lib/actions/runs/47757333414)
+passes 883 cases and 88 isolated module imports with loopback-only networking.
+Exact source, hashes and fixed-schema native receipt are retained in the existing
+FPA-UNCERTAIN-01 audit. Unrelated historical library policy edits remain untouched.
+
+D3 reuses the maintained reviewer and exact version-bound component, genuine
+matching Core/frontend and a separate owned synthetic installation. Published b5
+remains the default/reference; development candidates identify intended version,
+complete source and generation date; Dev76 remains historical. Network/storage
+isolation and complete desktop/phone journeys are mandatory before delivery.
+Native reviewer work does not confer physical acceptance or external geocoding.
+
+D3 local prototype status: 18 focused isolation/provenance/blocked-page checks
+pass. Actual WebKit desktop/phone rendering confirms both source identities and
+the truthful blocked state, without a native-journey pass claim. Core's genuine
+`get_services` service-schema validation imports all base component classes;
+Assist pulls in `pymicro-vad==1.0.1` and `pyspeex-noise==1.0.2`. Official source
+and wheel receipts show no compatible Windows wheels or documented MSVC route;
+no compiler/toolchain is installed. This also affects a minimal frontend/config/
+http/FPA installation, so removing unrelated configured integrations cannot solve
+it. No fake command response, Core patch or guard relaxation is used. Both native
+backends remain synthetic, exact-source and loopback-only; published b5 remains
+the verified gallery/default. Linux genuine journey verification uses the existing
+Contribution lane and official development pins. Local owner-interactive native
+D3 acceptance is incomplete; further Windows dependency/platform work needs an
+explicit scope decision before expansion.
+
 ## Parallel engineering — approved b5 baseline, 6 December 2026
 
 Baseline `3e456db2e8389cba495298286f67b830837ce432`. Notification correction

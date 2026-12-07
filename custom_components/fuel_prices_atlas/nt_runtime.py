@@ -5,6 +5,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 import json
+from functools import partial
 from uuid import uuid4
 
 import aiohttp
@@ -283,7 +284,8 @@ class Engine:
             # Refresh the durable charge projection before handoff. A cancelled
             # reservation remains charged and holds the connector for review.
             try:
-                request_id = await host.drained_io(self.store.reserve, operation, utc(host.clock()), SPACING)
+                request_id = await host.drained_io(partial(self.store.reserve,operation,utc(host.clock()),SPACING,
+                    guarded_transport=operation in POLICIES['NT']['pretransport_operations']))
             except BudgetHold:
                 return
             host.refreshing['NT'] = operation

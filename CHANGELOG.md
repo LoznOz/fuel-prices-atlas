@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — approved engineering improvements, 7 December 2026
+
+* Reduce repeated validation signatures, NT JSON decoding, FuelCheck timestamp
+  parsing and unchanged admission-record scans during restoration. Keep journal
+  verification, original acquisition/expiry, publication and accounting checks.
+* Add narrowly proven local reconciliation for new guarded NT/FuelCheck data
+  reservations interrupted before transport. Retain charges and original spacing;
+  durably record closure. Old, ambiguous, authentication/compound, handed-off and
+  unverifiable outcomes remain held. No startup deferral or broader recovery.
+* Extend developer UI Review with matching genuine HA frontend/Core and isolated
+  synthetic configuration dialogs. Keep published b5 and historical feedback;
+  candidates identify intended version and exact source. Windows native dialogs
+  remain explicitly blocked by official HA audio dependencies; backend/login
+  health is separate from complete journey verification. No runtime dependency,
+  provider request, operational storage access, version advance or release.
+
 ## Unreleased — notification and diagnostic corrections, 6 December 2026
 
 * Distinguish a live, generation-owned acquisition from an unfinished request in

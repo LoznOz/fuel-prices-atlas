@@ -777,7 +777,7 @@ def serve(run, history, port, launch, browse=False, expected=None):
     started = now()
 
     class Handler(BaseHTTPRequestHandler):
-        def send(self, content, media, status=200, filename=None):
+        def send(self, content, media, status=200, filename=None, frame_origin=None):
             self.send_response(status)
             self.send_header('Content-Type', media)
             self.send_header('Content-Length', str(len(content)))
@@ -785,7 +785,7 @@ def serve(run, history, port, launch, browse=False, expected=None):
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.send_header('X-Frame-Options', 'DENY')
             self.send_header('Referrer-Policy', 'same-origin')
-            self.send_header('Content-Security-Policy', "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; object-src 'none'")
+            self.send_header('Content-Security-Policy', "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; object-src 'none'"+("; frame-src "+frame_origin if frame_origin else ''))
             if filename:
                 self.send_header('Content-Disposition', f'attachment; filename="{filename}"')
             self.end_headers()
@@ -825,6 +825,17 @@ def serve(run, history, port, launch, browse=False, expected=None):
         def do_GET(self):
             if not self.allowed():
                 return self.send(b'Forbidden', 'text/plain', 403)
+            if urlsplit(self.path).path == '/native':
+                try:
+                    try:
+                        import native_review
+                    except ModuleNotFoundError:
+                        from tools.visual_review import native_review
+                    query = parse_qs(urlsplit(self.path).query, max_num_fields=1)
+                    content, origin = native_review.native_page(history.parent, query.get('revision', [None])[0])
+                    return self.send(content, 'text/html; charset=utf-8', frame_origin=origin)
+                except (ValueError, OSError, KeyError, TypeError) as error:
+                    return self.send(('Native review unavailable: '+str(error)).encode('utf-8'), 'text/plain', 409)
             try:
                 path, directory, manifest, revisions = self.route()
             except (ValueError, OSError, KeyError, TypeError) as error:

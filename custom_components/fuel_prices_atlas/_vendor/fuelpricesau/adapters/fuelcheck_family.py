@@ -112,7 +112,9 @@ def build_dataset(raw,acquisition,*,audit=None):
         _trace(audit,'station_valid',row,station_index,key)
     keys=Counter((reviewed.reference(p.get('stationcode')),p.get('fueltype')) for p in prices
         if type(p) is dict and type(p.get('fueltype')) is str)
-    output=[];rejected=Counter();not_selected=0
+    # Identical source text has identical parsing semantics. Keep a bounded
+    # per-build memo only; acquisition time and timezone policy remain separate.
+    output=[];rejected=Counter();not_selected=0;times={}
     for index,row in enumerate(prices):
         if type(row) is not dict or type(row.get('fueltype')) is not str:
             rejected['malformed_price_record']+=1
@@ -127,7 +129,11 @@ def build_dataset(raw,acquisition,*,audit=None):
             rejected['mapped_non_litre_basis_requires_evidence']+=1
             _trace(audit,'price_rejected',row,index,reviewed.reference(row.get('stationcode')),fuel,'mapped_non_litre_basis_requires_evidence',('fueltype',))
             continue
-        key=reviewed.reference(row.get('stationcode'));amount=row.get('price');stamp=reviewed.wall_time(row.get('lastupdated'))
+        key=reviewed.reference(row.get('stationcode'));amount=row.get('price');text=row.get('lastupdated')
+        if type(text) is str and text in times:stamp=times[text]
+        else:
+            stamp=reviewed.wall_time(text)
+            if type(text) is str and len(times)<256:times[text]=stamp
         reason=None
         if key is None or key not in catalogue:reason='invalid_or_ambiguous_station_join'
         elif keys[(key,fuel)]!=1:reason='duplicate_station_product'
