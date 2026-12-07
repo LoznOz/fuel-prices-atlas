@@ -92,6 +92,12 @@ before offline execution and runs `test_native_ui.cjs` through the existing
 Chromium/WebKit readiness lane. The stock Linux compiler builds the official
 vendored C++ dependencies; no new workflow, local Linux infrastructure or production dependency
 is introduced. Required Linux native failures fail Contribution verification.
+The native CI configuration uses a fresh, bounded, nonroot-owned 0700 directory
+under `/var/lib`, following the existing native verification placement. The
+runner `/home` ancestry has a default ACL which FPA correctly rejects. Only the
+new synthetic CI directory is created; existing ACLs/modes and all storage guards
+remain unchanged. Browser profiles continue to use `FPA_UI_TEMP`.
+
 Windows readiness reports native coverage as **BLOCKED**, separately from the
 existing frontend journey results. `FPA_PYTHON` optionally selects the provisioned
 interpreter; `FPA_FRONTEND_ASSETS` selects a verified development overlay only.

@@ -1,6 +1,7 @@
 /* Genuine Core/frontend journeys. No request fulfilment, flow API writes or UI clones. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {spawn,spawnSync}=require('node:child_process');
+const {randomUUID}=require('node:crypto');
 const net=require('node:net'),os=require('node:os');
 const source=path.resolve(__dirname,'../..');
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -8,15 +9,30 @@ async function waitFor(fn,label,timeout=60000){const end=Date.now()+timeout;whil
 async function freePort(){const server=net.createServer();await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;}
 
 async function runNative({engine='chromium',out}){
+ assert(['chromium','webkit','firefox'].includes(engine),'Supported isolated browser engine required');
  assert(out,'Native UI evidence destination required');fs.mkdirSync(out,{recursive:true});
  assert(process.env.FPA_UI_TEMP,'FPA_UI_TEMP must identify an owned disposable parent outside Git');
  fs.mkdirSync(path.resolve(process.env.FPA_UI_TEMP),{recursive:true});
  const python=process.env.FPA_PYTHON||'python',helper=path.join(__dirname,'native_review.py');
- // Runner work/temp ancestors can carry inherited ACLs that the real private
- // store correctly rejects. Only this fresh native fixture uses runner home;
- // browser profiles retain FPA_UI_TEMP. Never alter an ancestor's ACL or mode.
- const nativeBase=process.platform==='linux'?os.homedir():path.resolve(process.env.FPA_UI_TEMP);
- const parent=fs.mkdtempSync(path.join(nativeBase,'.fpa-native-ui-'+engine+'-'));
+ // Both runner work/temp and /home inherit ACLs rejected by the actual private
+ // store. Reuse the approved ephemeral CI /var/lib placement recipe. The only
+ // privileged action creates this new uniquely named leaf for the nonroot user;
+ // existing directories/ACLs stay intact, and browser profiles use FPA_UI_TEMP.
+ let parent;
+ if(process.platform==='linux'&&process.env.GITHUB_ACTIONS==='true'){
+  const uid=process.getuid(),gid=process.getgid();assert.notEqual(uid,0,'Native CI worker must remain nonroot');
+  const base='/var/lib';assert.equal(fs.realpathSync(base),base,'Native CI base must be literal');
+  assert(fs.lstatSync(base).isDirectory()&&!fs.lstatSync(base).isSymbolicLink());
+  parent=path.join(base,'fpa-native-ui-'+engine+'-'+randomUUID());
+  assert.equal(path.dirname(parent),base);assert(/^fpa-native-ui-(chromium|webkit|firefox)-[0-9a-f-]{36}$/.test(path.basename(parent)));
+  assert(!fs.existsSync(parent),'Native CI fixture must be new');
+  const made=spawnSync('sudo',['-n','install','-d','-m','0700','-o',String(uid),'-g',String(gid),'--',parent],{encoding:'utf8',timeout:10000});
+  assert.equal(made.status,0,'New native CI fixture creation failed: '+made.stderr);
+  const info=fs.lstatSync(parent);assert(info.isDirectory()&&!info.isSymbolicLink());assert.equal(info.uid,uid);assert.equal(info.gid,gid);assert.equal(fs.realpathSync(parent),parent);
+ }else{
+  const nativeBase=process.platform==='linux'?path.resolve(process.env.FPA_NATIVE_PARENT||os.homedir()):path.resolve(process.env.FPA_UI_TEMP);
+  parent=fs.mkdtempSync(path.join(nativeBase,'.fpa-native-ui-'+engine+'-'));
+ }
  if(process.platform==='linux')assert.equal(fs.statSync(parent).mode&0o777,0o700,'Fresh native fixture must be private');
  const workspace=path.join(parent,'FPA_UI_Review_Native'),port=await freePort(),reviewerPort=await freePort();
  const commit=spawnSync('git',['-C',source,'rev-parse','HEAD'],{encoding:'utf8'});assert.equal(commit.status,0);
