@@ -304,7 +304,8 @@ class Cache(BaseCache):
                 account='NSW' if p=='TAS' else p
                 if p not in result:continue
                 result[p].update(legacy_acquisition_enabled=result[p].get('acquisition_enabled',False),acquisition_enabled=routine.enabled(account),
-                    requires_review=state['requires_review'],fetch_status=state['status'],routine_updates=True,automatic_updates_configured=state.get('automatic_updates_configured'),recovery=state.get('recovery'))
+                    requires_review=state['requires_review'],fetch_status=state['status'],routine_updates=True,automatic_updates_configured=state.get('automatic_updates_configured'),recovery=state.get('recovery'),
+                    acquisition_in_progress=state.get('acquisition_in_progress',False))
                 if state.get('nt_batch_progress') is not None:
                     result[p]['nt_batch_progress']=state['nt_batch_progress']
                 if account in routine.validated:

@@ -83,6 +83,21 @@ Format at presentation boundaries using effective HA locale/timezone; retain raw
 aware timestamps/UTC calculations and distinguish source, acquisition and effective
 times. Delayed/stale data does not confirm Live pump price & availability.
 
+The approved December efficiency slice retains synchronous generation ownership.
+It bounds immutable receipt atoms and NT decoder roles, clears them at generation
+exit and validates mutable or forged inputs again. Per-build timestamp reuse does
+not persist. Unchanged admission records avoid an unnecessary second scan; pruning
+still reverifies the remaining records and later loads read fresh evidence.
+
+The library's pure `pretransport` predicate consumes freshly verified facts; HA
+owns storage locks, live-worker exclusion and journal writes. Only newly marked
+eligible NT/FuelCheck data reservations use the durable handoff/readback contract
+before transport-handler invocation. Closure retains charges, original evidence,
+request spacing, deadlines and retry budgets. Authentication/compound, old,
+handed-off, unknown and unverifiable outcomes remain excluded. Same-authority
+valid-prefix rollback remains the documented D-06 limitation, without an external
+anti-rollback claim. No startup deferral or wider recovery policy is introduced.
+
 ## Identity, persistence and recovery
 
 Use [shared identity contracts](FPA_IDENTITY_01_IMPLEMENTATION.md), versioned

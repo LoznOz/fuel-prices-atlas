@@ -5,6 +5,7 @@ native receipts feed existing Core ProviderBatch/identity/product/diagnostic DTO
 Raw bodies and candidate receipts are private business evidence, not safe logs.
 """
 from ..timezones import _utc_instant
+from .._validation_context import decoded_slot,_atom
 from collections import Counter
 from dataclasses import dataclass,field,fields,is_dataclass,replace
 from datetime import datetime
@@ -141,6 +142,19 @@ def _parse(body):
     def nonfinite(_):raise ValueError('Nonfinite number')
     return _freeze(json.loads(text,parse_float=Decimal,object_pairs_hook=pairs,parse_constant=nonfinite))
 
+
+def _tree_signature(value):
+    # Frozen DTOs are not opaque trust tokens: detect object.__setattr__ changes
+    # too, before reusing a decoder-minted tree. Exact scalar representations
+    # retain Decimal exponent, bool/int and key ordering distinctions.
+    if type(value) is Object:
+        if type(value.members) is not tuple:raise TypeError('Invalid immutable NT object')
+        return Object,tuple((_atom(key),_tree_signature(v)) for key,v in value.members)
+    if type(value) is Array:
+        if type(value.values) is not tuple:raise TypeError('Invalid immutable NT array')
+        return Array,tuple(_tree_signature(v) for v in value.values)
+    return _atom(value)
+
 @dataclass(frozen=True,slots=True)
 class Receipt:
     source_sha256:str
@@ -244,7 +258,7 @@ def _acquisition(a,operations):
 def parse_reference(body:bytes,acquisition:Acquisition)->Reference|Failure:
     _acquisition(acquisition,(Operation.REFERENCE,))
     if type(body) is not bytes:raise TypeError('Original immutable NT bytes required')
-    try:raw=_parse(body)
+    try:raw=decoded_slot(_parse,body,'nt-reference',_tree_signature)
     except (ValueError,UnicodeError,RecursionError,InvalidOperation):return Failure(acquisition,ErrorCode.BODY,body)
     if type(raw) is Object and raw.get('Errors').present:return Failure(acquisition,ErrorCode.PROVIDER,body)
     schema={'Brands':('BrandIdentifier',{'BrandIdentifier','BrandName'}),
@@ -358,6 +372,12 @@ def prepare_failure(failure:Failure)->Prepared:
         None,LossEvidence(None,None),retrieved_at=a.retrieval_finished_at)
     return Prepared(_batch(a,failure=failure),a,failure.body,None,failure=failure,evidence=evidence,diagnostic_failure=f)
 
+def outlet_identifiers(body):
+    """Inspect exact outlet membership using the same original price tree."""
+    raw=decoded_slot(_parse,body,'nt-prices',_tree_signature)
+    return tuple(item.get('FuelOutletIdentifier').value for item in raw.values)
+
+
 def prepare_prices(body:bytes,reference:Reference,acquisition:Acquisition)->Prepared:
     _acquisition(acquisition,(Operation.POSTCODE,Operation.OUTLETS))
     if type(body) is not bytes or type(reference) is not Reference:raise TypeError('Original bytes and typed NT reference required')
@@ -365,7 +385,7 @@ def prepare_prices(body:bytes,reference:Reference,acquisition:Acquisition)->Prep
     except (TypeError,ValueError):return prepare_failure(Failure(acquisition,ErrorCode.REFERENCE,body))
     if type(checked) is not Reference or not _same(reference,checked) or reference.acquisition.acquisition_id==acquisition.acquisition_id:
         return prepare_failure(Failure(acquisition,ErrorCode.REFERENCE,body))
-    try:raw=_parse(body)
+    try:raw=decoded_slot(_parse,body,'nt-prices',_tree_signature)
     except (ValueError,UnicodeError,RecursionError,InvalidOperation):return prepare_failure(Failure(acquisition,ErrorCode.BODY,body))
     if type(raw) is Object and raw.get('Errors').present:return prepare_failure(Failure(acquisition,ErrorCode.PROVIDER,body))
     if type(raw) is not Array or any(type(o) is not Object or type(o.get('AvailableFuel').value) is not Array for o in raw.values):

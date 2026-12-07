@@ -317,6 +317,15 @@ async def test_operational_host_uses_fixed_rss_selector_and_restores_bounded_cac
     snapshot=host.snapshots['WA']
     assert snapshot.source_selections==('Prices supplied for this selection',)
     assert snapshot.rows[0].location.latitude==-17.96
+    from custom_components.fuel_prices_atlas import support
+    status=host.consumer_states()['WA']
+    assert status['status']=='acquired' and not status['requires_review']
+    activity,recovery=support.routine_facts(host,())
+    public=support.project({'WA':{'cache_state':'acquired_cache','fetch_status':status['status'],
+        'automatic_updates_configured':True}},versions={'fpa':'v0.2.0b5'},activity=activity,recovery=recovery)
+    assert public['cache_data_quality']['WA']['fetch_status']=='acquired'
+    assert not public['background_updates_recovery']['WA']['active_hold']
+    assert public['background_updates_recovery']['WA']['next_due'] is None
     assert host.stores['WA'].state()['cache']['type']==wa_cache.TYPE
     assert not any(name.startswith('body-') for name in host.stores['WA'].io.names())
     host.invalidate_provider('WA')
@@ -327,6 +336,7 @@ async def test_operational_host_uses_fixed_rss_selector_and_restores_bounded_cac
     restored.restore()
     await restored.tick_wa()
     assert restored.snapshots['WA'].rows==snapshot.rows
+    assert restored.consumer_states()['WA']['status']=='acquisition_disabled'
     assert len(feed.requests)==1 and len(restored.stores['WA'].charges())==1
     restored.close()
 
