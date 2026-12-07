@@ -263,3 +263,33 @@ async def test_status_sensor_rechecks_source_after_notification_await(monkeypatc
         assert writes==[True] and entity._details is region
     else:
         assert not writes and entity._details=={'original':'kept'}
+
+
+async def test_second_shared_service_uses_connector_regions_and_account_owner(instance,monkeypatch):
+    from custom_components.fuel_prices_atlas import managed_profiles
+    from custom_components.fuel_prices_atlas.data import ProviderDefinition,ProviderPresentation,runtime
+    hass,_=instance
+    definition=ProviderDefinition('authored_shared','Authored shared source',
+        ('AuthoredEast','AuthoredWest'),(),ProviderPresentation(
+            'Authored shared source','Authored shared source',options_title='Authored shared service'))
+    monkeypatch.setattr(managed_profiles,'DEFINITIONS',(*managed_profiles.DEFINITIONS,definition))
+    monkeypatch.setitem(managed_profiles.ACCOUNT_FOR_SERVICE,definition.service,'AuthoredAccount')
+    runtime(hass).definitions=(*runtime(hass).definitions,definition)
+    assert issues.connection('TAS')=='NSW'  # Existing shared service is unchanged.
+    assert issues.connection('AuthoredEast')==issues.connection('AuthoredWest')=='AuthoredAccount'
+    assert issues.connection('Unregistered')=='Unregistered'
+    current,stop=observe_notifications(hass)
+    try:
+        for region in definition.regions:
+            pn.async_create(hass,'Legacy regional notice',notification_id='fpa_issue_'+region+':uncertain_request')
+        manager=issues.Issues(hass)
+        for region in definition.regions:
+            await manager.update(region,uncertain(active=False))
+        await hass.async_block_till_done()
+        assert list(manager.active)==['AuthoredAccount:uncertain_request']
+        assert set(current)=={'fpa_issue_AuthoredAccount:uncertain_request'}
+        assert 'Authored shared service' in current['fpa_issue_AuthoredAccount:uncertain_request']['title']
+        await manager.update('AuthoredWest',{'recovery':{'state':'scheduled','action':'wait'}})
+        await hass.async_block_till_done()
+        assert not manager.active and not current
+    finally:stop()

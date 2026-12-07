@@ -20,9 +20,19 @@ HOLD_TEXT = {
 ISSUE_STATES = (*HOLD_TEXT, 'acquisition_review', 'expired_prices')
 
 
+def _connection_scope(provider):
+    """Use the connector's declared regions and existing accounting owner."""
+    from .managed_profiles import ACCOUNT_FOR_SERVICE, DEFINITIONS
+    for definition in DEFINITIONS:
+        account=ACCOUNT_FOR_SERVICE.get(definition.service)
+        if account is not None and (provider==account or provider in definition.regions):
+            return account,tuple(dict.fromkeys((account,*definition.regions)))
+    return provider,(provider,)
+
+
 def connection(provider):
-    """One notification owner for the existing shared FuelCheck connection."""
-    return 'NSW' if provider in ('NSW', 'ACT', 'TAS') else provider
+    """One notification owner per declared provider connection."""
+    return _connection_scope(provider)[0]
 
 
 def classify(provider, details, enabled=True):
@@ -113,9 +123,8 @@ class Issues:
             await self._update(provider,details,enabled,current)
 
     async def _update(self, provider, details, enabled, current):
-        provider=connection(provider)
+        provider,aliases=_connection_scope(provider)
         issue=classify(provider,details,enabled)
-        aliases=('NSW','ACT','TAS') if provider=='NSW' else (provider,)
         old=[key for key,item in self.active.items() if item['provider'] in aliases]
         resolved=[]
         for key in old:
@@ -151,7 +160,9 @@ class Issues:
         if issue:
             if current is not None and not current():return
             from .data import runtime
-            definition=next((d for d in runtime(self.hass).definitions if provider in d.regions),None)
+            from .managed_profiles import ACCOUNT_FOR_SERVICE
+            definition=next((d for d in runtime(self.hass).definitions
+                if ACCOUNT_FOR_SERVICE.get(d.service)==provider),None)
             if definition is not None:
                 view=definition.presentation
                 issue['service']=(view.options_title or view.provider_title) if view else definition.title

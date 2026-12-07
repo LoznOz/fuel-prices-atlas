@@ -27,6 +27,9 @@ notifications clear without enumerating private HA notifications. Matching saved
 acknowledgments survive canonicalisation. Completion/verified resolution clears
 both issue and native notification, including fresh manager/reload and stale-owner
 races. Shared status counts agree; regional price/cache facts remain regional.
+Connection ownership/aliases consume existing connector/account declarations;
+a second authored shared service verifies that the mechanism is not tied to a
+hardcoded jurisdiction tuple.
 Sensor writes recheck source revision after notification awaits. Interrupted-update
 wording explains the counted request and review action without the internal code.
 
@@ -44,8 +47,8 @@ terminal/cancellation boundaries, shared notification dedup/clearance, stale
 status cache/sensor owners, WA acquisition/status and fresh-versus-loaded evidence,
 admission privacy/round-trip, existing startup/entry/recovery paths and transport
 architecture checks. Consolidation initially passed 361 cases with one new Broker
-test-host mock failure; the fixture was corrected and all 45 final notification/
-sensor cases passed. Together the final affected results cover 370 distinct cases
+test-host mock failure; the fixture was corrected and all 46 final notification/
+sensor/metadata cases passed. Together the final affected results cover 371 distinct cases
 with no outstanding failure. WA agent's focused 76-case and final 26-case runs are
 retained, not added to that distinct count. Documentation/layout checks passed.
 Library/runtime bundle and provenance are unchanged; independent b5 evidence is
