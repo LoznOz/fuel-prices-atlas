@@ -43,6 +43,18 @@ package assets and visible simulation limits are mandatory. A synthetic map or
 native-flow fixture does not establish physical Home Assistant acceptance.
 Preserve existing review feedback; use a new workspace for independent testing.
 
+Interactive review uses the shipped version-bound frontend; the journey picker
+and scenario controls supply development-only data, not replacement FPA markup.
+Exercise dropdown selections and dependent screens through their real controls,
+then navigation, confirmation/cancel, validation failures and recovery states.
+Preserve screenshot/Help review and distinguish a synthetic API contract from a
+genuine native HA dialog. Current fixtures emulate HA map/native responses; Python
+flow tests alone do not establish native frontend/backend journeys. A future
+native-dialog bridge needs a disposable real HA instance, matching official HA
+frontend, synthetic users/data and fake transports with external traffic blocked.
+That assessment is retained in the engineering record; its implementation remains
+separately controlled. Reuse the existing browser/HA tooling, not a copied FPA UI.
+
 Build only after source/provenance, independent tests, applicable native lifecycle
 and packaging authority pass G-01..G-06. The deterministic builder is
 `python -X utf8 -B tools/fpa_dev73/package.py <new-output-directory>`; it fails

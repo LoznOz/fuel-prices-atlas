@@ -479,20 +479,21 @@ def validate_report(report):
         if record['reason_code'] not in REASONS or record['operator_explanation']!=REASONS[record['reason_code']]:raise ValueError('admission_explanation_invalid')
         for key in ('previous_cache','current_cache'):
             if type(record[key]) is not dict or set(record[key])!=set(('generation_id','acquired_at','age_seconds','acquisition_age_state','expired_for_find_fuel','maximum_acquisition_age_seconds')):raise ValueError('admission_cache_facts_invalid')
-    def check(value,depth=0):
+    def check(value,depth=0,field=None):
         if depth>16:raise ValueError('admission_report_depth')
         if value is None or type(value) is bool:return
         if type(value) is int and 0<=value<=2**53:return
         if type(value) is float and 0<=value<=2**53 and value==value:return
         if type(value) is dict:
             if any(k not in _KEYS for k in value):raise ValueError('admission_report_key')
-            for v in value.values():check(v,depth+1)
+            for key,v in value.items():check(v,depth+1,key)
             return
         if type(value) is list:
             if len(value)>64:raise ValueError('admission_report_list_limit')
             for v in value:check(v,depth+1)
             return
         if type(value) is str:
+            if field=='component_version' and re.fullmatch(r'v?\d+\.\d+\.\d+[a-zA-Z0-9.+-]{0,64}',value):return
             if value in _VALUES or re.fullmatch('[0-9a-f]{32}|[0-9a-f]{64}',value) or re.fullmatch(r'\d+\.\d+\.\d+[a-zA-Z0-9.+-]{0,64}',value):return
             try:
                 parsed=datetime.fromisoformat(value)

@@ -35,6 +35,61 @@ def source_information(notices):
     }
 
 
+def operational_status(host, state):
+    """Read loaded WA facts for presentation; never plan, reconcile or acquire.
+
+    A recorded retry deadline is only a lower bound for one selector. It is not
+    the next daily publication/download time, so no next update is invented.
+    """
+    engine = host.wa_engine
+    active = bool(host.running and engine is not None and not engine.closed
+                  and engine.client is not None and engine.lock.locked())
+    raw = engine.status if engine is not None else None
+    configured = host.options('WA')['enabled']
+    cache = state.get('cache') is not None
+    fetch = 'acquired' if cache else 'not_fetched'
+    reason, action, review = 'scheduled', 'wait', False
+    explanation = 'FuelWatch daily selections are saved; FPA checks for the next eligible selection.' if cache else 'FPA is waiting for an eligible daily selection.'
+    if host.errors.get('WA'):
+        fetch, reason, action, review = 'unavailable', 'integrity_review_required', 'hold', True
+        explanation = 'FuelWatch storage or configuration needs review before another update.'
+    elif state.get('pending') and not active:
+        fetch, reason, action, review = 'acquisition_failed', 'uncertain_request', 'hold', True
+        explanation = 'A FuelWatch request stopped without a confirmed outcome. Its charge is retained.'
+    elif state.get('hold') or raw in ('storage_review', 'storage_or_admission_review', 'admission_or_transport_review', 'conflicting_selection'):
+        fetch, reason, action, review = 'acquisition_failed', 'integrity_review_required', 'hold', True
+        explanation = 'FuelWatch acquisition or saved evidence needs review before another update.'
+    elif active:
+        fetch, reason = 'updating', 'acquisition_in_progress'
+        explanation = 'A FuelWatch update is in progress.'
+    elif not configured or raw in ('off', 'acquisition_disabled'):
+        fetch, reason, action = 'acquisition_disabled', 'operator_disabled', 'none'
+        explanation = 'FuelWatch automatic updates are not active.'
+    elif raw == 'clock_review':
+        fetch, reason, action, review = 'acquisition_failed', 'clock_untrusted', 'hold', True
+        explanation = 'Recorded FuelWatch request times conflict with the clock.'
+    elif raw == 'local_allowance_exhausted':
+        reason, action, review = 'budget_constrained', 'hold', True
+        explanation = 'The local FuelWatch request allowance cannot cover another update.'
+    elif raw == 'uncertain_dispatch':
+        fetch, reason, action, review = 'acquisition_failed', 'uncertain_request', 'hold', True
+        explanation = 'A FuelWatch request stopped without a confirmed outcome. Its charge is retained.'
+    elif raw in ('retryable_http', 'empty_selection'):
+        fetch = 'acquisition_failed'
+        explanation = 'The latest FuelWatch selection did not supply usable prices. FPA will recheck within the existing restrictions.'
+    elif raw in (None, 'enabled', 'due'):
+        reason = 'not_started'
+        explanation = 'FPA is checking the FuelWatch daily update schedule.'
+    elif raw not in ('success', 'awaiting_publication_or_cache_eligible', 'polling_spacing', 'server_cooldown'):
+        fetch, reason, action, review = 'unavailable', 'integrity_review_required', 'hold', True
+        explanation = 'FuelWatch reported an unrecognised acquisition state; review diagnostics.'
+    return {'fetch_status': fetch, 'state': reason, 'action': action,
+            'acquisition_in_progress': active, 'operator_intervention_required': review,
+            'next_permitted_attempt': None, 'next_evaluation_at': None,
+            'next_operation': None, 'mode': 'normal', 'message': explanation,
+            'schedule_explanation': 'The next download time depends on daily publication, cached selections and request restrictions; no exact time is established.'}
+
+
 def _bound_receipt(value, entry):
     if type(value) is not dict or set(value) != {
         'revision', 'account_id', 'connection_id', 'owner_id', 'confirmed_at',

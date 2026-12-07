@@ -90,3 +90,176 @@ async def test_issue_and_entity_mapping_http_admin_boundaries(instance):
     request.user.id='authored-viewer'
     response=await Search().post(request)
     assert response.status==200 and json.loads(response.text)['issues']==[]
+
+
+def uncertain(*,active=False):
+    return {'automatic_updates_configured':True,'cache_state':'acquired_cache',
+            'acquisition_in_progress':active,'refreshing_operation':'prices',
+            'recovery':{'state':'uncertain_request','action':'hold'}}
+
+
+@pytest.mark.parametrize('provider',['NSW','ACT','TAS','QLD','VIC','WA','NT'])
+def test_only_verified_active_work_suppresses_uncertainty(provider):
+    assert issues.classify(provider,uncertain(active=True)) is None
+    # A stopped owner can retain a stale operation label and valid cached prices.
+    # Neither makes a genuinely unfinished reservation normal work.
+    issue=issues.classify(provider,uncertain(active=False))
+    assert issue['id']==issues.connection(provider)+':uncertain_request'
+    assert issue['automatic_recovery'] is False
+    assert 'still counted' in issue['cause']
+    assert 'resum' in issue['remedy']
+    fault=uncertain(active=True);fault['credential_status']='invalid_auth'
+    assert issues.classify(provider,fault)['id'].endswith(':credential_review_required')
+
+
+def observe_notifications(hass):
+    """Observe real HA create/dismiss operations without replacing either."""
+    current={}
+    def updated(kind,notifications):
+        if kind==pn.UpdateType.REMOVED:
+            for key in notifications:current.pop(key,None)
+        else:current.update(notifications)
+    stop=pn.async_register_callback(hass,updated)
+    return current,stop
+
+
+@pytest.mark.parametrize('provider',['NSW','TAS','NT','QLD','VIC','WA'])
+async def test_real_notifications_progress_interruption_completion_and_reload(instance,provider):
+    hass,_=instance;current,stop=observe_notifications(hass)
+    try:
+        manager=issues.Issues(hass)
+        await manager.update(provider,uncertain(active=True))
+        await hass.async_block_till_done()
+        assert not manager.active and not current
+        await manager.update(provider,uncertain(active=False))
+        await hass.async_block_till_done()
+        key=issues.connection(provider)+':uncertain_request'
+        assert list(manager.active)==[key] and list(current)==['fpa_issue_'+key]
+        # Loading the manager anew reconstructs an unresolved issue, without a
+        # second regional notification or an assumed successful recovery.
+        manager=issues.Issues(hass)
+        await manager.update(provider,uncertain(active=False))
+        await hass.async_block_till_done()
+        assert list(manager.active)==[key] and list(current)==['fpa_issue_'+key]
+        # Completion clears the native notification even when this manager has
+        # no in-memory issue history, as after reload/restart.
+        manager=issues.Issues(hass)
+        await manager.update(provider,{'cache_state':'acquired_cache',
+            'recovery':{'state':'scheduled','action':'wait'}})
+        await hass.async_block_till_done()
+        assert not manager.active and not current
+        await manager.update(provider,uncertain(active=False))
+        await hass.async_block_till_done()
+        assert list(current)==['fpa_issue_'+key]  # A later interruption is new.
+    finally:stop()
+
+
+async def test_shared_connection_identity_and_regional_legacy_clearance(instance):
+    from custom_components.fuel_prices_atlas.data import runtime
+    from custom_components.fuel_prices_atlas.fuelcheck_connection import DEFINITION
+    hass,_=instance;runtime(hass).definitions=(DEFINITION,)
+    current,stop=observe_notifications(hass)
+    try:
+        pn.async_create(hass,'Unrelated notification',notification_id='unrelated')
+        for p in ('ACT','TAS'):
+            pn.async_create(hass,'Old regional notification',notification_id='fpa_issue_'+p+':uncertain_request')
+        manager=issues.Issues(hass)
+        for provider in ('TAS','NSW','ACT'):
+            await manager.update(provider,uncertain(active=False))
+        await hass.async_block_till_done()
+        assert list(manager.active)==['NSW:uncertain_request']
+        assert set(current)=={'unrelated','fpa_issue_NSW:uncertain_request'}
+        title=current['fpa_issue_NSW:uncertain_request']['title']
+        assert 'FuelCheck' in title and all(p in title for p in ('NSW','ACT','TAS'))
+        assert 'uncertain_request' not in title
+        await manager.update('NSW',{'recovery':{'state':'valid_current','action':'wait'}})
+        await hass.async_block_till_done()
+        assert not manager.active and set(current)=={'unrelated'}
+    finally:stop()
+
+
+async def test_matching_regional_acknowledgment_survives_canonical_reload(instance):
+    hass,_=instance;current,stop=observe_notifications(hass)
+    try:
+        manager=issues.Issues(hass)
+        await manager.store.async_save({'preferences':manager.preferences,
+            'decisions':{'TAS:uncertain_request':{'action':'dismiss','until':None}}})
+        pn.async_create(hass,'Legacy',notification_id='fpa_issue_TAS:uncertain_request')
+        await manager.update('NSW',uncertain(active=False))
+        await hass.async_block_till_done()
+        assert manager.decisions=={'NSW:uncertain_request':{'action':'dismiss','until':None}}
+        assert manager.public()['issues'][0]['dismissed'] and not current
+        restored=issues.Issues(hass);await restored.load()
+        assert restored.decisions==manager.decisions
+        await restored.update('NSW',{'recovery':{'state':'valid_current','action':'wait'}})
+        assert not restored.decisions
+    finally:stop()
+
+
+async def test_changed_source_during_resolution_cannot_clear_native_notification(instance,monkeypatch):
+    import asyncio
+    hass,_=instance;current,stop=observe_notifications(hass)
+    try:
+        manager=issues.Issues(hass)
+        await manager.update('NT',uncertain(active=False))
+        await hass.async_block_till_done()
+        await manager.action({'id':'NT:uncertain_request','action':'acknowledge'})
+        await hass.async_block_till_done()
+        pn.async_create(hass,'Existing unresolved request',notification_id='fpa_issue_NT:uncertain_request')
+        await hass.async_block_till_done()
+        assert 'fpa_issue_NT:uncertain_request' in current
+        entered=asyncio.Event();release=asyncio.Event();active=True
+        save=manager.store.async_save
+        async def delayed(packet):
+            entered.set();await release.wait();await save(packet)
+        monkeypatch.setattr(manager.store,'async_save',delayed)
+        task=asyncio.create_task(manager.update('NT',{'recovery':{'state':'scheduled','action':'wait'}},current=lambda:active))
+        await entered.wait();active=False;release.set();await task
+        await hass.async_block_till_done()
+        assert 'fpa_issue_NT:uncertain_request' in current
+        assert 'NT:uncertain_request' in manager.active
+        # A current refresh completes cleanup after the interrupted publication.
+        await manager.update('NT',{'recovery':{'state':'scheduled','action':'wait'}})
+        await hass.async_block_till_done()
+        assert not manager.active and not current
+    finally:stop()
+
+
+@pytest.mark.parametrize('provider,expected',[('NSW',1),('ACT',1),('TAS',1),('NT',0)])
+def test_shared_issue_count_reflects_connection_in_each_regional_status(provider,expected):
+    from types import SimpleNamespace
+    from custom_components.fuel_prices_atlas.sensor import FuelCheckDomainStatus
+    hass=SimpleNamespace(data={issues.KEY:SimpleNamespace(active={
+        'NSW:uncertain_request':{'provider':'NSW'}})})
+    entity=FuelCheckDomainStatus(hass,provider)
+    assert entity.extra_state_attributes['operational_issue_count']==expected
+
+
+@pytest.mark.parametrize('change',['none','revision','cache','removed'])
+async def test_status_sensor_rechecks_source_after_notification_await(monkeypatch,change):
+    from types import SimpleNamespace
+    from custom_components.fuel_prices_atlas import sensor
+    from custom_components.fuel_prices_atlas.fuelcheck_consumer import DATA
+    cache=SimpleNamespace(enabled=True)
+    hass=SimpleNamespace(data={DATA:cache})
+    entity=sensor.FuelCheckDomainStatus(hass,'TAS')
+    entity._details={'original':'kept'}
+    writes=[];calls=[]
+    monkeypatch.setattr(entity,'async_write_ha_state',lambda:writes.append(True))
+    shared={'cache_state':'acquired_cache','recovery':{'state':'scheduled','action':'wait'}}
+    region={'cache_state':'eligible_by_review_policy'}
+    async def status(*args,**kwargs):return {'NSW':shared,'TAS':region}
+    monkeypatch.setattr(sensor,'async_status',status)
+    async def update(provider,details,enabled,current):
+        calls.append((provider,details,enabled));assert current()
+        if change=='revision':cache.enabled=False
+        elif change=='cache':hass.data[DATA]=SimpleNamespace(enabled=True)
+        elif change=='removed':entity._removed=True
+        assert current() is (change=='none')
+    monkeypatch.setattr(issues,'manager',lambda _:SimpleNamespace(update=update))
+    await entity._async_refresh()
+    assert calls==[('NSW',shared,True)]
+    if change=='none':
+        assert writes==[True] and entity._details is region
+    else:
+        assert not writes and entity._details=={'original':'kept'}

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — notification and diagnostic corrections, 6 December 2026
+
+* Distinguish a live, generation-owned acquisition from an unfinished request in
+  notifications, including the reservation and final-write stages. Preserve real
+  uncertainty, permission and integrity holds without new provider requests.
+* Use one FuelCheck notification for its shared NSW/ACT/TAS connection, clear
+  resolved and historical regional notifications, and describe impact/action in
+  plain language while retaining technical evidence in diagnostics.
+* Project healthy FuelWatch status and normal daily waits accurately; keep saved
+  prices, update progress, scheduling limits and geographic completeness separate.
+  Do not invent an exact next download time from a per-selection retry deadline.
+* Accept the current public version format in Support/admission diagnostics while
+  preserving bounded validation and earlier diagnostic records.
+* Retain startup, automatic-recovery and interactive-review assessments for owner
+  decisions. No new recovery policy, version advance, installation ZIP or release.
+
 ## UI Review procedure maintenance — 6 December 2026
 
 * Review published releases directly from their verified immutable source archive;

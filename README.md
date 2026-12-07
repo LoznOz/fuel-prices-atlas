@@ -88,6 +88,11 @@ private locations or backups.
 
 ## Development and licensing
 
+Unreleased engineering corrections address in-progress update notifications and
+FuelWatch diagnostic status. They are prepared for subsequent consolidation;
+the published beta remains v0.2.0b5. See the [changelog](CHANGELOG.md) and
+[engineering record](docs/development/FPA_STARTUP_03_DEFERRED.md).
+
 [Contributing](CONTRIBUTING.md) · [Developer setup](MAINTAINING.md) ·
 [Architecture](docs/development/ARCHITECTURE.md) · [Changelog](CHANGELOG.md) ·
 [MIT licence](LICENSE) · [Third-party notices](custom_components/fuel_prices_atlas/THIRD_PARTY_NOTICES.md)

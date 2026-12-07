@@ -1,5 +1,272 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## Parallel engineering — approved b5 baseline, 6 December 2026
+
+Baseline `3e456db2e8389cba495298286f67b830837ce432`. Notification correction
+(FPA-UNCERTAIN-02) and WA/related diagnostic projection correction (BETA-02) are
+authorised offline implementation. Startup, NT/FuelCheck automatic reconciliation
+(FPA-UNCERTAIN-03) and interactive-review work below are assessment only.
+No version advance, installation ZIP, provider request, recovery action, production
+accounting change, HAOS modification, main merge or release is authorised here.
+The separate library and its complete consumed manifest remain unchanged. Status,
+notification ownership and lifecycle wiring are HA responsibilities; existing
+transport pilot exceptions are not expanded by these presentation corrections.
+
+### Implemented corrections — local verification, 7 December 2026
+
+FPA-UNCERTAIN-02 uses live task/generation ownership across reservation, transport,
+validation and terminal publication. Source-cache keys invalidate on ownership,
+stop and cancellation changes. Active work does not create an uncertain error;
+cancelled or genuinely unfinished charged work remains actionable. This is a
+presentation fact, never permission to acquire, reconcile or refund. The existing
+host and NT transaction pipeline ASTs match b5 after unwrapping the added scope;
+cancelled NT reservation work refreshes its loaded status without inventing finish.
+
+One connector-labelled FuelCheck issue owns NSW/ACT/TAS; known old regional native
+notifications clear without enumerating private HA notifications. Matching saved
+acknowledgments survive canonicalisation. Completion/verified resolution clears
+both issue and native notification, including fresh manager/reload and stale-owner
+races. Shared status counts agree; regional price/cache facts remain regional.
+Sensor writes recheck source revision after notification awaits. Interrupted-update
+wording explains the counted request and review action without the internal code.
+
+BETA-02 maps WA daily wait, live update, available saved prices and real holds
+consistently in status and Support, includes WA in native diagnostic domains,
+and retains the last successful acquisition separately from an unproven next
+download time. A selector retry floor is not a scheduled daily update. Coverage
+remains unverified. The same bounded diagnostic correction accepts current
+leading-v public versions in Support and the admission component-version field;
+an actual-manifest sidecar save/load reproduction, old versions and malicious-text
+rejection are verified. Earlier diagnostic originals remain unchanged.
+
+Local affected verification covers the real NT/shared journal reservation/body/
+terminal/cancellation boundaries, shared notification dedup/clearance, stale
+status cache/sensor owners, WA acquisition/status and fresh-versus-loaded evidence,
+admission privacy/round-trip, existing startup/entry/recovery paths and transport
+architecture checks. Consolidation initially passed 361 cases with one new Broker
+test-host mock failure; the fixture was corrected and all 45 final notification/
+sensor cases passed. Together the final affected results cover 370 distinct cases
+with no outstanding failure. WA agent's focused 76-case and final 26-case runs are
+retained, not added to that distinct count. Documentation/layout checks passed.
+Library/runtime bundle and provenance are unchanged; independent b5 evidence is
+reused. Linux Contribution verification and later physical/build acceptance are
+separate gates. No release suite/package/version or production action is implied.
+
+Prepared files: HA host/NT progress wiring, status cache/consumer/sensors and
+notification manager; WA/status/Support and admission diagnostic presentation;
+affected issue/lifecycle/WA tests; README, user support guide, MAINTAINING,
+changelog and this register. No stored-data or entity-identity migration. These
+corrections are unreleased and await subsequent development-build consolidation.
+
+### Startup performance — source assessment and offline measurements
+
+Owner's retained native evidence: component 98.374229 s, routine restoration
+96.017719 s, routine worker CPU 45.951112 s and negligible queue. Serial provider
+restore spans sum to 96.015183 s; VIC 45.860900 s and shared FuelCheck 23.880612 s
+are about 72.6% of routine restoration. This accounts for the observed component
+work, not a measured 98-second addition to global HA startup's critical path.
+
+| Confirmed work | Finding / cost-first recommendation |
+| --- | --- |
+| NT reference/22 price batches | Authored actual-function witness: 67 JSON parses of 23 distinct bodies; reference parsed 23 times, each price batch twice. Library-owned decoder-minted, generation-scoped reference/parsed-document reuse is a concrete candidate. Preserve forged-reference, exact-selector, hashes, cohort and freshness witnesses. |
+| Diagnostic admission sidecar | Four records cause eight reads; 32 cause 64, even when no record is pruned. Reuse the first verified result within the same pinned/locked load if nothing changed. Do not weaken retention, binding or external-mutation detection. Pruning does not always rewrite files. |
+| VIC validation/provenance | Existing decoder reuse is effective: eight document checks invoke four decoders. A 2,048-row profile still records 16,384 declaration validations, 14,336 provenance calls, 26,624 receipt digests and 1,044,592 recursive atom calls. Cumulative frames overlap; do not sum them as independent costs. Assess immutable-object/provenance reuse in the library before changing trust rules. |
+| OneGov restore | Original shared transport bytes are read/hash-checked; NSW and TAS are distinct projected bodies and legitimately decoded separately. Do not claim duplicate full-response deserialisation. Assess retained timestamp/validation and later consumer geographic classification costs independently. |
+| Journal/private directory operations | b5 already uses the single initial replay and validated VIC restore context. Every native event/body read still has mandatory pinned-path/ACL/integrity checks. Do not remove these essential guards or persist a trust assertion to improve timings. |
+
+Reused immutable b5 tooling in a quiet window, sequentially, with authored input:
+100/1,000-event single replay medians 0.017262/0.166838 s and 100/1,000 event reads;
+historical double-replay control 0.038274/0.338860 s and 200/2,000 reads. This
+confirms an optimisation already implemented in b5, not a new proposed saving.
+Synthetic VIC compute: 256 rows 0.516753 s wall / 0.468750 s CPU; 2,048 rows
+3.724142 s / 3.718750 s. Inputs/output equivalence and source hashes retained.
+Windows warm filesystem seams omit native POSIX security and physical disk costs;
+these small samples are descriptive, not HAOS throughput or accepted savings.
+
+Full HA startup awaits serial routine restoration and WA local build before
+component readiness; owner entry separately builds consumer projection/index,
+monitor/identity state and sensors before attaching its timer. Ordinary owner
+reload drains it and rebuilds consumer/monitor state while retaining the routine
+Host; provider reload/options may reprepare that provider. First configuration
+has no populated operational history until explicit activation and follows seed
+and first-write/readback paths. Measure these separately, not one generic startup.
+
+Recommendation order: reduce proved duplicate computation, verify unchanged
+integrity/outputs, then propose explicit per-provider staged readiness. Mandatory
+accounting/origin/binding/rights checks and accepted-cache validation precede
+provider dispatch, mutations and exposure of prices. Keep stable entities visibly
+restoring/unavailable until their inputs are verified; never call a deferred cache
+missing and trigger recovery. Gate/drain background work by generation on reload,
+unload and cancellation, with no duplicate restoration or acquisition. Optional
+diagnostic sidecar enrichment/pruning and historical replay-scheduling analysis
+can follow essential readiness under their own mutation barrier. Consumer index
+and monitor warm-up need explicit ready dependencies before any optional deferral.
+Deferral alone reduces neither CPU nor total work, and global HA availability
+benefit must be measured on the actual dependency critical path. No startup
+implementation is made; owner approval and native Linux lifecycle/source tests
+are required for the proposed library reuse and any staged-initialisation change.
+Existing private audit retains recipes, source/input hashes, profiles and counts.
+
+### FPA-UNCERTAIN-03 — automatic recovery assessment, not implemented
+
+Current NT cancellation can retain a charged pending reservation; OneGov may own
+OAuth plus a full/reference request in one shared transaction. The first task is
+to distinguish active owner work from an orphan, not to add an automatic retry.
+Reuse the existing journal/charge owner, generation checks, drained workers and
+ordinary scheduler. Do not create a second acquisition or accounting engine.
+
+| Recorded evidence | Safe future scope / remaining constraint |
+| --- | --- |
+| Verified lone latest reservation, no handoff/response, no live owner, trustworthy writer/clock/chain | Candidate for the existing QLD-style terminal interrupted-before-handoff event, retaining its charge. Recheck the ordinary policy afterward; this is no refund or dispatch permission. |
+| Handoff or response without complete request-bound retained body | Outcome remains unknown. VIC can close such read-only work with its charge retained, but NT token issuance, price-query semantics and OneGov OAuth/compound transactions require an explicit operation-specific policy first. Never call an HTTP 200 a published acquisition. |
+| Exact retained body and envelope tied to operation/reservation, complete byte/hash verification | Candidate for local validation only; current NT/OneGov do not provide VIC's full per-request durable phase receipts. An unreferenced body or another successful cache is insufficient proof. |
+| Accepted NT partial cohort | Retain its original reference/batch identity and two-hour window measured from the first staged price batch. Expiry restarts price collection using a still-valid reference; it does not require deleting/refetching that reference. Never combine expired/mismatched batches or publish a partial catalogue. |
+| Shared NSW/ACT/TAS response | Reuse shared transaction accounting and per-jurisdiction admission/outcomes. Do not independently retry TAS or imply all jurisdictions published after partial acceptance. |
+| Corrupt/ambiguous sequence, binding/clock conflict, uncommitted accounting/body write, deterministic validation failure, authentication rejection | Preserve evidence and a real hold. Automatic reconciliation must not hide these failures. |
+
+Existing QLD reconciliation is deliberately narrow; VIC additionally has durable
+download/body/validation/publication receipts and idempotent local replay. Shared
+reuse should factor a minimal journal-resolution contract in the authoritative
+library when approved, with HA retaining lifecycle/publication wiring. Do not
+copy VIC-specific state interpretation into two new parallel implementations.
+Before automatic resolution: prove the old owner and workers have stopped, hold
+one transaction lock, validate original bindings/chain, enumerate every pending
+request and preserve each charge, server deadline, local spacing, retry budget
+and authorisation. Reconciliation must be idempotent across repeated restart and
+interruption of its own append. Publication must preserve original acquisition
+time, expiry and source rights. No persisted token recovery or credential change.
+NT price lookup also uses POST; HTTP method alone does not establish safe
+read-only semantics. Absence of handoff requires trustworthy complete writer
+instrumentation and an unchanged sequence, not merely a missing event. The
+existing D-06 same-authority journal-tail rollback threat-model limitation remains.
+
+Recommendation: first approve a bounded unhanded-reservation design and receipt
+coverage, then separately decide whether operation-specific charged unknown
+outcomes may be closed automatically. Require offline phase/failure witnesses and
+native Linux lifecycle verification before any build/physical acceptance. This
+cycle implements no recovery policy. The supplied owner evidence needs no recovery.
+
+### Interactive UI Review — assessment completed, implementation held
+
+The existing version-bound reviewer already serves the exact FPA JavaScript and
+assets with selectable journeys/scenarios, working controls and screenshot/Help
+review. Published b5 remains its default; Dev76 stays historical. Retain local
+reviewer checkpoint `bb8999980a98f79825f21f105173e5ff6e8304e7` (carried into this
+branch) and existing source-bound 33-view/48-Help verification instead of recapture.
+
+| Journey capability | Existing implementation / actual limit |
+| --- | --- |
+| Dropdowns, dependent FPA screens, navigation, Back, dirty-form confirmation, validation and focus | Actual shipped frontend with synthetic API responses; existing Playwright journeys cover representative actions. It is interactive, not just screenshots. Some test setup directly invokes panel methods; that alone is not an end-to-end control journey. |
+| Configured/empty/acquiring/publication/failure/issue scenarios | Existing journey picker and provider fixture provide explicit synthetic state, isolated browser storage and local feedback. Preserve their limits and provenance. |
+| Provider options/conditions and saved-place native flow responses | Actual FPA dialog consumes authored contracts; Python native HA tests separately verify schemas/flows. This does not execute the genuine HA frontend dialog and backend together. |
+| Map and HA selectors | Current review substitutes an explicit synthetic map/editor. It does not establish actual HA dropdown, geographical search, map interaction or device/Companion parity. |
+| Notifications/recovery | Synthetic presentation scenarios are possible. They cannot establish journal reconciliation, live provider recovery or HAOS correctness. |
+
+Recommendation: extend this tool, retaining screenshot mode and one exact source
+per review. Use the existing representative scenarios and reset their storage
+between journeys; keep entry/exit, dependent selections, confirm/cancel, validation
+failure and recovery visible. Never maintain a copied FPA UI. For genuine native
+dialogs, bridge the same exact frontend to disposable real HA flows/configuration,
+synthetic users/entries and fake provider transports, with outbound traffic denied.
+Treat map tiles/geocoding separately and block external searches. Keep server/user
+isolation, revision-bound state/export names and native-versus-simulated labels.
+
+The local verification environment has Core 2026.12.0 but not the HA frontend
+distribution. Current synthetic browser lane cannot silently become a genuine
+native-dialog lane. Provisioning the matching official frontend and the small
+isolated HA fixture bridge needs implementation approval; reuse existing HA test
+fixtures, Playwright and CI infrastructure rather than add an imitation or a new
+general testing system. Start with one affected native dialog and its negative
+witness; expand by impact, not an all-screen matrix on every change. Native Linux
+CI and physical HAOS acceptance remain distinct. No native reviewer implementation,
+new dependency, personal-browser access or default-review activation in this cycle.
+
+## FPA-UNCERTAIN-01 — NT / shared FuelCheck outcomes, 6 December 2026
+
+Owner reports NT and TAS uncertain_request notifications on published b5.
+**Diagnostic review complete: owner Support export at 21:14:27 AEDT and native
+diagnostics show zero pending requests across all five routine scopes, no active
+holds, and successful NT/shared NSW/ACT/TAS publication. NT completed 22/22
+batches. No recovery or further incident evidence is required now.** Retain the
+in-progress classification defect as the adequate explanation for transient
+alerts, without claiming exact notification-to-request correlation. Source inputs,
+checksums and HA log evidence are retained in the existing private audit.
+Do not infer reservation dates from notification dates or refund/reset/delete
+accounting. TAS projects the shared NSW/ACT/TAS connection; a genuine unfinished
+shared reservation blocks that connection's acquisition, while eligible retained
+data remains independently governed. NT and OneGov both retain pending requests
+after cancellation; existing QLD/VIC automatic reconciliation is provider-specific.
+The eleven relevant accounting/recovery/NT/OneGov/notification files are identical
+in b4/b5; no direct b5 regression is established. Update-time interruption remains
+a possible trigger, not a diagnosis.
+
+Read-only isolated classifier witness confirms active pending work can also be
+reported as an uncertain error; Support correctly distinguishes in-progress work.
+Correlate durable terminal state before treating either alert as a persistent
+fault. Retain plain-English wording, accurate originating time/stage/shared scope,
+in-flight suppression, and evidence-based automatic reconciliation/prevention
+requirements for the consolidated cycle. Existing resume-after-review appends an
+unknown-outcome terminal record with charges retained; it may enable acquisition
+and is not authorised by this investigation. Preserve every pending event and
+review each before any future recovery. Full evidence and safe collection/review
+procedure retained in the local FPA-UNCERTAIN-01 audit. No build/implementation,
+provider call, journal change, recovery approval or HAOS action.
+
+Correction remains open: suppress in-progress fault classification; verify native
+notification and internal issue clearance after terminal completion, shared-source
+updates and restart; use plain-English status/impact/action. Diagnostics establish
+accounting success, not physical notification dismissal. Request more evidence
+only if an alert persists after resolution or a new persistent fault occurs.
+
+### WA and diagnostic status consistency — retained finding
+
+WA's successful acquisition and 6,802 eligible saved source prices coexist with
+Support fetch_status unavailable. Routine WA engine states success and
+awaiting_publication_or_cache_eligible are not in Support's status allowlist and
+fall back to unavailable. Missing generic recovery projection also hides normal
+WA scheduling information. This is a presentation/diagnostic defect; no acquisition
+recovery warranted. Correct explicit WA status/scheduling mappings in the future
+cycle, preserving allowlists, daily-period rules, accounting and permission gates.
+Native diagnostics omit WA from domains; Support also rejects the manifest's
+leading-v version. Retain these related diagnostic consistency gaps, no build.
+
+### Separately agreed startup investigation — measured evidence retained
+
+Owner evidence: routine restoration 96.017719 s within component setup 98.374229 s;
+executor worker 96.015793 s. HA log confirms completed work, 0.000669 s queue and
+45.951112 s worker CPU. Provider restore spans: NT 10.290400, WA 8.488171,
+VIC 45.860900, NSW 23.880612, QLD 7.495100 s. Preserve sampled guarded file/journal,
+validation/cache and admission paths for the separate investigation; do not infer
+deadlock, FPA-exclusive process memory/CPU or measured event-loop blocking.
+Owner entry 29.732532 s and nested monitor/projection timings remain separate;
+do not add overlapping stages. Full timings and 24 observer records retained in
+the existing FPA-UNCERTAIN-01 evidence. No performance implementation or extra
+testing initiated by this diagnostic review.
+
+## FPA-GEO-SEARCH-01 — geographical selection, 6 December 2026
+
+Read-only investigation completed against published v0.2.0b5 at
+`3e456db2e8389cba495298286f67b830837ce432`; implementation remains open for
+the consolidated cycle. Temporary/test-location search is casefolded all-term
+substring matching of retained station names/addresses, first 12 in address/name
+order. “Ballina” can match Ballina Road elsewhere. The address/suburb label
+overpromises; no independent locality geocode or historical geocoder regression
+was found in available reviewed source. Panel saved-place editing is map/Home/zone
+selection; native integration forms use HA LocationSelector instead.
+
+HA 2026.12.0's released frontend 20261125.4 includes genuine place/address search
+in LocationSelector, via browser requests to external OSM Nominatim, without
+credentials or extra integration. This is distinct from low-level map rendering,
+stored zones, current device location and reverse geocoding. Existing fuel data
+is not an authoritative geographical index. Default recommendation under the
+owner's constraints: independent map pin/drag and explicit use/save, Home/zone
+reuse and optional current position; clearly separate station-point lookup.
+Native HA search is a conditional future option only if the owner accepts its
+external query/IP disclosure, coverage limitations and service usage policy;
+not a new direct geocoder client. No extra dataset or manual coordinates required.
+Retain full read-only findings and pinned HA source evidence in the local
+FPA-GEO-SEARCH-01 audit. No runtime, build, release, provider or HAOS action.
+
 ## FPA-UI-RELEASE-01 — review source identification, 6 December 2026
 
 The owner requires the existing reviewer to follow the latest published FPA

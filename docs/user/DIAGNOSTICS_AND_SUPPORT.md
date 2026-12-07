@@ -38,6 +38,22 @@ not resolve a source fault. Administrators can configure native notifications an
 no repeat/hourly/daily reminders. Ordinary scheduled waits, disabled updates,
 initial catalogue discovery and routine name/brand changes are not faults.
 
+### Prepared correction — not yet a published beta
+
+The next consolidation distinguishes an update still running from an interrupted
+update whose outcome needs review. A pending reservation while the current owner
+is working does not itself need recovery. Genuine unfinished outcomes remain
+counted and require the recorded review; no allowance is refunded. Successful
+completion clears the issue and its notification. FuelCheck uses one connection
+notification for NSW/ACT/TAS, including cleanup of older regional notifications.
+
+FuelWatch diagnostic status distinguishes available saved prices, an update in
+progress, the normal daily-publication wait and conditions needing attention.
+An exact next download is shown only when established; a recorded request deadline
+is not a promise of the next daily update. Operational health does not establish
+complete geographical coverage. Published v0.2.0b5 does not yet contain these
+corrections; do not reinstall, resume recovery or change credentials to obtain them.
+
 **Stats → Provider API activity** is administrator-only and loaded on demand.
 It distinguishes reservations, recorded responses and successful publications.
 Refreshing this saved activity makes no provider request. Detailed accounting and
