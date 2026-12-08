@@ -65,6 +65,15 @@ upgrade identities and nonadmin/security boundaries. Keep b5 and Dev76 unchanged
 new candidate review binds intended public version plus exact commit/date/status.
 Do not expand Windows native dependency or local Linux infrastructure scope.
 
+Native administration slice C1: optional panel implemented in the existing owner
+options and registration boundary. Default remains enabled; false removes only
+the panel. Shared routes/runtime remain independent. Malformed/duplicate owner
+preferences fail closed for panel exposure without stopping acquisition. Fourteen
+focused offline cases pass (toggle/idempotence, saved-disabled startup projection,
+strict input, provider-entry isolation and retained runtime/settings). These are
+component tests, not a complete restart/native-browser acceptance claim. Full
+native restart/permission/upgrade verification remains due at consolidation.
+
 Checkpoint state: A source/journey/impact review recorded; B/C implementation and
 D assessment in progress; E final editorial consolidation pending Overview Revision 5.
 Exact baseline is above; subsequent recoverable commits and evidence belong here.

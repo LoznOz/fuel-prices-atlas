@@ -238,7 +238,8 @@
           "development": "Development tools",
           "nsw_review": "NSW provisional offline review",
           "fuelcheck_review": "FuelCheck NSW, ACT and Tasmania review",
-          "home_only": "Edit Home location"
+          "home_only": "Edit Home location",
+          "interface": "Dedicated FPA interface"
         }
       },
       "offline_source": {
@@ -428,6 +429,13 @@
           "resume_after_review": "Resume after reviewing the accounting hold",
           "rolling_limit": "Local rolling allowance (not a provider quota)"
         }
+      },
+      "interface": {
+        "title": "Dedicated FPA interface",
+        "description": "Choose whether Fuel Prices Atlas appears in the Home Assistant sidebar. Fuel price updates, native sensors, monitoring, dashboards, automations and saved settings continue when it is disabled. You can enable it here again at any time.",
+        "data": {
+          "interface_enabled": "Show the dedicated FPA interface"
+        }
       }
     },
     "error": {
@@ -446,7 +454,8 @@
       "provider_use_save_failed": "The confirmation could not be saved and applied. No success was recorded. Check Home Assistant storage and FPA repairs, then try again. Acquisition has not been enabled.",
       "routine_identity_conflict": "The retained routine journal belongs to a different provider connection. Your settings were not applied. Existing accounting was kept. Keep Updates off while the original connection is reviewed.",
       "routine_configuration_rejected": "Settings could not be safely applied. Check provider intervals, existing authorisation limits, data-use review and storage. Existing accounting is retained and saving made no provider request.",
-      "wa_enable_confirmation_required": "Open Access details and data-use review and confirm the FuelWatch conditions before enabling updates."
+      "wa_enable_confirmation_required": "Open Access details and data-use review and confirm the FuelWatch conditions before enabling updates.",
+      "invalid_interface_setting": "Choose whether to show the FPA interface."
     },
     "abort": {
       "no_approved_providers": "This provider is not available for configuration in the current foundation.",

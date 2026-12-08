@@ -59,6 +59,19 @@ These preferences are installation-wide private settings and do not authorise
 provider recovery. Station-change visibility preferences remain HA-user/browser
 scoped with a default 30 days and Off.
 
+## Optional dedicated interface — unreleased candidate
+
+The candidate adds **Settings → Devices & services → Fuel Prices Atlas →
+Fuel Search → Configure → Dedicated FPA interface**. Turn off **Show the dedicated
+FPA interface** to remove its sidebar destination. Enable it in the same place
+again at any time. The choice is saved in the existing Fuel Search entry and
+survives restart. Existing installations keep the interface enabled by default.
+
+This choice does not pause provider acquisition or remove native sensors,
+monitoring, dashboards, automations, settings or history. It does not change
+provider authorisation. Authenticated integration APIs remain available.
+Published v0.2.0b5 does not yet include this option.
+
 ## Main destinations
 
 Fuel overview links to **Find fuel**, **Locations**, **Stats** and **Settings**.

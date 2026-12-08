@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — native onboarding and administration, 8 December 2026
+
+* Add a reversible native owner option for the dedicated FPA sidebar interface.
+  Keep acquisition, native entities, monitors, settings and authenticated APIs
+  independent of panel visibility. Existing installations keep the panel enabled
+  unless explicitly disabled. Consolidated onboarding work remains in progress.
+
 ## Unreleased — approved engineering improvements, 7 December 2026
 
 * Reduce repeated validation signatures, NT JSON decoding, FuelCheck timestamp

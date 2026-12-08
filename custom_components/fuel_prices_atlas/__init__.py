@@ -237,6 +237,7 @@ async def _async_setup_entry(hass,entry):
 
 
 async def _owner_updated(hass, entry):
+    fuelcheck_view.register_panel(hass)
     from .nsw_consumer import DATA, settings
     from .fuelcheck_consumer import DATA as FAMILY_DATA, settings as family_settings
     family=hass.data.get(FAMILY_DATA)

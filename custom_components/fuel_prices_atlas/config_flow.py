@@ -224,7 +224,7 @@ class FPAOptionsFlow(ConsumerFlowMixin, OptionsFlow):
         if not await async_ready(self.hass):return self.async_abort(reason='setup_failed')
         if self.config_entry.data.get("kind") == "provider":
             return await self.async_step_provider_info(user_input)
-        menu=['preferences','home_only','add_jurisdiction','fuel_names','help']
+        menu=['preferences','home_only','add_jurisdiction','fuel_names','interface','help']
         from .local_installation import KEY as LOCAL
         if LOCAL in self.hass.data:menu.remove('home_only')
         from .nsw_consumer import FACTORY
@@ -233,6 +233,22 @@ class FPAOptionsFlow(ConsumerFlowMixin, OptionsFlow):
         if callable(self.hass.data.get(FAMILY_FACTORY)):menu.append('fuelcheck_review')
         if developer_tools(self.hass,self.config_entry):menu.append('development')
         return self.async_show_menu(step_id='init',menu_options=menu)
+
+    async def async_step_interface(self, user_input=None):
+        if self.config_entry.data.get("kind") != "owner":
+            return self.async_abort(reason="no_working_provider")
+        from .fuelcheck_view import PANEL_OPTION
+        errors = {}
+        if user_input is not None:
+            if (type(user_input) is not dict or set(user_input) != {PANEL_OPTION}
+                    or type(user_input[PANEL_OPTION]) is not bool):
+                errors['base'] = 'invalid_interface_setting'
+            else:
+                return self.async_create_entry(title='', data={
+                    **self.config_entry.options, PANEL_OPTION: user_input[PANEL_OPTION]})
+        return self.async_show_form(step_id='interface', errors=errors,
+            data_schema=vol.Schema({vol.Required(PANEL_OPTION,
+                default=self.config_entry.options.get(PANEL_OPTION, True) is True): bool}))
 
     async def async_step_home_only(self,user_input=None):
         from .home_flow import step

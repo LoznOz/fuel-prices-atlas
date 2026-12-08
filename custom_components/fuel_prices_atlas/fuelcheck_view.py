@@ -16,6 +16,7 @@ PANEL_ASSET_VERSION='v0.2.0b5'
 PANEL_REGISTERED = '_fpa_atlas_panel_registered'
 PANEL_ASSETS_REGISTERED = '_fpa_atlas_panel_assets_registered'
 PANEL_PATH = 'fuel-prices-atlas'
+PANEL_OPTION = 'interface_enabled'
 
 def installed_version():
     """Public installed build metadata only; unavailable values stay absent."""
@@ -174,15 +175,26 @@ class Icon(HomeAssistantView):
         data=await request.app['hass'].async_add_executor_job((Path(__file__).parent/'brand/icon@2x.png').read_bytes)
         return web.Response(body=data,content_type='image/png',headers={'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'})
 
+def panel_enabled(hass):
+    """One owner option controls navigation; never acquisition or HTTP authority."""
+    owners = [entry for entry in hass.config_entries.async_entries(DOMAIN)
+              if entry.data.get('kind') == 'owner']
+    return (not owners or len(owners) == 1
+            and owners[0].options.get(PANEL_OPTION, True) is True)
+
+
 def register_panel(hass):
-    """Expose the panel shell and read view before Fuel Search setup."""
-    if hass.data.get(PANEL_REGISTERED):
-        return
+    """Register shared routes independently of the optional panel navigation."""
     if hasattr(hass,'http') and not hass.data.get(PANEL_ASSETS_REGISTERED):
         hass.http.register_view(Script())
         hass.http.register_view(Search())
         hass.http.register_view(Icon())
         hass.data[PANEL_ASSETS_REGISTERED] = True
+    if not panel_enabled(hass):
+        remove_panel(hass)
+        return
+    if hass.data.get(PANEL_REGISTERED):
+        return
     frontend.async_register_built_in_panel(hass,'custom',sidebar_title='Fuel Prices Atlas',
         sidebar_icon='mdi:gas-station',frontend_url_path=PANEL_PATH,
         config={'_panel_custom':{'name':PANEL_PATH,'embed_iframe':False,'trust_external':False,
