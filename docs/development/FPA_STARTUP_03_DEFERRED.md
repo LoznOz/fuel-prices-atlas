@@ -1,5 +1,76 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## FPA-BETA-ONBOARDING-01 — approved consolidated candidate, 8 December 2026
+
+Baseline is verified Draft PR #6 at `4aefb4e260adce6f3f0b426ddb2a95aff7b41333`.
+Published b5 `3e456db2e8389cba495298286f67b830837ce432` remains the operational
+reference. PR #6 remains intact; the additive `codex/fpa-beta-onboarding-01`
+checkpoint branch starts at that exact pin, without history rewriting. Reuse
+its 1,209 tests/21 subtests, independent library 883 tests/88 imports and genuine
+Linux Chromium/WebKit journeys only where subsequent changes leave them applicable.
+Complete library provenance and all provider/accounting/privacy safeguards remain.
+
+### Checkpoint A — impact and user journey
+
+Impact recorded before implementation: HA configuration/options/subentry flows,
+provider-status presentation, acquisition consent and existing scheduler wiring,
+monitor administration, optional panel registration, portable settings entry points,
+translations/Help, public documentation and synthetic native journeys. Acquisition,
+credentials, lifecycle, persistence and identities require expanded affected tests;
+UI-only checks cannot establish these properties. No live requests, operational
+changes, main merge, release/version advance or intermediate installation ZIP.
+ED-31/32 acquisition/storage assessment is read-only: no changed retention,
+provider conditions, fixed schedules or request-limit policies.
+
+The retained tester feedback in FPA-OVERVIEW-01 sections 7/9 identifies unclear
+purpose, excessive documentation, opaque code organisation, persistent-storage
+questions and preference for native HA sensors. This task's BETA-02–06 requirements
+are the current implementation authority. Approved Overview Revision 5 has not
+been supplied: do not reconstruct it from earlier overview proposals. Continue
+implementation and factual user-guide updates; final README/editorial consolidation
+remains pending that exact owner reference.
+
+| Journey | Baseline behaviour | Required candidate behaviour |
+| --- | --- | --- |
+| Install/configure | Native Add FPA → country → one jurisdiction → connection guidance → credentials save; add FPA again, repeat country/region → access confirmation → fuel/radius. | One guided native journey; choose coverage, save each required independent connection, select preferences once and continue without repeating Add/country. Shared NSW/ACT/TAS uses one connection. |
+| First prices | Saving is local only; source-use review and Routine updates enablement are separate; panel exposes more operational status. | Explain source conditions and defaults, collect explicit acquisition authority, reuse charged scheduler acquisition, show honest validation/progress/readiness and native sensors without opening panel. Saving alone never implies authentication. |
+| Provider administration | Independent provider options include all routine/recovery controls together; coverage and acquisition meaning can be confused. | Independent pause/resume retains credentials/evidence/prices; factual status and optional Advanced settings, preserving provider-specific limits/timing and guarded recovery. |
+| Consumer administration | Preferences and saved places are native; favourites/area/extrema/history/portable backup are primarily panel routes. | Native menus/actions reuse existing authoritative monitor/settings/restore functions; dedicated panel remains complementary and independently optional. |
+
+Native mechanisms: ConfigFlow for connection creation and supported follow-on flows;
+reconfigure for existing connection data, reauth for expired/revoked credentials;
+OptionsFlow for behaviour/preferences; existing saved-location subentries for places;
+authenticated native actions/options for monitor/history/portable settings; native
+diagnostics and Repairs retain their established roles. Use genuine progress tasks,
+not success before usable data. Match APIs to installed Core 2026.12.0 and retain
+minimum-version compatibility or report a specific unsupported requirement.
+Official references reviewed: [config flow](https://contributors.home-assistant.io/core/integrations/config-flow/),
+[options flow](https://contributors.home-assistant.io/core/integrations/options-flow/),
+[progress](https://contributors.home-assistant.io/core/integrations/flow-steps/).
+
+HA owns entries, credentials, owner/admin permissions, consent presentation,
+lifecycle, entities, storage wiring and UI. Reusable domain/provider decisions remain
+library-owned. Do not duplicate stores, sensors, acquisition paths or settings.
+New native entry points call existing functions with the same checks. Preserve all
+entry/resource identities and upgrade history. Material contract or policy changes
+require a specific owner decision before implementation.
+
+Verification plan: focused flow/schema/status/monitor/panel/settings tests during
+changes; expanded offline concurrency/cancellation/restart/accounting/failure cases
+where touched; existing Linux native Contribution checks at consolidation. Extend
+genuine desktop AND independently initialised phone setup with synthetic credential
+and credential-free providers, shared coverage, NT progress, authority/cancellation,
+first native sensor values, pause/resume, panel off/restart, both backup entry points,
+upgrade identities and nonadmin/security boundaries. Keep b5 and Dev76 unchanged;
+new candidate review binds intended public version plus exact commit/date/status.
+Do not expand Windows native dependency or local Linux infrastructure scope.
+
+Checkpoint state: A source/journey/impact review recorded; B/C implementation and
+D assessment in progress; E final editorial consolidation pending Overview Revision 5.
+Exact baseline is above; subsequent recoverable commits and evidence belong here.
+Next activity: implement native onboarding continuation against existing connection,
+review, routine scheduler and consumer preference boundaries; focused synthetic tests.
+
 ## FPA-PARALLEL-ENGINEERING-02 — approved implementation, 7 December 2026
 
 This supersedes the implementation holds in the historical assessment below only
