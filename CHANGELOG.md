@@ -8,6 +8,10 @@
   authentication or acquiring data; reuse existing explicit source-use review
   and scheduler controls. Add native progress using existing issue classification
   and actual HA price-entity readiness. Full native candidate verification pending.
+* Keep automatic update enablement prominent and place station-information
+  timing, the local 31-day request safeguard and reviewed recovery in a collapsed
+  native Advanced section. Preserve all existing provider defaults, schedules,
+  request limits and operational option schemas.
 * Add a reversible native owner option for the dedicated FPA sidebar interface.
   Keep acquisition, native entities, monitors, settings and authenticated APIs
   independent of panel visibility. Existing installations keep the panel enabled

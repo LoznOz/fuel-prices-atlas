@@ -17,6 +17,16 @@ Updates require your explicit authority and the existing provider safeguards.
 Validation occurs through the same accounted acquisition used by normal updates;
 there is no separate unaccounted validation download.
 
+Each connection has its own **Automatic fuel-price updates** controls. Keep the
+provider defaults unless you need a supported adjustment. **Update fuel prices
+every** sets the price interval where supported. Expand **Advanced** for **Update
+fuel station information every**, **FPA request limit per 31 days**, or an existing
+reviewed recovery hold. FuelWatch retains its fixed daily schedule and has no
+interval fields. The FPA request limit is a local operational safeguard; it is not
+a measured provider account balance and cannot grant additional provider access.
+Pausing retains credentials, accounting and saved prices, which remain subject
+to their normal eligibility and expiry rules.
+
 **Provider status and setup progress** shows existing acquisition facts and the
 number of native fuel-price sensors with usable values. Refreshing it makes no
 provider request. Long initial acquisitions can continue in the background; a

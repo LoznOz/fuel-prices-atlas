@@ -89,6 +89,19 @@ independent phone, first-price and lifecycle acceptance are still outstanding.
 Official minimum Core 2026.11.3 source supports async_on_create_entry/next_flow;
 matching Core 2026.12.0 drives the existing Linux frontend checks.
 
+Provider-control slice B2: native Advanced sections flatten into the unchanged
+operational schema before the existing provider-specific options handlers. Approved
+labels and local-limit explanation are updated; FuelWatch keeps its fixed schedule
+and no interval fields. First-save ceilings, later restrictions, consent, accounting
+and retention are unchanged. Eighteen focused cases cover saved/default roundtrip,
+strict section boundaries and actual pause submissions across all five connections;
+75 affected cases passed before adding those five submission cases. Original
+provider tests retain their semantic defaults/bounds checks for the new form shape.
+Native visual/keyboard and expanded active-operation/upgrade checks remain due.
+
+Recoverable local checkpoints: A `d4b1e32`, C1 `92b74c0`, B1 `5aa5d14`.
+No source rewrite; shared library runtime remains the exact PR #6 bundle.
+
 Checkpoint state: A source/journey/impact review recorded; B/C implementation and
 D assessment in progress; E final editorial consolidation pending Overview Revision 5.
 Exact baseline is above; subsequent recoverable commits and evidence belong here.

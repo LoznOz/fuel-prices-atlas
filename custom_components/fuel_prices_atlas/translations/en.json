@@ -385,20 +385,28 @@
         "title": "Provider Settings",
         "description": "{options_provider}",
         "menu_options": {
-          "routine_updates": "Routine price updates",
+          "routine_updates": "Automatic fuel-price updates",
           "provider_details": "Access details and data-use review",
-          "routine_help": "Routine updates: accounting help"
+          "routine_help": "Update settings Help"
         }
       },
       "routine_updates": {
-        "title": "{options_provider} — Routine updates",
-        "description": "Keep updates off until separately approved for this installation. Searches use the local cache. The local ceiling does not override provider restrictions; OAuth also spends allowance.\n\nResume only after reviewing an authentication or interrupted-operation hold. Uncertain requests stay charged; no history is reset.\n\nFor estimates and accounting details, open Routine updates: accounting help from the provider settings menu.",
+        "title": "{options_provider} — Automatic updates",
+        "description": "Enable updates only when you authorise this installation to use the provider under its applicable conditions. Searches use saved local data. You can pause updates without removing credentials, settings, accounting or eligible saved prices. Provider defaults and fixed schedules remain in effect. Expand Advanced only to review station-information timing, the local request safeguard or an existing recovery hold.",
         "data": {
-          "enabled": "Enable routine updates (requires explicit activation approval)",
-          "price_minutes": "Price refresh interval (minutes)",
-          "catalogue_hours": "Reference/catalogue refresh interval (hours)",
-          "rolling_limit": "Maximum local reservations in any rolling 31 days",
-          "resume_after_review": "I reviewed the hold; retain uncertain charges and permit the next scheduled request"
+          "enabled": "Enable automatic fuel-price updates",
+          "price_minutes": "Update fuel prices every (minutes)"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "description": "These are FPA local request safeguards, not measured provider account balances. Provider restrictions and fixed publication schedules still apply. Use recovery only after reviewing the existing hold; original request charges remain counted.",
+            "data": {
+              "catalogue_hours": "Update fuel station information every (hours)",
+              "rolling_limit": "FPA request limit per 31 days",
+              "resume_after_review": "I reviewed the hold; retain uncertain charges and permit the next scheduled request"
+            }
+          }
         }
       },
       "provider_details": {
@@ -429,9 +437,17 @@
         "title": "Western Australia — FuelWatch updates",
         "description": "{permission_gap}\n\n{estimate}",
         "data": {
-          "enabled": "Enable authorised WA price updates",
-          "resume_after_review": "Resume after reviewing the accounting hold",
-          "rolling_limit": "Local rolling allowance (not a provider quota)"
+          "enabled": "Enable automatic fuel-price updates"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "description": "These are FPA local request safeguards, not measured provider account balances. Provider restrictions and fixed publication schedules still apply. Use recovery only after reviewing the existing hold; original request charges remain counted.",
+            "data": {
+              "rolling_limit": "FPA request limit per 31 days",
+              "resume_after_review": "Resume after reviewing the accounting hold"
+            }
+          }
         }
       },
       "interface": {

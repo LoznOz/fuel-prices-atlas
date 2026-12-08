@@ -10,7 +10,7 @@ from custom_components.fuel_prices_atlas.fuelcheck_connection import DEFINITION 
 from custom_components.fuel_prices_atlas.provider_runtime import DEFINITIONS
 from custom_components.fuel_prices_atlas.nt_runtime import DEFINITION as NT
 from custom_components.fuel_prices_atlas.routine_policy import defaults
-from custom_components.fuel_prices_atlas.routine_options import routine_form
+from custom_components.fuel_prices_atlas.routine_options import routine_form, native_input
 from custom_components.fuel_prices_atlas import wa_support
 from custom_components.fuel_prices_atlas import config_flow, consumer_flow
 from tools.fpa_dev75.reconcile_help import reconcile
@@ -52,7 +52,7 @@ def test_actual_native_routine_defaults_and_boundaries(provider):
     flow=NS(config_entry=NS(data={'service':service}),_provider_options_copy=lambda:{},
         async_show_form=lambda **kw:kw)
     form=routine_form(flow,defaults(provider),{},'')
-    schema=form['data_schema'];value=schema({})
+    schema=form['data_schema'];value=native_input(provider, schema({}))
     assert value=={k:v for k,v in defaults(provider).items() if k!='version'}|{'resume_after_review':False}
     with pytest.raises(Exception):schema({'price_minutes':0})
     with pytest.raises(Exception):schema({'rolling_limit':0})
@@ -63,7 +63,7 @@ async def test_actual_fuelwatch_form_has_no_interval_or_credentials():
     flow=NS(config_entry=NS(options={}),async_show_form=lambda **kw:kw)
     form=await wa_support.options_step(flow)
     assert form['step_id']=='wa_dormant'
-    assert form['data_schema']({})=={'enabled':False,'resume_after_review':False,'rolling_limit':700}
+    assert native_input('WA', form['data_schema']({}))=={'enabled':False,'resume_after_review':False,'rolling_limit':700}
 
 
 @pytest.mark.asyncio
