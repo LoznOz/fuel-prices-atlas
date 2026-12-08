@@ -102,10 +102,11 @@
         }
       },
       "consumer_country": {
-        "title": "Select Country",
-        "description": "Confirm your country. Home Assistant’s configured country is suggested when available.",
+        "title": "Choose your fuel-price coverage",
+        "description": "Choose the fuel-price country and the states or territories you need. Coverage is independent of where you live or your Home Assistant Home. NSW, ACT and Tasmania share one FuelCheck connection; other services have independent connections and update controls.",
         "data": {
-          "country": "Country"
+          "country": "Fuel-price country",
+          "jurisdictions": "States and territories"
         }
       },
       "consumer_jurisdiction": {
@@ -194,7 +195,8 @@
       "invalid_jurisdiction": "Select a listed Australian state or territory.",
       "invalid_consumer_settings": "Select a known fuel type, a positive finite search radius and a valid Home choice. Saved settings remain unchanged.",
       "invalid_home": "Choose a valid fixed Home location. Saved settings remain unchanged.",
-      "ha_home_unavailable": "Home Assistant Home is unavailable or invalid. Choose another location on the map."
+      "ha_home_unavailable": "Home Assistant Home is unavailable or invalid. Choose another location on the map.",
+      "invalid_coverage": "Choose a supported country and at least one available state or territory."
     },
     "abort": {
       "no_approved_providers": "No provider is available in this Stage 1 foundation. Existing saved resources can still be managed. No fictitious connection or price service is offered.",
@@ -211,7 +213,8 @@
       "jurisdiction_unavailable": "This jurisdiction is not available for completion. Saved settings have not been changed.",
       "setup_failed": "FPA could not initialise safely. No new entry was created. Existing entries and request accounting are retained. Review the FPA Repair and safe startup-stage error, then retry after correcting the cause.",
       "duplicate_owners": "Multiple FPA consumer owner entries need review. All entries and identities have been retained; nothing was deleted or recreated.",
-      "development_only": "Historical Victorian snapshot tools are for explicitly configured development installations. They are not part of normal NSW/Queensland setup."
+      "development_only": "Historical Victorian snapshot tools are for explicitly configured development installations. They are not part of normal NSW/Queensland setup.",
+      "duplicate_connections": "More than one saved connection exists for this provider. Existing settings and accounting are retained; review the connections before continuing."
     },
     "create_entry": {
       "default": "Your settings have been saved. Saving settings does not verify provider credentials or enable fuel-price updates.",
@@ -239,7 +242,8 @@
           "nsw_review": "NSW provisional offline review",
           "fuelcheck_review": "FuelCheck NSW, ACT and Tasmania review",
           "home_only": "Edit Home location",
-          "interface": "Dedicated FPA interface"
+          "interface": "Dedicated FPA interface",
+          "readiness": "Provider status and setup progress"
         }
       },
       "offline_source": {
@@ -435,6 +439,14 @@
         "description": "Choose whether Fuel Prices Atlas appears in the Home Assistant sidebar. Fuel price updates, native sensors, monitoring, dashboards, automations and saved settings continue when it is disabled. You can enable it here again at any time.",
         "data": {
           "interface_enabled": "Show the dedicated FPA interface"
+        }
+      },
+      "readiness": {
+        "title": "Fuel prices and native Home Assistant sensors",
+        "description": "{summary}",
+        "menu_options": {
+          "refresh_readiness": "Refresh progress",
+          "finish_setup": "Finish — keep these settings"
         }
       }
     },

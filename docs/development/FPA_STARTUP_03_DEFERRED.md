@@ -74,6 +74,21 @@ strict input, provider-entry isolation and retained runtime/settings). These are
 component tests, not a complete restart/native-browser acceptance claim. Full
 native restart/permission/upgrade verification remains due at consolidation.
 
+Onboarding slice B1: one country/coverage form groups shared FuelCheck coverage;
+missing independent connections are saved once, then supported Core follow-on
+flows continue to shared preferences and each provider's existing update options.
+Existing provider schemas/identities are verified, duplicates/corruption held and
+no credentials cross the continuation boundary. Source-use review and accounted
+acquisition remain authoritative; no standalone validation/download is added.
+Native readiness reuses the existing issue classifier, bounded loaded projections
+in the executor and actual HA price-entity state. Active pending reservations are
+not classified as errors. Current local affected verification: 62 cases pass;
+existing notification/lifecycle evidence reused where source is unchanged. Prior
+fixture/wording witness failures remain retained. Genuine native multi-provider,
+independent phone, first-price and lifecycle acceptance are still outstanding.
+Official minimum Core 2026.11.3 source supports async_on_create_entry/next_flow;
+matching Core 2026.12.0 drives the existing Linux frontend checks.
+
 Checkpoint state: A source/journey/impact review recorded; B/C implementation and
 D assessment in progress; E final editorial consolidation pending Overview Revision 5.
 Exact baseline is above; subsequent recoverable commits and evidence belong here.

@@ -2,6 +2,12 @@
 
 ## Unreleased — native onboarding and administration, 8 December 2026
 
+* Combine country and coverage selection, group NSW/ACT/TAS into one connection,
+  and continue through supported native provider, fuel-search and update-option
+  flows without repeating Add integration. Save access details without claiming
+  authentication or acquiring data; reuse existing explicit source-use review
+  and scheduler controls. Add native progress using existing issue classification
+  and actual HA price-entity readiness. Full native candidate verification pending.
 * Add a reversible native owner option for the dedicated FPA sidebar interface.
   Keep acquisition, native entities, monitors, settings and authenticated APIs
   independent of panel visibility. Existing installations keep the panel enabled

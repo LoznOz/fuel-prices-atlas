@@ -2,7 +2,32 @@
 
 <a id="provider-setup-and-management-dev75"></a>
 
-## Provider setup and management
+## Guided native setup — unreleased candidate
+
+The candidate starts in **Settings → Devices & services → Add integration →
+Fuel Prices Atlas**. Choose Australia and the states or territories you need on
+one screen. FPA asks for each required provider connection once; NSW, ACT and
+Tasmania share one FuelCheck connection. Official access instructions accompany
+the provider's masked credential fields. FuelWatch requires no credentials.
+
+Continue directly to shared fuel and radius preferences, then review each
+connection's update controls and applicable source-use conditions. Saving access
+details makes no provider request and does not prove successful authentication.
+Updates require your explicit authority and the existing provider safeguards.
+Validation occurs through the same accounted acquisition used by normal updates;
+there is no separate unaccounted validation download.
+
+**Provider status and setup progress** shows existing acquisition facts and the
+number of native fuel-price sensors with usable values. Refreshing it makes no
+provider request. Long initial acquisitions can continue in the background; a
+saved connection is not a claim that prices are already available. You can use
+native entities without opening the FPA panel. Source restrictions and expiry
+still apply to saved prices.
+
+The native desktop/independent-phone consolidation checks for this candidate
+remain in progress. Published v0.2.0b5 retains the following setup procedure.
+
+## Published v0.2.0b5 provider setup and management
 
 Open **Settings → Manage sources → API credentials & provider setup**.
 **Add a provider** selects the fuel-price country, then a registered provider and
