@@ -1,0 +1,84 @@
+name: Targeted native development
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Full SHA of the selected guarded development ref
+        required: true
+        type: string
+      engine:
+        description: Browser engine
+        required: true
+        type: choice
+        options: [chromium, webkit]
+      journey:
+        description: Native HA journey
+        required: true
+        type: choice
+        options: [onboarding, backup, saved-place, cancellation, provider-reconfigure]
+permissions:
+  contents: read
+jobs:
+  targeted:
+    name: Development native journey
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify dispatch inputs before checkout
+        env:
+          SOURCE: ${{ inputs.source_sha }}
+          ENGINE: ${{ inputs.engine }}
+          JOURNEY: ${{ inputs.journey }}
+        shell: bash
+        run: |
+          python -I -B - <<'PY'
+          import os, re
+          get = os.environ.get
+          ref = get('GITHUB_REF', '')
+          source = get('SOURCE', '')
+          allowed = (
+              get('GITHUB_REPOSITORY_ID') == '1481403530'
+              and ref.startswith('refs/heads/codex/')
+              and re.fullmatch(r'[0-9a-f]{40}', source)
+              and source == get('GITHUB_SHA')
+              and get('ENGINE') in {'chromium', 'webkit'}
+              and get('JOURNEY') in {'onboarding', 'backup', 'saved-place', 'cancellation', 'provider-reconfigure'}
+          )
+          if not allowed:
+              raise SystemExit('Unapproved targeted verification inputs')
+          PY
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify clean exact source
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.14.10'
+      - run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - env:
+          ENGINE: ${{ inputs.engine }}
+          JOURNEY: ${{ inputs.journey }}
+          FPA_UI_TEMP: ${{ runner.temp }}/ui-profile
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps "$ENGINE"
+          node tools/visual_review/test_native_ui.cjs "$RUNNER_TEMP/ui-results" "$ENGINE" "$JOURNEY"
+      - name: Record source and dependency evidence
+        env:
+          FPA_ENGINE: ${{ inputs.engine }}
+          FPA_JOURNEY: ${{ inputs.journey }}
+        run: python -X utf8 -B tools/readiness/ci_evidence.py targeted "$RUNNER_TEMP/fpa-evidence.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: targeted-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fpa-evidence.json
+          retention-days: 1
+          if-no-files-found: error

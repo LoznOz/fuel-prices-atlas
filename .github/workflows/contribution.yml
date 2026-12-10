@@ -20,14 +20,22 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          python - <<'PY'
-          import os, subprocess
-          from tools.readiness.impact import classify
-          paths=subprocess.check_output(['git','diff','--name-only',os.environ['BASE'],'HEAD'],text=True).splitlines()
+          python -I -B - <<'PY'
+          import os, re, subprocess
+          base = os.environ['BASE']
+          if not re.fullmatch(r'[0-9a-f]{40}', base):
+              raise SystemExit('Invalid base commit')
+          policy = subprocess.check_output(['git', 'show', base + ':tools/readiness/impact.py'])
+          namespace = {}
+          exec(compile(policy, 'protected-base-impact', 'exec'), namespace)
+          diff = subprocess.check_output(['git','diff','--no-renames','--name-only','-z',base,'HEAD'])
+          scope = namespace['classify'](diff.decode().split('\0')[:-1])
+          if scope not in {'docs', 'ui', 'runtime'}:
+              raise SystemExit('Unknown impact scope')
           with open(os.environ['GITHUB_OUTPUT'],'a') as out:
-              out.write('scope='+classify(paths)+'\n')
+              out.write('scope='+scope+'\n')
           PY
-  verify:
+  metadata:
     needs: impact
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -38,38 +46,136 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: '3.14.10'
-      - name: Documentation and installation metadata
-        run: |
+      - run: |
           python -X utf8 -B tools/readiness/check_docs.py
           python -X utf8 -B tools/marketplace/verify_release.py
-      - name: Prepare offline verification dependencies
-        if: needs.impact.outputs.scope != 'docs'
-        run: python -m pip install -r requirements-dev.txt
-      - name: Full affected runtime regression
-        if: needs.impact.outputs.scope == 'runtime'
-        run: |
+  runtime:
+    needs: impact
+    if: needs.impact.outputs.scope == 'runtime'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.14.10'
+      - run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
+      - run: |
           python -X utf8 -B tools/fpa_startup_02/run_offline.py -q tests tools/fpa_dev72 tools/fpa_dev63/test_dev63.py tools/fpa_dev63/test_fuelwatch_rss.py tools/fpa_dev63/test_settings_backup.py tools/fpa_dev63/test_wa_acquisition.py tools/fpa_dev73 tools/provider_validation tools/fpa_vic_01_investigation tools/visual_review tools/housekeeping tools/marketplace tools/fpa_startup_02 tools/fpa_startup_03 tools/engineering tools/readiness --basetemp "$RUNNER_TEMP/pytest" --junitxml "$RUNNER_TEMP/result.xml"
+      - name: Record source and dependency evidence
+        env:
+          FPA_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          FPA_PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: python -X utf8 -B tools/readiness/ci_evidence.py runtime "$RUNNER_TEMP/fpa-evidence.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: runtime-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fpa-evidence.json
+          retention-days: 1
+          if-no-files-found: error
+  chromium:
+    needs: impact
+    if: needs.impact.outputs.scope == 'runtime' || needs.impact.outputs.scope == 'ui'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.14.10'
+      - run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        if: needs.impact.outputs.scope != 'docs'
         with:
           node-version: '22'
-      - name: Changed UI journeys in both engines
-        if: needs.impact.outputs.scope != 'docs'
-        env:
-          FPA_UI_TEMP: ${{ runner.temp }}/ui-profile
+      - env:
+          FPA_UI_TEMP: ${ runner.temp }/ui-profile
         run: |
-          npm install --ignore-scripts
-          npx playwright install --with-deps chromium webkit
-          node tools/readiness/test_ui.cjs dist/ui chromium
-          node tools/readiness/test_ui.cjs dist/ui webkit
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium
+          node tools/readiness/test_ui.cjs "$RUNNER_TEMP/ui-results" chromium
+      - name: Record source and dependency evidence
+        env:
+          FPA_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          FPA_PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: python -X utf8 -B tools/readiness/ci_evidence.py chromium "$RUNNER_TEMP/fpa-evidence.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: chromium-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fpa-evidence.json
+          retention-days: 1
+          if-no-files-found: error
+  webkit:
+    needs: impact
+    if: needs.impact.outputs.scope == 'runtime' || needs.impact.outputs.scope == 'ui'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.14.10'
+      - run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - env:
+          FPA_UI_TEMP: ${ runner.temp }/ui-profile
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps webkit
+          node tools/readiness/test_ui.cjs "$RUNNER_TEMP/ui-results" webkit
+      - name: Record source and dependency evidence
+        env:
+          FPA_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          FPA_PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: python -X utf8 -B tools/readiness/ci_evidence.py webkit "$RUNNER_TEMP/fpa-evidence.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: webkit-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fpa-evidence.json
+          retention-days: 1
+          if-no-files-found: error
   required:
     name: Contribution verification
     if: always()
-    needs: [impact, verify]
+    needs: [impact, metadata, runtime, chromium, webkit]
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - name: Fail on missing, cancelled, skipped or failed prerequisite
+      # Keep the decision in this exact guard-reviewed workflow. No PR checkout.
+      - name: Require every applicable job
         env:
           IMPACT: ${{ needs.impact.result }}
-          VERIFY: ${{ needs.verify.result }}
-        run: test "$IMPACT" = success && test "$VERIFY" = success
+          SCOPE: ${{ needs.impact.outputs.scope }}
+          METADATA: ${{ needs.metadata.result }}
+          RUNTIME: ${{ needs.runtime.result }}
+          CHROMIUM: ${{ needs.chromium.result }}
+          WEBKIT: ${{ needs.webkit.result }}
+        run: |
+          python -I -B - <<'PY'
+          import os
+          expected = {
+              'docs': ('skipped', 'skipped', 'skipped'),
+              'ui': ('skipped', 'success', 'success'),
+              'runtime': ('success', 'success', 'success'),
+          }
+          scope = os.getenv('SCOPE')
+          valid = (
+              os.getenv('IMPACT') == os.getenv('METADATA') == 'success'
+              and scope in expected
+              and tuple(os.getenv(k) for k in ('RUNTIME', 'CHROMIUM', 'WEBKIT')) == expected[scope]
+          )
+          raise SystemExit(0 if valid else 1)
+          PY

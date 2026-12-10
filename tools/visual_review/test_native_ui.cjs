@@ -8,7 +8,16 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function waitFor(fn,label,timeout=60000){const end=Date.now()+timeout;while(Date.now()<end){const value=await fn();if(value)return value;await delay(100);}throw Error('Timed out: '+label);}
 async function freePort(){const server=net.createServer();await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;}
 
-async function runNative({engine='chromium',out}){
+const JOURNEYS=Object.freeze(['onboarding','backup','saved-place','cancellation','provider-reconfigure']);
+
+function selection(journey){
+ assert(journey==='all'||JOURNEYS.includes(journey),'Unknown native journey');
+ return journey==='all'?JOURNEYS:[journey];
+}
+
+async function runNative({engine='chromium',out,journey='all'}){
+ const selected=selection(journey);
+ const includes=name=>selected.includes(name);
  assert(['chromium','webkit','firefox'].includes(engine),'Supported isolated browser engine required');
  assert(out,'Native UI evidence destination required');fs.mkdirSync(out,{recursive:true});
  assert(process.env.FPA_UI_TEMP,'FPA_UI_TEMP must identify an owned disposable parent outside Git');
@@ -128,7 +137,11 @@ async function runNative({engine='chromium',out}){
     // The pinned HA frontend may open fresh options instead of resuming the
     // prepared options flow. Verify backup independently from the saved entry.
     await waitFor(()=>['init','routine_updates'].includes(last?.step_id),'actual options after saving owner');
-    if(last.step_id==='routine_updates'){
+    if(!includes('onboarding')){
+     // The existing UI saves real synthetic entries before the continuation.
+     // Other journeys use those entries and do not test provider continuation.
+     await cancel();
+    }else if(last.step_id==='routine_updates'){
      await submit();await step('readiness');
      await dialog().getByText('Finish — keep these settings',{exact:true}).last().click();
      await waitFor(()=>last?.type==='create_entry','actual guided setup finished');await finish();
@@ -137,13 +150,14 @@ async function runNative({engine='chromium',out}){
       reason:'Pinned HA frontend opened the ordinary owner options menu instead of resuming the prepared flow'});
      await cancel();
     }
-    results.push({device,journey:'native provider and preference save',outcome:'PASS'});
+    results.push({device,journey:includes('onboarding')?'native provider and preference save':'synthetic setup prerequisite',outcome:'PASS'});
    }
-   stage=device+' Settings backup with price panel disabled';
-   let row=await entryRow('FPA — Fuel Search');
-   async function configureOwner(){
-    row=await entryRow('FPA — Fuel Search');last=null;
-    await row.getByRole('button',{name:'Configure',exact:true}).click();await step('init');
+   let row;
+   if(includes('backup')){
+    stage=device+' Settings backup with price panel disabled';
+    async function configureOwner(){
+     row=await entryRow('FPA — Fuel Search');last=null;
+     await row.getByRole('button',{name:'Configure',exact:true}).click();await step('init');
    }
    async function enableInterface(enabled){
     await configureOwner();
@@ -215,6 +229,11 @@ async function runNative({engine='chromium',out}){
    await dialog().getByRole('link',{name:'Open FPA Backup & Restore'}).click();
    await page.waitForURL(origin+'/fpa-settings-backup');
    const again=page.locator('fpa-settings-backup');
+   async function assertRestoredRadius(){
+    const download=page.waitForEvent('download');
+    await again.getByRole('button',{name:'Save FPA settings (YAML)'}).click();
+    assert.match(fs.readFileSync(await (await download).path(),'utf8'),/^  default_radius_km: 47(?:\.0)?$/m);
+   }
    await again.locator('input[type=file]').setInputFiles({
     name:'fpa-settings.yaml',mimeType:'application/yaml',buffer:Buffer.from(updatedYaml),
    });
@@ -233,8 +252,7 @@ async function runNative({engine='chromium',out}){
    await again.getByRole('button',{name:'Apply restore'}).click();
    await again.getByText(/Browser preferences could not be verified/).waitFor();
    assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).preferred,browserKey),'apple');
-   const afterPartial=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});
-   assert.equal(afterPartial.find(entry=>entry.title==='FPA — Fuel Search').options.radius_km,47);
+   await assertRestoredRadius();
    await page.evaluate(()=>window.fpaRestoreStorage());
    await again.getByRole('button',{name:'Preview restore'}).click();
    await again.getByText('Review the changes and confirm to apply.').waitFor();
@@ -242,22 +260,28 @@ async function runNative({engine='chromium',out}){
    await again.getByRole('button',{name:'Apply restore'}).click();
    await again.getByText('Home Assistant settings and browser preferences restored.').waitFor();
    assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).preferred,browserKey),'waze');
-   const afterRetry=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});
-   assert.equal(afterRetry.find(entry=>entry.title==='FPA — Fuel Search').options.radius_km,47);
+   await assertRestoredRadius();
    await again.getByRole('link',{name:'Back to FPA integration settings'}).click();
    await page.waitForURL(origin+'/config/integrations/integration/fuel_prices_atlas');
    results.push({device,journey:'both backup entry points, reverse interchange and failed browser write retry',outcome:'PASS'});
    results.push({device,journey:'Settings backup with panel disabled, return, and dedicated-panel preview',outcome:'PASS'});
-   stage=device+' saved map place';row=await entryRow('FPA — Fuel Search');await row.getByRole('button',{name:'Menu',exact:true}).click();await row.locator('ha-dropdown-item[value="subentry_saved_location"]').click();await step('user');await dialog().getByText('Choose a point and radius on the map',{exact:true}).click();await step('map');await nativeInput('name').fill('SYNTHETIC '+device+' place');const map=dialog().getByRole('region',{name:'Map',exact:true});const point=dialog().locator('ha-selector-location input[type=number]');const previousPoint=await point.evaluateAll(nodes=>nodes.map(n=>n.value));await map.click({position:{x:120,y:100}});await waitFor(async()=>JSON.stringify(await point.evaluateAll(nodes=>nodes.map(n=>n.value)))!==JSON.stringify(previousPoint),'native map click updated selected point');await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-location.png')});await submit();await waitFor(()=>last?.type==='create_entry','actual saved place');await finish();results.push({device,journey:'native map selector and saved place',outcome:'PASS'});
-   const savedBeforeCancel=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});
-   stage=device+' cancellation and reopening';await add();await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-cancel.png')});await cancel();await add();await step('consumer_country');await cancel();
-   // Real browser navigation is an additional exit route, with no synthetic
-   // flow response or replacement of Core's saved-state APIs.
-   await page.goto(origin+'/config/integrations/integration/fuel_prices_atlas');await page.goto(origin+'/config/integrations/dashboard');await page.goBack();await page.locator('ha-config-entry-row').first().waitFor();
-   const savedAfterCancel=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});assert.deepEqual(savedAfterCancel.map(e=>e.entry_id).sort(),savedBeforeCancel.map(e=>e.entry_id).sort());results.push({device,journey:'cancel, reopen and browser Back with retained entries',outcome:'PASS'});
-   stage=device+' provider reconfigure';row=await entryRow('QLD — Fuel Price Reporting');await row.getByRole('button',{name:'Menu',exact:true}).click();await row.locator('ha-dropdown-item[value="reconfigure"]').click();await step('reconfigure');await nativeInput('subscriber_token').fill('SYNTHETIC-UPDATED');await submit();await waitFor(()=>last?.type==='abort','actual provider reconfiguration');await finish();results.push({device,journey:'native provider reconfigure',outcome:'PASS'});
+   }
+   if(includes('saved-place')){
+    stage=device+' saved map place';row=await entryRow('FPA — Fuel Search');await row.getByRole('button',{name:'Menu',exact:true}).click();await row.locator('ha-dropdown-item[value="subentry_saved_location"]').click();await step('user');await dialog().getByText('Choose a point and radius on the map',{exact:true}).click();await step('map');await nativeInput('name').fill('SYNTHETIC '+device+' place');const map=dialog().getByRole('region',{name:'Map',exact:true});const point=dialog().locator('ha-selector-location input[type=number]');const previousPoint=await point.evaluateAll(nodes=>nodes.map(n=>n.value));await map.click({position:{x:120,y:100}});await waitFor(async()=>JSON.stringify(await point.evaluateAll(nodes=>nodes.map(n=>n.value)))!==JSON.stringify(previousPoint),'native map click updated selected point');await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-location.png')});await submit();await waitFor(()=>last?.type==='create_entry','actual saved place');await finish();results.push({device,journey:'native map selector and saved place',outcome:'PASS'});
+   }
+   if(includes('cancellation')){
+    const savedBeforeCancel=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});
+    stage=device+' cancellation and reopening';await add();await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-cancel.png')});await cancel();await add();await step('consumer_country');await cancel();
+    // Real browser navigation is an additional exit route, with no synthetic
+    // flow response or replacement of Core's saved-state APIs.
+    await page.goto(origin+'/config/integrations/integration/fuel_prices_atlas');await page.goto(origin+'/config/integrations/dashboard');await page.goBack();await page.locator('ha-config-entry-row').first().waitFor();
+    const savedAfterCancel=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});assert.deepEqual(savedAfterCancel.map(e=>e.entry_id).sort(),savedBeforeCancel.map(e=>e.entry_id).sort());results.push({device,journey:'cancel, reopen and browser Back with retained entries',outcome:'PASS'});
+   }
+   if(includes('provider-reconfigure')){
+    stage=device+' provider reconfigure';row=await entryRow('QLD — Fuel Price Reporting');await row.getByRole('button',{name:'Menu',exact:true}).click();await row.locator('ha-dropdown-item[value="reconfigure"]').click();await step('reconfigure');await nativeInput('subscriber_token').fill('SYNTHETIC-UPDATED');await submit();await waitFor(()=>last?.type==='abort','actual provider reconfiguration');await finish();results.push({device,journey:'native provider reconfigure',outcome:'PASS'});
+   }
    const entries=await waitFor(async()=>{const value=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});return value.length===2&&value.every(e=>e.state==='loaded')?value:false;},'genuine saved entries loaded after native reconfiguration');
-   const owner=entries.find(e=>e.title==='FPA — Fuel Search');assert(owner);const places=await readNative({type:'config_entries/subentries/list',entry_id:owner.entry_id});assert(places.some(p=>p.title==='SYNTHETIC '+device+' place'));
+   const owner=entries.find(e=>e.title==='FPA — Fuel Search');assert(owner);const places=await readNative({type:'config_entries/subentries/list',entry_id:owner.entry_id});if(includes('saved-place'))assert(places.some(p=>p.title==='SYNTHETIC '+device+' place'));
    await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-complete.png')});fs.writeFileSync(path.join(out,'native-'+engine+'-'+device+'-steps.json'),JSON.stringify(observed,null,2));console.log(JSON.stringify({native_ui:'PASS',engine,device,source_commit:revision,journeys:results.filter(r=>r.device===device),entries:entries.length,saved_places:places.length}));await context.close();page=null;
   }
   const incomplete=results.filter(result=>result.outcome!=='PASS');
@@ -280,6 +304,18 @@ print(json.dumps(dict(euid=os.geteuid(),ancestors=rows)))`,parent],{encoding:'ut
    console.error('Native fixture read-only placement check: '+safeText(probe.stdout||probe.stderr).slice(-8000));
   }
   throw Error('Native '+engine+' '+stage+': '+safeText(error.message));}
- finally{if(browser)await browser.close();if(worker.exitCode===null&&worker.signalCode===null){await new Promise(resolve=>{const timer=setTimeout(resolve,10000);worker.once('exit',()=>{clearTimeout(timer);resolve();});worker.kill('SIGINT');});if(worker.exitCode===null&&worker.signalCode===null)worker.kill('SIGKILL');}fs.closeSync(log);fs.writeFileSync(path.join(out,'native-'+engine+'-results.json'),JSON.stringify({source_commit:revision,synthetic:true,stage,results,blocked_external_requests:blocked,workspace},null,2));}
+ finally{if(browser)await browser.close();if(worker.exitCode===null&&worker.signalCode===null){await new Promise(resolve=>{const timer=setTimeout(resolve,10000);worker.once('exit',()=>{clearTimeout(timer);resolve();});worker.kill('SIGINT');});if(worker.exitCode===null&&worker.signalCode===null)worker.kill('SIGKILL');}fs.closeSync(log);fs.writeFileSync(path.join(out,'native-'+engine+'-results.json'),JSON.stringify({source_commit:revision,synthetic:true,selected,stage,results,blocked_external_requests:blocked,workspace},null,2));}
 }
-module.exports={runNative};
+module.exports={runNative,selection};
+if(require.main===module){
+ const [out,engine,journey,...extra]=process.argv.slice(2);
+ if(extra.length||!journey||journey==='all'||!['chromium','webkit'].includes(engine)){
+  console.error('Usage: test_native_ui.cjs OUTPUT chromium|webkit JOURNEY');
+  process.exitCode=2;
+ }else{
+  runNative({out,engine,journey}).catch(error=>{
+   console.error(error.message);
+   process.exitCode=1;
+  });
+ }
+}

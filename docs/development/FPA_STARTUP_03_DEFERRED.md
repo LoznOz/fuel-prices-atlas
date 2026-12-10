@@ -530,6 +530,87 @@ Official references: [GitHub secure use](https://docs.github.com/en/actions/refe
 [environment protections](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments),
 [required workflow availability](https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-workflows-to-pass-before-merging).
 
+## FPA-CI-EFFICIENCY-01 publisher decision and independent preparation
+
+Retain the independent publisher design at local commit `7e88b59`. The
+release protection snapshot records strict status freshness, Actions app
+15368, administrator enforcement, conversation resolution and stale review
+dismissal. It records zero required approvals and no CODEOWNERS or last-push
+review requirement. Treat this as retained evidence, not a live readback.
+Owner approval has been applied operationally to protected promotion and
+release. It is a procedural control on the merge decision.
+
+| Option | GitHub-enforced guarantee | Cost and operation |
+| --- | --- | --- |
+| Existing protection plus exact owner review (recommended now) | GitHub requires the named Actions check from app 15368 on current source and enforces existing protections. The proposed inline gate requires every applicable job and uses the base classifier. An alternate PR workflow from the same app can still present a lookalike result. | No new service, App key or plan. Owner verifies the exact head, base and tested merge, intended workflow run, job outcomes and CI control changes before promotion. Hold on any mismatch, stale run or unresolved onboarding. Review latest state immediately before merging. |
+| Add required CODEOWNERS and last-push approval | Adds a server-enforced independent review requirement. It still does not identify the workflow that published the check. | Public branch protection supports these controls. Needs a second eligible reviewer for owner-authored PRs and CODEOWNERS maintenance. A settings change needs separate approval. Confirm staffing before relying on this. |
+| Require a centrally sourced workflow through rulesets | The platform can require a particular trusted workflow where organization/enterprise workflow rulesets are available. A regular named status rule, reusable workflow call alone or repository-local push hook cannot provide this source guarantee. | The current personal repository cannot use the organization/enterprise rule directly. Organization ownership and an eligible plan must be confirmed. A repository move and governance changes are disproportionate to this preparation. |
+| Dedicated App with protected-main metadata publisher | Pinning the required result to the App excludes Actions lookalikes. Protected execution still has to prove the exact PR merge revision, current attempt, control files and job outcomes before publishing. | GitHub documents personal App registration and protected environments for public repositories on current plans. No additional subscription is identified for this design. It needs a repository-scoped installation, Checks write, protected private-key storage, rotation/revocation, one-hour installation tokens, API and publisher maintenance, and another hosted job. No external server is necessary. GitHub availability remains a dependency. |
+
+GitHub guidance: [protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches),
+[required workflows](https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-workflows-to-pass-before-merging),
+[App registration](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app),
+[private keys](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps),
+[installation tokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app),
+[environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
+
+Owner decision: retain the existing publisher and accept the explicitly documented
+procedural trust boundary for the current owner-controlled contribution model, or
+approve separate preparation of the App if automated publisher independence is
+required now. Revisit the App if the repository moves to delegated or automated
+merging or substantial external contribution. Do not describe the first option
+as machine enforcement of workflow identity.
+
+Independent proposal on `codex/fpa-ci-efficiency-01`: Contribution keeps the
+existing required context and splits metadata, runtime, Chromium and WebKit.
+The final job runs without checking out candidate code. Impact uses the exact
+PR base classifier and an exact base-to-merge diff. Both browser jobs depend
+only on impact, so one failure does not suppress the other. Runtime scope and
+complete browser coverage stay conservative. The dispatch workflow verifies the
+repository ID, development ref and full event SHA and allowlists engines and
+journeys. The driver uses the same native HA fixture and real guided setup
+through owner save, treating that as setup only for targeted non-onboarding
+runs. It still uses separate browser contexts on one synthetic HA instance.
+Default consolidated runs retain the onboarding failure and all journeys.
+
+Successful jobs write a one-day development receipt with checked Git/tree identity,
+PR parents where applicable, workflow/driver/fixture/dependency input hashes,
+observed package-environment digest, browser package revision and native device
+completion counts. It exports no raw fixture, screenshot, log or credential.
+Compare source and relevant input evidence explicitly before reusing a result
+during development. The receipt is not an attestation or cache that suppresses
+Contribution or G-01–G-06 checks. For a single remote run, use one bounded
+status watch (for example `gh run watch <run-id> --interval 20 --exit-status`
+under a 25-minute process timeout), record its conclusion once and stop on
+timeout or cancellation. Do not repeatedly poll during a service incident.
+
+Exact proposed policy delta for
+`FPA-GITHUB-01-local/startup04-development-guard-policy.json`, after owner approval:
+
+```diff
+     ".github/workflows/contribution.yml": [
+-      "94e00c0123034792975b6cda488f06fb5e18d4bf"
++      "94e00c0123034792975b6cda488f06fb5e18d4bf",
++      "ea1d28c0babb021d59c24732724eff22124e2e81"
++    ],
++    ".github/workflows/targeted-native.yml": [
++      "975cbc9a1228a9ea2c5bacac311b68c1cf7a66b8"
+     ]
+```
+
+Retain all other pins and the installed guard implementation. The pins are
+additive because the guard checks historical commits. Activation requires
+owner approval of the protected workflow diff and the precise policy delta,
+local guard negative witnesses, approved push availability, and a protected
+canary checking both engine results, default-branch dispatch availability,
+source receipts and the failed onboarding legacy witness. Retain strict
+protection and expected source. For rollback, keep merges held, disable targeted
+dispatch if active, revert via a reviewed commit to the previous workflow bytes,
+and verify the restored required result before promotion. Keep both reviewed
+workflow pins when necessary to pass history scanning, and never force-push.
+If the App option is approved, the separate publisher design and its activation
+and rollback requirements remain in force.
+
 ## FPA-PARALLEL-ENGINEERING-02 — approved implementation, 7 December 2026
 
 This supersedes the implementation holds in the historical assessment below only
