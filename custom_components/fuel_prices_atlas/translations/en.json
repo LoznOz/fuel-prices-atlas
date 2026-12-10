@@ -243,6 +243,7 @@
           "fuelcheck_review": "FuelCheck NSW, ACT and Tasmania review",
           "home_only": "Edit Home location",
           "interface": "Dedicated FPA interface",
+          "backup_restore": "Backup & Restore",
           "readiness": "Provider status and setup progress"
         }
       },
@@ -486,6 +487,8 @@
       "invalid_interface_setting": "Choose whether to show the FPA interface."
     },
     "abort": {
+      "backup_restore_link": "[Open FPA Backup & Restore](/fpa-settings-backup). You can use this screen with the dedicated fuel price interface disabled.",
+      "backup_restore_unavailable": "FPA Backup & Restore is unavailable. Check that the Fuel Search entry is loaded, then try again.",
       "no_approved_providers": "This provider is not available for configuration in the current foundation.",
       "unsupported_schema": "Saved configuration is incompatible and has been retained. Use a compatible version or restore a verified backup.",
       "offline_package_required": "Install the complete compatible offline beta package. No provider connection has been enabled.",

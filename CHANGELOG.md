@@ -13,6 +13,12 @@
 
 ## Unreleased — native onboarding and administration, 8 December 2026
 
+* Open the same portable YAML backup and restore workflow from Home Assistant
+  integration settings or the dedicated interface. The administrator backup
+  screen stays accessible with the fuel price panel disabled and creates no
+  sidebar item. Both paths preserve separate browser preferences and report
+  incomplete restores so the same file can be reviewed and safely retried.
+
 * Combine country and coverage selection, group NSW/ACT/TAS into one connection,
   and continue through supported native provider, fuel-search and update-option
   flows without repeating Add integration. Save access details without claiming

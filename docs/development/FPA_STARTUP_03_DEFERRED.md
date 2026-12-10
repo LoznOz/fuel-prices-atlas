@@ -149,6 +149,65 @@ strict input, provider-entry isolation and retained runtime/settings). These are
 component tests, not a complete restart/native-browser acceptance claim. Full
 native restart/permission/upgrade verification remains due at consolidation.
 
+#### BETA-06 portable backup entry point decision (10 December 2026)
+
+The native options draft remains unwired. Its empty browser input creates a
+valid-looking but incomplete YAML export, and its restore discards the
+browser fields returned by the shared restore planner. The private restore
+journal deliberately covers only installation settings. Startup replay cannot
+restore browser data. Each browser stores its own preferences using keys scoped
+to the HA server and signed-in user.
+
+The [HA flow guidance](https://contributors.home-assistant.io/core/integrations/flow-steps/)
+documents forms, menus and external steps. Forms submit declared fields. The
+Core frontend owns the selector registry and custom flow preview allow-list.
+File and text fields can carry YAML but cannot capture or apply another
+component's browser preferences. A standard HA system backup has a different
+scope and cannot substitute for portable FPA YAML.
+
+Recommended decision: allow HA Settings to launch a separate administrator-only
+backup screen within HA, even when the optional FPA panel is disabled. The
+[documented custom panel mechanism](https://contributors.home-assistant.io/frontend/custom-ui/panel/)
+can provide the same authenticated HA frontend context and no sidebar entry.
+Both entry points should use one browser backup component and the existing API,
+YAML v1/v2 validator, preview fingerprint, server journal and recovery. Keep the
+existing storage keys, no new persistence, no payloads in URLs, and enforce
+authorization at the API on every operation. Verify the Settings link on supported
+HA and Companion clients. This would add a custom frontend surface to the native
+journey, so obtain owner agreement on that boundary before implementation.
+
+Alternatives: a strictly stock native-flow implementation needs an upstream HA
+frontend extension; meanwhile full backup remains in the optional FPA panel.
+A labelled server-only native export and restore changes scope and cannot be
+called equivalent; representing missing preferences as real defaults risks
+overwriting the destination browser. Server-side browser preference storage
+requires a migration, device identity and revised privacy/retention contracts.
+Neither alternative is recommended for BETA-06.
+
+Owner approved the Settings-launched backup screen on 10 December, including
+operation without the dedicated interface. The implementation registers an
+admin-only HA custom panel without a sidebar title and links from the owner
+options result. It uses the same browser component and API from both routes.
+It keeps the existing YAML v1/v2 validation, data exclusions, storage keys,
+preview fingerprint and recovery journal. It distinguishes unreadable browser
+preferences, failed browser writes after confirmed HA completion, and unconfirmed
+server outcomes. The administration draft remains unwired pending verification.
+
+Potential Core inclusion: the browser-owned preference scope and the portable
+settings contract can remain independent of the frontend route. The custom
+screen uses HA's existing panel contract, but integration-owned JavaScript and
+the private ConfigEntries flush already used by restore would require upstream
+maintainer review. Check whether a first-party frontend surface and supported
+durable config-entry write can be provided before proposing Core inclusion.
+This checkpoint changes neither the recovery journal nor its persistence APIs.
+
+Verification on Windows: 37 affected tests passed, including existing YAML,
+permissions, lifecycle and disposable HA store recovery tests. Chromium and
+WebKit each passed the shared component through the dedicated desktop and
+Settings phone paths using synthetic HA transport, with profile isolation,
+failed browser writes, rollback and retry. The Linux native journey still requires
+evidence. Physical HAOS and Companion acceptance remain distinct.
+
 Onboarding slice B1: one country/coverage form groups shared FuelCheck coverage;
 missing independent connections are saved once, then supported Core follow-on
 flows continue to shared preferences and each provider's existing update options.

@@ -1,4 +1,231 @@
 /* Consolidated Atlas consumer UX. All provider changes use HA's native flows. */
+/* Shared portable Backup & Restore UI. User and server scope match the price panel. */
+function fpaBackupServer(hass){
+ return hass?.hassUrl?.('/')||location.origin;
+}
+function fpaBackupKeys(server,user){
+ const scoped=(name,...tail)=>'fpa.'+name+'.'+JSON.stringify([server,user,...tail]);
+ return {
+  appearance:scoped('appearance.v1'), section_colours:scoped('sectionColours.v1'),
+  navigation:scoped('navigation.v2'), search:scoped('search.v1'),
+  station_change_days:scoped('station-change.v1'),
+  help:page=>scoped('help.v1',page),
+ };
+}
+function fpaReadBackupPreferences(key){
+ const read=(name,fallback)=>JSON.parse(localStorage.getItem(key[name])??JSON.stringify(fallback));
+ const help=Object.fromEntries(['home','find','locations','stats','settings'].map(page=>{
+  const value=localStorage.getItem(key.help(page));
+  if(value!==null&&value!=='true'&&value!=='false')throw Error('invalid_browser_preferences');
+  return [page,value==='true'];
+ }));
+ const search=read('search',null);
+ const origin=search?.location;
+ let saved_search=null;
+ if(search!==null){
+  if(![1,2,3].includes(search.version)||!['preset','device','coordinates','lookup'].includes(origin?.kind)){
+   throw Error('invalid_browser_preferences');
+  }
+  // Portable YAML deliberately excludes temporary, device and retained-station origins.
+  if(origin.kind==='preset'){
+   if(typeof origin.id!=='string')throw Error('invalid_browser_preferences');
+   if(origin.id==='home'||/^saved:[a-f0-9]{32}$/.test(origin.id)){
+    const {fuel,radius,rank}=search;
+    if(typeof fuel!=='string'||!Number.isFinite(radius)||radius<=0||radius>500||!['nearest','cheapest'].includes(rank)){
+     throw Error('invalid_browser_preferences');
+    }
+    saved_search={origin:origin.id,fuel,radius,rank};
+   }
+  }
+ }
+ return {
+  navigation:read('navigation',{preferred:'google'}).preferred,
+  appearance:read('appearance',{}),section_colours:read('section_colours',{}),
+  station_change_days:read('station_change_days',30),help,saved_search,
+ };
+}
+function fpaWriteBackupPreferences(key,value){
+ const items=['appearance','section_colours'].map(name=>[key[name],JSON.stringify(value[name])]);
+ items.push([key.navigation,JSON.stringify({preferred:value.navigation})]);
+ for(const [page,open] of Object.entries(value.help))items.push([key.help(page),String(open)]);
+ if(value.saved_search){
+  const {origin,fuel,radius,rank}=value.saved_search;
+  const location={kind:'preset',id:origin,source:origin==='home'?'home':'saved'};
+  items.push([key.search,JSON.stringify({version:3,location,fuel,radius,rank})]);
+ }
+ if(Number.isInteger(value.station_change_days)){
+  items.push([key.station_change_days,JSON.stringify(value.station_change_days)]);
+ }
+ const original=new Map(items.map(([name])=>[name,localStorage.getItem(name)]));
+ const attempted=[];
+ try{
+  for(const [name,data] of items){
+   if(original.get(name)===data)continue;
+   attempted.push(name);
+   localStorage.setItem(name,data);
+   if(localStorage.getItem(name)!==data)throw Error('storage_verification_failed');
+  }
+ }catch(error){
+  for(const name of attempted.reverse()){
+   const data=original.get(name);
+   try{if(data===null)localStorage.removeItem(name);else localStorage.setItem(name,data);}catch{}
+  }
+  throw error;
+ }
+}
+function fpaBuildBackupRestore(section,getHass,afterRestore){
+ const el=(tag,text='',parent=section)=>{
+  const node=document.createElement(tag);
+  node.textContent=text;
+  parent.append(node);
+  return node;
+ };
+ const button=(text,parent,listener)=>{
+  const node=el('button',text,parent);
+  node.type='button';
+  node.addEventListener('click',listener);
+  return node;
+ };
+  el('p','Portable YAML includes Saved places, Favourite identities and retention, Area Monitors, extrema selection, nonsecret provider scheduling and personal request safety limits, owner settings and browser preferences. It excludes credentials, activation grants, activation allowances, provider originals, journals, caches, FPA price history and Recorder data. For disaster recovery, verify these records are included in your full Home Assistant backup.',section);
+  const backupArea=el('section','',section);el('h3','Backup',backupArea);
+  const restoreArea=el('section','',section);el('h3','Restore',restoreArea);
+  const status=el('p','',section);status.setAttribute('role','status');
+  const details=el('ul','',section);details.className='restore-preview';details.hidden=true;
+  const fileLabel=el('label','YAML settings file',restoreArea),file=el('input','',fileLabel);
+  file.type='file';file.accept='.yaml,.yml,application/yaml,text/yaml';
+  let busy=false,reviewed=null;
+  const actions=el('div','',restoreArea);actions.className='backup-actions';
+  const apply=button('Apply restore',actions,()=>{
+   if(!reviewed||busy||!window.confirm('Apply restore? The reviewed changes can replace current FPA settings. Provider journals, accounting and recorded history are not restored from this file.'))return;
+   request('apply',reviewed);
+  });
+  apply.disabled=true;apply.className='restore-apply';
+  const cancel=button('Cancel restore',actions,()=>{
+   if(busy)return;file.value='';resetPreview('Restore cancelled. No settings changed.');
+  });cancel.disabled=true;
+  const resetPreview=message=>{reviewed=null;apply.disabled=true;cancel.disabled=!file.files.length;details.hidden=true;details.replaceChildren();status.textContent=message;};
+  file.addEventListener('change',()=>resetPreview(''));
+  const request=async(operation,payload={})=>{
+   if(busy)return;
+   busy=true;reviewed=null;apply.disabled=true;file.disabled=true;
+   status.textContent=operation==='apply'?'Applying reviewed settings…':'Reading settings…';
+   details.hidden=true;details.textContent='';
+   const hass=getHass(), user=hass?.user?.id, server=fpaBackupServer(hass);
+   const active=()=>{const current=getHass();return section.isConnected
+    &&current?.user?.is_admin===true&&current.connected!==false&&current.user.id===user
+    &&current.connection===hass.connection&&fpaBackupServer(current)===server;};
+   let sent=false;
+   try{
+    const {downloadName,...requestPayload}=payload;
+    if(!active())return;
+    const key=fpaBackupKeys(server,user);
+    const browser=fpaReadBackupPreferences(key);
+    sent=true;
+    const result=await hass.callApi('POST','fuel_prices_atlas/settings_backup',{operation,browser,...requestPayload});
+    if(!active())return;
+    if(operation==='export'){
+     const url=URL.createObjectURL(new Blob([result.yaml],{type:'application/yaml'}));
+     try{const link=el('a','',section);link.href=url;link.download=downloadName;link.click();link.remove();}
+     finally{URL.revokeObjectURL(url);}
+     status.textContent='Settings YAML prepared.';
+    }else if(operation==='preview'){
+     const captions={saved_places:'Saved places',favourites:'Favourites',area_monitors:'Price monitors',provider_options:'Provider settings',extrema:'Extrema settings',owner_settings:'FPA settings',browser:'Browser preferences',settings:'Settings'};
+     const describe=value=>value===null?'None':typeof value==='object'?Object.entries(value).map(([key,entry])=>`${key.replaceAll('_',' ')}: ${describe(entry)}`).join('; '):String(value);
+     for(const change of result.changes){
+      const heading=captions[change.category]||'Settings';
+      const name=change.after?.name||change.before?.name||(['NSW','VIC','QLD','WA','NT'].includes(change.id)?change.id:'');
+      const entry=el('li',`${heading}${name?' · '+name:''} · ${ {add:'Add',replace:'Replace',conflict:'Conflict'}[change.action]||change.action}`,details);
+      if(change.dependency)el('p','Dependency: '+change.dependency.replaceAll('_',' '),entry);
+      if(Object.hasOwn(change,'before'))el('p','Current: '+describe(change.before),entry);
+      if(Object.hasOwn(change,'after'))el('p','Proposed: '+describe(change.after),entry);
+     }
+     details.hidden=!result.changes.length;
+     if(result.can_apply&&result.changes.length){
+      reviewed={yaml:payload.yaml,fingerprint:result.fingerprint};apply.disabled=false;
+      status.textContent='Review the changes and confirm to apply.';
+     }else status.textContent=result.can_apply?'No settings changes are needed.':'Resolve the listed conflicts or missing dependencies before restoration.';
+    }else{
+     try{
+      if(JSON.stringify(fpaReadBackupPreferences(key))!==JSON.stringify(browser))throw Error('browser_changed');
+      fpaWriteBackupPreferences(key,result.browser);
+     }catch{
+      status.textContent='Home Assistant settings were restored. Browser preferences could not be verified. Preview the same file again to review and retry the remaining changes.';
+      return;
+     }
+     status.textContent='Home Assistant settings and browser preferences restored.';
+     afterRestore?.(result.browser);
+    }
+   }catch(error){
+    if(active()){
+     const descriptions={malformed_yaml:'The file is not valid YAML.',unsupported_backup_version:'This backup version is unsupported.',invalid_backup_format:'This is not an FPA settings backup.',backup_too_large:'The YAML file exceeds 64 KiB.',invalid_backup_fields:'The file is incomplete or contains unsupported fields.',restore_preview_changed:'Settings or dependencies changed. Preview the file again.',restore_pending_recovery:'A staged restore is pending. Home Assistant must finish recovery before another restore.',restore_write_not_confirmed:'The restore could not confirm a settings write.'};
+     status.textContent=(!sent
+      ? 'Browser preferences could not be read. Check this browser’s storage and try again.'
+      : descriptions[error?.body?.error]||(operation==='apply'
+         ? 'The restore outcome could not be confirmed. Reconnect and preview the same file before retrying.'
+         : 'Settings could not be read. Check the backup file and Home Assistant permissions.'));
+    }
+   }finally{busy=false;file.disabled=false;cancel.disabled=!file.files.length;}
+  };
+  button('Save FPA settings (YAML)',backupArea,()=>{const parts=new Intl.DateTimeFormat('en-AU',{timeZone:FpaDateTime.presentation(getHass()).zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());const p=Object.fromEntries(parts.map(part=>[part.type,part.value]));request('export',{downloadName:p.year+p.month+p.day+'_'+p.hour+p.minute+'_fpa_settings.yaml'});}).className='backup-save';
+  const preview=button('Preview restore',actions,async()=>{
+   const selected=file.files[0];
+   if(!selected||selected.size>65536){status.textContent='Select a YAML settings file of at most 64 KiB.';return;}
+   const session=getHass();
+   try{const yaml=await selected.text();
+    if(section.isConnected&&file.files[0]===selected&&getHass()?.user?.id===session?.user?.id
+      &&getHass()?.connection===session?.connection&&fpaBackupServer(getHass())===fpaBackupServer(session)){
+     await request('preview',{yaml});
+    }
+   }
+   catch{status.textContent='The selected file could not be read.';}
+  });actions.prepend(preview);
+}
+
+class FpaBackupSettingsPanel extends HTMLElement {
+ constructor(){
+  super();
+  this.attachShadow({mode:'open'});
+ }
+ set hass(value){
+  const previous=this._hass;
+  this._hass=value;
+  if(!this.shadowRoot.childElementCount||previous?.user?.id!==value?.user?.id
+     ||previous?.user?.is_admin!==value?.user?.is_admin||previous?.connection!==value?.connection
+     ||previous?.connected!==value?.connected||fpaBackupServer(previous)!==fpaBackupServer(value)){
+   this.render();
+  }
+ }
+ connectedCallback(){this.render();}
+ render(){
+  const root=this.shadowRoot;
+  root.replaceChildren();
+  const style=document.createElement('style');
+  style.textContent=`
+   :host{display:block;padding:clamp(12px,3vw,28px);color:var(--primary-text-color)}
+   main{max-width:50rem;margin:auto;overflow-wrap:anywhere}
+   a{color:var(--link-text-color,var(--primary-color))}
+   button,input[type=file]{font:inherit;min-height:44px;max-width:100%}
+   .backup-actions{margin-block:8px;display:flex;gap:8px;flex-wrap:wrap}
+  `;
+  const main=document.createElement('main'),back=document.createElement('a'),title=document.createElement('h1');
+  back.href='/config/integrations/integration/fuel_prices_atlas';
+  back.textContent='Back to FPA integration settings';
+  title.textContent='Fuel Prices Atlas Backup & Restore';
+  main.append(back,title);
+  root.append(style,main);
+  if(this._hass?.user?.is_admin!==true||this._hass.connected===false){
+   const notice=document.createElement('p');
+   notice.textContent='Connect to Home Assistant as an administrator to manage FPA backups.';
+   main.append(notice);
+   return;
+  }
+  fpaBuildBackupRestore(main,()=>this._hass);
+ }
+}
+if(!customElements.get('fpa-settings-backup')){
+ customElements.define('fpa-settings-backup',FpaBackupSettingsPanel);
+}
+
 function fpaInstallAtlasUx(Panel){
  const old={};for(const key of ['backSection','showSection','renderSection','saveSearch','buildSearch','stationDetails','directionsAction','renderPlaceFlow','clear','invalidate','expireDeviceFix'])old[key]=Panel.prototype[key];
  Object.assign(Panel.prototype,{
@@ -776,114 +1003,20 @@ function fpaInstallAtlasUx(Panel){
   const header=this.el('div','',section);header.className='category-toolbar fpa-toolbar';
   this.el('h3','Backup & restore',header);
   this.settingHelp(header,section,'Save a portable YAML backup. To restore, choose a file, preview the changes and review any conflicts, then apply or cancel. Applying can replace existing settings listed in the preview. Keep a backup of your current settings first.');
-  this.el('p','Portable YAML includes Saved places, Favourite identities and retention, Area Monitors, extrema selection, nonsecret provider scheduling and personal request safety limits, owner settings and browser preferences. It excludes credentials, activation grants, activation allowances, provider originals, journals, caches, FPA price history and Recorder data. For disaster recovery, verify these records are included in your full Home Assistant backup.',section);
-  const backupArea=this.el('section','',section);this.el('h3','Backup',backupArea);
-  const restoreArea=this.el('section','',section);this.el('h3','Restore',restoreArea);
-  const status=this.el('p','',section);status.setAttribute('role','status');
-  const details=this.el('ul','',section);details.className='restore-preview';details.hidden=true;
-  const fileLabel=this.el('label','YAML settings file',restoreArea),file=this.el('input','',fileLabel);
-  file.type='file';file.accept='.yaml,.yml,application/yaml,text/yaml';
-  const browser=()=>this.portableBrowserSettings();
-  let busy=false,reviewed=null;
-  const actions=this.el('div','',restoreArea);actions.className='backup-actions';
-  const apply=this.button('Apply restore',actions,()=>{
-   if(!reviewed||busy||!window.confirm('Apply restore? The reviewed changes can replace current FPA settings. Provider journals, accounting and recorded history are not restored from this file.'))return;
-   request('apply',reviewed);
+  fpaBuildBackupRestore(section,()=>this._hass,value=>{
+   if(Number.isInteger(value.station_change_days)){
+    this.stationChangeDays();
+    this.stationChangePreference.days=value.station_change_days;
+   }
+   this.navPrefs={preferred:value.navigation};
+   this.navSaved=true;
+   this.navStorage=true;
+   this.updateDirectionLinks();
+   this.renderNavigationSettings();
+   this.sectionColours=value.section_colours;
+   this.applySectionColours();
+   this.applyAppearance(value.appearance);
   });
-  apply.disabled=true;apply.className='restore-apply';
-  const cancel=this.button('Cancel restore',actions,()=>{
-   if(busy)return;file.value='';resetPreview('Restore cancelled. No settings changed.');
-  });cancel.disabled=true;
-  const resetPreview=message=>{reviewed=null;apply.disabled=true;cancel.disabled=!file.files.length;details.hidden=true;details.replaceChildren();status.textContent=message;};
-  file.addEventListener('change',()=>resetPreview(''));
-  const request=async(operation,payload={})=>{
-   if(busy)return;
-   busy=true;reviewed=null;apply.disabled=true;file.disabled=true;
-   status.textContent=operation==='apply'?'Applying reviewed settings…':'Reading settings…';
-   details.hidden=true;details.textContent='';
-   const user=this.userId,server=this.server;
-   try{
-    const {downloadName,...requestPayload}=payload;
-    const result=await this._hass.callApi('POST','fuel_prices_atlas/settings_backup',{operation,browser:browser(),...requestPayload});
-    if(!section.isConnected||user!==this.userId||server!==this.server)return;
-    if(operation==='export'){
-     const url=URL.createObjectURL(new Blob([result.yaml],{type:'application/yaml'}));
-     try{const link=this.el('a','',section);link.href=url;link.download=downloadName;link.click();link.remove();}
-     finally{URL.revokeObjectURL(url);}
-     status.textContent='Settings YAML prepared.';
-    }else if(operation==='preview'){
-     const captions={saved_places:'Saved places',favourites:'Favourites',area_monitors:'Price monitors',provider_options:'Provider settings',extrema:'Extrema settings',owner_settings:'FPA settings',browser:'Browser preferences',settings:'Settings'};
-     const describe=value=>value===null?'None':typeof value==='object'?Object.entries(value).map(([key,entry])=>`${key.replaceAll('_',' ')}: ${describe(entry)}`).join('; '):String(value);
-     for(const change of result.changes){
-      const heading=captions[change.category]||'Settings';
-      const name=change.after?.name||change.before?.name||(['NSW','VIC','QLD','WA','NT'].includes(change.id)?change.id:'');
-      const entry=this.el('li',`${heading}${name?' · '+name:''} · ${ {add:'Add',replace:'Replace',conflict:'Conflict'}[change.action]||change.action}`,details);
-      if(change.dependency)this.el('p','Dependency: '+change.dependency.replaceAll('_',' '),entry);
-      if(Object.hasOwn(change,'before'))this.el('p','Current: '+describe(change.before),entry);
-      if(Object.hasOwn(change,'after'))this.el('p','Proposed: '+describe(change.after),entry);
-     }
-     details.hidden=!result.changes.length;
-     if(result.can_apply&&result.changes.length){
-      reviewed={yaml:payload.yaml,fingerprint:result.fingerprint};apply.disabled=false;
-      status.textContent='Review the changes and confirm to apply.';
-     }else status.textContent=result.can_apply?'No settings changes are needed.':'Resolve the listed conflicts or missing dependencies before restoration.';
-    }else{
-     try{this.applyBackupBrowserSettings(result.browser);}
-     catch{status.textContent='Home Assistant settings were saved. Browser preferences could not be verified. Preview the same file again to retry those preferences.';return;}
-     status.textContent='Settings restored and verified. Reopen FPA to load the restored settings. A full Home Assistant restart is not required.';
-    }
-   }catch(error){
-    if(section.isConnected&&user===this.userId&&server===this.server){
-     const descriptions={malformed_yaml:'The file is not valid YAML.',unsupported_backup_version:'This backup version is unsupported.',invalid_backup_format:'This is not an FPA settings backup.',backup_too_large:'The YAML file exceeds 64 KiB.',invalid_backup_fields:'The file is incomplete or contains unsupported fields.',restore_preview_changed:'Settings or dependencies changed. Preview the file again.',restore_pending_recovery:'A staged restore is pending. Home Assistant must finish recovery before another restore.',restore_write_not_confirmed:'The restore could not confirm a settings write.'};
-     status.textContent=descriptions[error?.body?.error]||'Settings could not be read. Check the backup file and Home Assistant permissions.';
-    }
-   }finally{busy=false;file.disabled=false;cancel.disabled=!file.files.length;}
-  };
-  this.button('Save FPA settings (YAML)',backupArea,()=>{const parts=new Intl.DateTimeFormat('en-AU',{timeZone:this.presentation().zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());const p=Object.fromEntries(parts.map(part=>[part.type,part.value]));request('export',{downloadName:p.year+p.month+p.day+'_'+p.hour+p.minute+'_fpa_settings.yaml'});}).className='backup-save';
-  const preview=this.button('Preview restore',actions,async()=>{
-   const selected=file.files[0];
-   if(!selected||selected.size>65536){status.textContent='Select a YAML settings file of at most 64 KiB.';return;}
-   try{await request('preview',{yaml:await selected.text()});}
-   catch{status.textContent='The selected file could not be read.';}
-  });actions.prepend(preview);
- },
-
- portableBrowserSettings(){
-  const help=Object.fromEntries(['home','find','locations','stats','settings'].map(id=>[id,this.helpEnabled(id)]));
-  let saved_search=null;
-  try{
-   const search=JSON.parse(localStorage.getItem(this.searchKey())||'null');
-   const origin=search?.location;
-   if(this.validSearchState(search)&&origin.kind==='preset'&&(origin.id==='home'||/^saved:[a-f0-9]{32}$/.test(origin.id))){
-    saved_search={origin:origin.id,fuel:search.fuel,radius:search.radius,rank:search.rank};
-   }
-  }catch{}
-  return {station_change_days:this.stationChangeDays(),navigation:this.navigationPreferences().preferred,appearance:this.appearance||{},section_colours:this.sectionColours||{},help,saved_search};
- },
- applyBackupBrowserSettings(value){
-  const items=[[this.appearanceKey(),JSON.stringify(value.appearance)],[this.sectionColourKey(),JSON.stringify(value.section_colours)],[this.navKey,JSON.stringify({preferred:value.navigation})]];
-  for(const [id,open] of Object.entries(value.help))items.push([this.helpKey(id),String(open)]);
-  if(value.saved_search){
-   const {origin,fuel,radius,rank}=value.saved_search;
-   items.push([this.searchKey(),JSON.stringify({version:2,location:{kind:'preset',id:origin,source:origin==='home'?'home':'saved'},fuel,radius,rank,includeDelayedVictoria:true})]);
-  }
-  if(Number.isInteger(value.station_change_days)){this.stationChangeDays();items.push([this.stationChangePreference.key,JSON.stringify(value.station_change_days)]);}
-  const original=items.map(([key])=>[key,localStorage.getItem(key)]);
-  try{
-   for(const [key,data] of items){
-    localStorage.setItem(key,data);
-    if(localStorage.getItem(key)!==data)throw Error('storage_verification_failed');
-   }
-  }catch(error){
-   for(const [key,data] of original){
-    try{if(data===null)localStorage.removeItem(key);else localStorage.setItem(key,data);}catch{}
-   }
-   throw error;
-  }
-  if(Number.isInteger(value.station_change_days))this.stationChangePreference.days=value.station_change_days;
-  this.navPrefs={preferred:value.navigation};this.navSaved=true;this.navStorage=true;
-  this.updateDirectionLinks();this.renderNavigationSettings();
-  this.sectionColours=value.section_colours;this.applySectionColours();this.applyAppearance(value.appearance);
  },
  sectionColourKey(){return 'fpa.sectionColours.v1.'+JSON.stringify([this.server,this.userId]);},
  sectionColourDefaults(){

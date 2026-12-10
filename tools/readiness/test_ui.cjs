@@ -102,6 +102,7 @@ const out=process.argv[2],engine=process.argv[3]||'chromium';fs.mkdirSync(out,{r
   assert.deepEqual(errors,[]);results.push({device,theme,outcome:'PASS'});await ctx.close();
  }
  }finally{await browser.close();fs.writeFileSync(path.join(out,'readiness-'+engine+'.json'),JSON.stringify(results,null,2));}
+ await require('./test_backup_ui.cjs').backupJourneys(engine);
  if(process.platform==='linux'){
   const native=await require('../visual_review/test_native_ui.cjs').runNative({engine,out});
   console.log(JSON.stringify({scope:'genuine native HA dialogs',engine,status:'PASS',journeys:native}));

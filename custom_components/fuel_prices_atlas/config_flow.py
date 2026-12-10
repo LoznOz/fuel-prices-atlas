@@ -281,7 +281,7 @@ class FPAOptionsFlow(ConsumerFlowMixin, OptionsFlow):
             return await self.async_step_provider_info(user_input)
         if self.context.get('fpa_onboarding_status'):
             return await self.async_step_readiness()
-        menu=['preferences','home_only','add_jurisdiction','fuel_names','interface','readiness','help']
+        menu=['preferences','home_only','add_jurisdiction','fuel_names','interface','readiness','backup_restore','help']
         from .local_installation import KEY as LOCAL
         if LOCAL in self.hass.data:menu.remove('home_only')
         from .nsw_consumer import FACTORY
@@ -326,6 +326,15 @@ class FPAOptionsFlow(ConsumerFlowMixin, OptionsFlow):
         if following is not None and 'flow_id' in following:
             result['next_flow'] = (FlowType.OPTIONS_FLOW, following['flow_id'])
         return result
+
+    async def async_step_backup_restore(self, user_input=None):
+        from .fuelcheck_view import BACKUP_PANEL_REGISTERED
+
+        if (self.config_entry.data.get('kind') != 'owner'
+                or not self.hass.data.get(BACKUP_PANEL_REGISTERED)):
+            return self.async_abort(reason='backup_restore_unavailable')
+        # Use a normal HA navigation link. The flow carries no backup data.
+        return self.async_abort(reason='backup_restore_link')
 
     async def async_step_interface(self, user_input=None):
         if self.config_entry.data.get("kind") != "owner":

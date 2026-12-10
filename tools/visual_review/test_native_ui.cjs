@@ -72,7 +72,7 @@ async function runNative({engine='chromium',out}){
    stage=device+' login';const context=await browser.newContext({viewport:{width,height},locale:'en-US',timezoneId:'Australia/Sydney',serviceWorkers:'block'});
    await context.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin===origin)return route.continue();blocked.push({device,host:u.host,path:u.pathname});return route.abort();});
    page=await context.newPage();page.setDefaultTimeout(30000);let last=null;const observed=[];
-   page.on('response',async response=>{if(response.url().startsWith(origin+'/api/config/config_entries/')&&response.request().method()==='POST'){try{const v=await response.json();if(v.type){last=v;lastObserved={type:v.type,step:v.step_id||null,errors:Object.keys(v.errors||{})};observed.push(lastObserved);}}catch{}}});
+   page.on('response',async response=>{if(response.url().startsWith(origin+'/api/config/config_entries/')&&['GET','POST'].includes(response.request().method())&&response.ok()){try{const v=await response.json();if(v.type){last=v;lastObserved={type:v.type,step:v.step_id||null,errors:Object.keys(v.errors||{})};observed.push(lastObserved);}}catch{}}});
    // The native role=dialog lives inside ha-dialog/wa-dialog shadow DOM and
    // does not own their assigned field/footer nodes as DOM descendants. Scope
    // to the real picker/flow hosts, retaining all actual slotted controls.
@@ -95,7 +95,12 @@ async function runNative({engine='chromium',out}){
    // always-present header Close cannot race the result's actual rendering.
    async function finish(){await dialog().locator('ha-dialog-footer').getByRole('button',{name:/^(Finish|Done|Skip and finish|Close)$/i}).last().click();await waitFor(async()=>!await page.getByRole('dialog').count(),'native result closed');}
    async function add(){last=null;await page.goto(origin+'/config/integrations/dashboard');await page.getByRole('button',{name:'Add integration',exact:true}).click();await dialog().getByRole('textbox').first().fill('Fuel Prices Atlas');await dialog().getByText('Fuel Prices Atlas',{exact:true}).last().click();await step('consumer_country');}
-   async function chooseQueensland(){await submit();await step('consumer_jurisdiction');await select(/state or territory/i,/Queensland/);await submit();}
+   async function chooseQueensland(){
+    const coverage=dialog().locator('ha-selector-select').last();
+    const checkbox=coverage.getByRole('checkbox',{name:/Queensland/i});
+    if(!await checkbox.isChecked())await checkbox.check();
+    await submit();
+   }
    async function cancel(){await dialog().getByRole('button',{name:'Close',exact:true}).filter({visible:true}).first().click();const confirm=page.getByRole('button',{name:/^(Yes|Discard|Abort|Cancel setup)$/i}).filter({visible:true}).last();const action=await waitFor(async()=>!await page.getByRole('dialog').count()?'closed':await confirm.isVisible()?'confirm':false,'native cancellation result or confirmation');if(action==='confirm')await confirm.click();await waitFor(async()=>!await page.getByRole('dialog').count(),'native cancellation');}
    // The expanded entry also owns saved-place rows with their own Configure
    // and Menu buttons. Target the actual titled header, not all descendants.
@@ -103,14 +108,81 @@ async function runNative({engine='chromium',out}){
    await page.goto(origin+'/config/integrations/dashboard');await page.getByRole('textbox',{name:'Username',exact:true}).fill(credentials.username);await page.getByRole('textbox',{name:'Password',exact:true}).fill(credentials.password);await page.getByRole('button',{name:'Log in',exact:true}).click();await page.getByRole('button',{name:'Add integration',exact:true}).waitFor();
    const before=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});assert.equal(before.length,device==='desktop'?0:2,'Each browser starts from the expected genuine saved state');
    if(device==='desktop'){
-    stage=device+' provider validation recovery';await add();await chooseQueensland();await step('consumer_connection');await dialog().getByText('Set up API credentials',{exact:true}).click();await step('credentials');
-    const token=nativeInput('subscriber_token');await token.fill('SYNTHETIC-OFFLINE');await submit();await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='cannot_connect','actual transient validation failure');await dialog().getByText(/Validation is temporarily unavailable/).last().waitFor();await token.fill('SYNTHETIC-INVALID');await submit();await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='invalid_auth','actual validation rejection');await dialog().getByText(/The connection details were not accepted/).last().waitFor();await token.fill('SYNTHETIC-VALID');await submit();await waitFor(()=>last?.type==='create_entry','actual provider saved');await finish();results.push({device,journey:'provider setup and transient/invalid validation recovery',outcome:'PASS'});
-    stage=device+' consumer preferences';await add();await chooseQueensland();await step('consumer_access_ready');await submit();await step('consumer_defaults');await dialog().locator('ha-selector-number input[type=number]').fill('35');await submit();await waitFor(()=>last?.type==='create_entry','actual owner saved');await finish();results.push({device,journey:'consumer setup and dependent choices',outcome:'PASS'});
+    stage=device+' guided setup';await add();await chooseQueensland();await step('credentials');
+    const token=nativeInput('subscriber_token');
+    await token.fill('SYNTHETIC-OFFLINE');await submit();
+    await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='cannot_connect','actual transient validation failure');
+    await token.fill('SYNTHETIC-INVALID');await submit();
+    await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='invalid_auth','actual validation rejection');
+    await token.fill('SYNTHETIC-VALID');await submit();
+    await waitFor(()=>last?.type==='create_entry','actual provider saved');
+    await step('consumer_defaults');
+    await dialog().locator('ha-selector-number input[type=number]').fill('35');await submit();
+    await waitFor(()=>last?.type==='create_entry','actual owner saved');
+    await step('routine_updates');
+    // Leave acquisition disabled during the linked provider options journey.
+    await submit();await step('readiness');
+    await dialog().getByText(/Finish setup/i).last().click();
+    await waitFor(()=>last?.type==='create_entry','actual guided setup finished');await finish();
+    results.push({device,journey:'native provider, preferences and disabled update setup',outcome:'PASS'});
    }
-   stage=device+' options';let row=await entryRow('FPA — Fuel Search');last=null;await row.getByRole('button',{name:'Configure',exact:true}).click();await step('init');await dialog().getByText('Country, jurisdiction and Home preferences',{exact:true}).click();await step('consumer_country');await chooseQueensland();await step('consumer_access_ready');await submit();await step('consumer_defaults');await dialog().locator('ha-selector-number input[type=number]').fill(device==='desktop'?'40':'45');await submit();await waitFor(()=>last?.type==='create_entry','actual options saved');await finish();results.push({device,journey:'native options and saved preferences',outcome:'PASS'});
+   stage=device+' Settings backup with price panel disabled';
+   let row=await entryRow('FPA — Fuel Search');
+   async function configureOwner(){
+    row=await entryRow('FPA — Fuel Search');last=null;
+    await row.getByRole('button',{name:'Configure',exact:true}).click();await step('init');
+   }
+   async function enableInterface(enabled){
+    await configureOwner();
+    await dialog().getByText('Dedicated FPA interface',{exact:true}).last().click();await step('interface');
+    const toggle=dialog().getByRole('switch');
+    if(await toggle.isChecked()!==enabled)await toggle.click();
+    await submit();await waitFor(()=>last?.type==='create_entry','actual interface setting saved');await finish();
+   }
+   await enableInterface(false);
+   assert.equal(await page.getByRole('link',{name:'Fuel Prices Atlas',exact:true}).count(),0);
+   await configureOwner();
+   await dialog().getByText('Backup & Restore',{exact:true}).click();
+   const backupLink=dialog().getByRole('link',{name:'Open FPA Backup & Restore'});
+   await backupLink.click();
+   await page.waitForURL(origin+'/fpa-settings-backup');
+   const backup=page.locator('fpa-settings-backup');
+   // Only seed a browser-local preference. Native API writes still come from the real UI.
+   const browserKey=await page.evaluate(()=>{
+    const hass=document.querySelector('home-assistant').hass;
+    const key='fpa.navigation.v2.'+JSON.stringify([hass.hassUrl('/'),hass.user.id]);
+    localStorage.setItem(key,JSON.stringify({preferred:'waze'}));
+    return key;
+   });
+   const download=page.waitForEvent('download');
+   await backup.getByRole('button',{name:'Save FPA settings (YAML)'}).click();
+   const exported=await download;
+   const backupFile=await exported.path();
+   assert.match(fs.readFileSync(backupFile,'utf8'),/^format: fpa.settings$/m);
+   assert.equal(await page.getByRole('link',{name:'Fuel Prices Atlas',exact:true}).count(),0);
+   await page.evaluate(key=>localStorage.setItem(key,JSON.stringify({preferred:'apple'})),browserKey);
+   await backup.locator('input[type=file]').setInputFiles(backupFile);
+   await backup.getByRole('button',{name:'Preview restore'}).click();
+   await backup.getByText('Review the changes and confirm to apply.').waitFor();
+   page.once('dialog',prompt=>prompt.accept());
+   await backup.getByRole('button',{name:'Apply restore'}).click();
+   await backup.getByText('Home Assistant settings and browser preferences restored.').waitFor();
+   assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).preferred,browserKey),'waze');
+   await backup.getByRole('link',{name:'Back to FPA integration settings'}).click();
+   await page.waitForURL(origin+'/config/integrations/integration/fuel_prices_atlas');
+   await enableInterface(true);
+   await page.goto(origin+'/fuel-prices-atlas');
+   // The actual panel consumes the same export produced through HA Settings.
+   const panel=page.locator('fuel-prices-atlas');
+   await panel.getByText('Settings',{exact:true}).filter({visible:true}).first().click();
+   await panel.locator('.backup-settings > summary').click();
+   await panel.locator('.backup-settings input[type=file]').setInputFiles(backupFile);
+   await panel.getByRole('button',{name:'Preview restore'}).click();
+   await panel.getByText('No settings changes are needed.').waitFor();
+   results.push({device,journey:'Settings backup with panel disabled, return, and dedicated-panel preview',outcome:'PASS'});
    stage=device+' saved map place';row=await entryRow('FPA — Fuel Search');await row.getByRole('button',{name:'Menu',exact:true}).click();await row.locator('ha-dropdown-item[value="subentry_saved_location"]').click();await step('user');await dialog().getByText('Choose a point and radius on the map',{exact:true}).click();await step('map');await nativeInput('name').fill('SYNTHETIC '+device+' place');const map=dialog().getByRole('region',{name:'Map',exact:true});const point=dialog().locator('ha-selector-location input[type=number]');const previousPoint=await point.evaluateAll(nodes=>nodes.map(n=>n.value));await map.click({position:{x:120,y:100}});await waitFor(async()=>JSON.stringify(await point.evaluateAll(nodes=>nodes.map(n=>n.value)))!==JSON.stringify(previousPoint),'native map click updated selected point');await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-location.png')});await submit();await waitFor(()=>last?.type==='create_entry','actual saved place');await finish();results.push({device,journey:'native map selector and saved place',outcome:'PASS'});
    const savedBeforeCancel=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});
-   stage=device+' cancellation and reopening';await add();await submit();await step('consumer_jurisdiction');await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-cancel.png')});await cancel();await add();await step('consumer_country');await cancel();
+   stage=device+' cancellation and reopening';await add();await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-cancel.png')});await cancel();await add();await step('consumer_country');await cancel();
    // Real browser navigation is an additional exit route, with no synthetic
    // flow response or replacement of Core's saved-state APIs.
    await page.goto(origin+'/config/integrations/integration/fuel_prices_atlas');await page.goto(origin+'/config/integrations/dashboard');await page.goBack();await page.locator('ha-config-entry-row').first().waitFor();
