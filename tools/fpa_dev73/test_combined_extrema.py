@@ -14,7 +14,7 @@ SELECTION={'fuel':'premium_diesel','jurisdiction':'AU','sensors':True}
 def row(provider='NSW',price='2.00',**extra):
     value={'provider':provider,'source_domain':provider,'station_code':provider,
            'station_name':provider+' authored station','native_fuel':'PD',
-           'canonical_fuel':'premium_diesel','price_exact':price,
+           'canonical_fuel':'premium_diesel','price_basis':'AUD/L','price_exact':price,
            'geographical_jurisdiction':provider,'acquired_utc':NOW.isoformat(),
            'display_until':(NOW+timedelta(hours=1)).isoformat()}
     if provider=='WA':value.update(effective_from=(NOW-timedelta(hours=1)).isoformat(),
@@ -235,3 +235,35 @@ def test_future_effective_and_expired_periods_do_not_win_reduction():
             'current':{'lowest':row('NSW','2'),'highest':row('NSW','2')}}
     selected,_=model.combined_extrema(groups,NOW)
     assert selected['lowest']['provider']==selected['highest']['provider']=='NSW'
+
+
+@pytest.mark.parametrize('basis', [None, 'USD/US gal', 'GBP/L', 'AUD/gal'])
+def test_incompatible_price_cannot_enter_an_existing_australian_series(basis):
+    australian = row('NSW', '1.99')
+    incompatible = row('QLD', '0.01', price_basis=basis)
+    monitor, entities, _ = rig([incompatible, australian])
+    lowest = entities['lowest']
+    assert lowest.native_value == Decimal('1.99')
+    assert lowest.native_unit_of_measurement == 'AUD/L'
+    assert lowest.state_class == 'measurement'
+    assert lowest.unique_id == 'fpa-monitor:synthetic:statistics:v2:AU:premium_diesel:combined:lowest'
+    stats = monitor.data['statistics']
+    for group in stats['temporal_groups'].values():
+        group['lowest'] = incompatible
+    stats['combined']['lowest'] = incompatible
+    monitor._statistics_extrema_cache = None
+    assert lowest.native_value is None
+    stats['combined_until'] = NOW.isoformat()
+    monitor._statistics_extrema_cache = None
+    assert lowest.native_value is None
+    assert lowest.native_unit_of_measurement == 'AUD/L'
+
+
+def test_unknown_basis_cannot_append_to_favourite_history():
+    value = model.empty()
+    favourite = {'id': 'existing-series', 'retention_days': 28}
+    assert model.observe(value, favourite, row(), NOW)
+    retained = deepcopy(value['history'])
+    incoming = row(price='0.01', price_basis='USD/US gal', acquired_utc=(NOW+timedelta(minutes=1)).isoformat())
+    assert not model.observe(value, favourite, incoming, NOW+timedelta(minutes=1))
+    assert value['history'] == retained

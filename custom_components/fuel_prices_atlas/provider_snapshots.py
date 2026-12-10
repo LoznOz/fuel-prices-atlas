@@ -9,6 +9,7 @@ from datetime import UTC,datetime,timedelta
 from decimal import Decimal
 import hashlib,re
 from .core_bridge import core_module
+from .price_measurement import AU_BASIS, PriceBasis
 
 qld=core_module('adapters.fuelprices_qld')
 vic=core_module('adapters.servo_saver_vic')
@@ -101,6 +102,7 @@ class Row:
     source_selection:str|None=None
     identity_metadata:dict|None=field(default=None,repr=False,compare=False)
     suburb:str|None=field(default=None,repr=False,compare=False)
+    basis:PriceBasis|None=field(default=None,kw_only=True)
     _fingerprint:str=field(init=False,repr=False,compare=False)
     def __post_init__(self):
         object.__setattr__(self,'_fingerprint',sha((self.provider+'\0'+self.source_domain+'\0'+self.station_code).encode()))
@@ -176,7 +178,7 @@ def build_qld(documents):
         if a.finished and utc(c.source_instant)>utc(a.finished):rejected['future_source_time']+=1;continue
         rows.append(Row('QLD',str(c.identity.namespace),str(s.get('S').value),s.get('N').value,s.get('A').value,
             Coordinates(float(lat),float(lon)),str(code),canonical,multiply(c.quantity,Decimal('.001')),
-            str(c.quantity),c.source_timestamp.value,c.source_instant,a,'provisional',original=c,identity_metadata=dict(
+            str(c.quantity),c.source_timestamp.value,c.source_instant,a,'provisional',original=c,basis=AU_BASIS,identity_metadata=dict(
                 point=[str(lat),str(lon)],brand=next((r.raw.get('Name').value for r in parsed.get('brands',()).rows
                 if r.raw.get('BrandId').value==s.get('B').value),None) if 'brands' in parsed else None,
                 source=docs['stations'].envelope.body_sha256,source_at=docs['stations'].envelope.finished.isoformat())))
@@ -206,7 +208,7 @@ def build_vic(documents,*,admission_evidence=None,metadata_floor=None,identity_n
         s=stations[o.station_id];p=o.provenance
         rows.append(Row('VIC',identity_namespace or p.namespace,o.station_id,s.name,s.address,s.location,o.product.native_code,
             o.product.canonical.value,o.price,str(p.source_amount),p.source_timestamp.value,p.source_instant,a,
-            'delayed',original=o,station=s))
+            'delayed',original=o,station=s,basis=o.basis))
     return Snapshot('VIC',tuple(documents),tuple(rows),tuple(sorted(Counter(code for d in pub.decisions for code in d.rejection_codes).items())),
         'Supplied partial Victorian delayed snapshot; physical jurisdiction not asserted.',exact.ADMISSION_ID)
 
@@ -241,7 +243,7 @@ def _build_wa(documents,*,title,source_domain,coverage,profile,validate_request_
                 sid=sha(('\0'.join((name,address,suburb,str(lat),str(lon)))).encode())
                 row=Row('WA',source_domain,sid,name,address+', '+suburb,Coordinates(float(lat),float(lon)),
                     str(code),WA_PRODUCTS[code],multiply(amount,Decimal('.01')),raw,source,None,a,
-                    'published_daily',start,end,original=(brand,),source_notice=notice,source_selection=label,suburb=suburb,
+                    'published_daily',start,end,original=(brand,),source_notice=notice,source_selection=label,suburb=suburb,basis=AU_BASIS,
                     identity_metadata=dict(point=[str(lat),str(lon)],brand=brand,source=a.body_sha256))
                 key=(sid,code,source)
                 selection[key]+=1

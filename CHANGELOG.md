@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — measurement conformance
+
+* Carry the admitted price basis into cached comparisons and reject missing or
+  incompatible bases before ranking, monitoring or recording a price. Australian
+  sensor values, `AUD/L` units, identities and kilometre attributes are preserved.
+* Respect the Home Assistant length unit for panel distance and radius summaries.
+  Kilometre entry fields, stored radii and geometry retain their existing meaning.
+  Panel price formatting uses the explicit basis and retains exact fractional digits.
+* Bundle the verified shared measurement library, including exact same-currency
+  volume conversion. Provider coverage remains Australian.
+
 ## Unreleased — native onboarding and administration, 8 December 2026
 
 * Combine country and coverage selection, group NSW/ACT/TAS into one connection,

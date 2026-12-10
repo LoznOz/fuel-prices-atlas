@@ -171,6 +171,8 @@ def observe(value, favourite, row, now, *, allowed=True, unavailable=False):
         # Provider stop-use means hide retained evidence, not silently erase it.
         return False
     if row:
+        from .price_measurement import australian_row
+        if not australian_row(row):return False
         at=row.get('acquired_utc')
         if not at:return False
         stamp=instant(at)
@@ -215,11 +217,12 @@ def combined_extrema(groups, now):
     The next candidate deadline bounds reuse. Expiry only needs another tiny
     reduction of these groups; the existing coordinator cadence is unchanged.
     """
+    from .price_measurement import australian_row
     lows=[]; highs=[]; deadlines=[]
     for group in groups.values():
         for rank, candidates in (('lowest', lows), ('highest', highs)):
             row=group.get(rank)
-            if not row or row.get('availability')=='reported_unavailable':continue
+            if not australian_row(row) or row.get('availability')=='reported_unavailable':continue
             if row.get('effective_from') and instant(row['effective_from'])>now:continue
             if row.get('effective_until') and instant(row['effective_until'])<=now:continue
             limits=[instant(row[key]) for key in ('display_until','effective_until') if row.get(key)]

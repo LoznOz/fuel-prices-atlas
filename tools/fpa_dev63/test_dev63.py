@@ -45,7 +45,7 @@ def test_oversubscribed_limit_waits_for_enough_expirations():
 
 def test_history_refresh_does_not_create_gap():
     f={'id':'a','retention_days':90};value={'history':{}}
-    observed={'acquired_utc':NOW.isoformat(),'price_exact':'2.000'}
+    observed={'acquired_utc':NOW.isoformat(),'price_basis':'AUD/L','price_exact':'2.000'}
     assert model.observe(value,f,observed,NOW)
     original=deepcopy(value)
     assert not model.observe(value,f,None,NOW+timedelta(hours=1))
@@ -56,10 +56,10 @@ def test_history_refresh_does_not_create_gap():
 
 def test_legacy_gap_and_original_prices_preserved():
     f={'id':'a','retention_days':90};value={'history':{}}
-    model.observe(value,f,{'acquired_utc':NOW.isoformat(),'price_exact':'0.265'},NOW)
+    model.observe(value,f,{'acquired_utc':NOW.isoformat(),'price_basis':'AUD/L','price_exact':'0.265'},NOW)
     model.observe(value,f,None,NOW+timedelta(seconds=1),unavailable=True)
     old=deepcopy(value['history']['a'])
-    model.observe(value,f,{'acquired_utc':(NOW+timedelta(hours=1)).isoformat(),'price_exact':'2.1'},NOW+timedelta(hours=1))
+    model.observe(value,f,{'acquired_utc':(NOW+timedelta(hours=1)).isoformat(),'price_basis':'AUD/L','price_exact':'2.1'},NOW+timedelta(hours=1))
     assert value['history']['a'][:2]==old
 
 def test_quality_low_high_and_legitimate_range():

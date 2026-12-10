@@ -339,6 +339,15 @@ def test_cached_station_scope_controls_future_capability_independent_of_publicat
     assert query(after, mode='tomorrow', enabled=False).get('price_period') is None
     assert not query(datetime.fromisoformat(future['price_period']['available_until']), mode='tomorrow')['results']
 
+    from dataclasses import replace
+    from custom_components.fuel_prices_atlas.price_measurement import PriceBasis
+    saved = host.snapshots['WA']
+    for basis in (None, PriceBasis('USD', Decimal(1), 'US gal'), PriceBasis('GBP', Decimal(1), 'L')):
+        host.snapshots['WA'] = replace(saved, rows=tuple(replace(row, basis=basis) for row in saved.rows))
+        assert not query(after)['results']
+        invalid_future = query(after, mode='tomorrow')
+        assert not invalid_future['results'] and 'price_period' not in invalid_future
+
     host.snapshots['WA'] = snapshots.build('WA', (tomorrow,))
     assert query(after)['price_period']['state'] == 'available'
     assert query(after)['results'] == []
@@ -350,8 +359,8 @@ def test_national_extrema_can_include_eligible_wa_without_profile_changes():
     from custom_components.fuel_prices_atlas.monitoring import price_statistics
 
     rows = [
-        {'provider': 'NSW', 'canonical_fuel': 'diesel', 'price_exact': '1.902'},
-        {'provider': 'WA', 'canonical_fuel': 'diesel', 'price_exact': '1.899', 'effective_from': '2028-02-28T22:00:00+00:00'},
+        {'provider': 'NSW', 'canonical_fuel': 'diesel', 'price_basis': 'AUD/L', 'price_exact': '1.902'},
+        {'provider': 'WA', 'canonical_fuel': 'diesel', 'price_basis': 'AUD/L', 'price_exact': '1.899', 'effective_from': '2028-02-28T22:00:00+00:00'},
     ]
     national = price_statistics(rows, {'fuel': 'diesel', 'jurisdiction': 'AU'})
     assert national['jurisdictions'] == ['NSW', 'WA']

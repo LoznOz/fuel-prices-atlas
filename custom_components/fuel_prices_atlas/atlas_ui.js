@@ -129,7 +129,7 @@ function fpaInstallAtlasUx(Panel){
   this.el('strong',this.activeLocationLabel(),parent).className='search-location-colour';this.el('span',' · ',parent);
   this.el('strong',this.catalog.products.find(p=>p.code===this.fuel?.value)?.label||'Fuel',parent).className='search-fuel-colour';
   this.el('span',' · ',parent);const radius=this.el('span','',parent);radius.className='search-radius-colour';
-  this.el('strong',new Intl.NumberFormat(this.presentation().locale,{maximumFractionDigits:3}).format(Number(this.radius?.value))+' km',radius);
+  this.el('strong',this.distance(Number(this.radius?.value),3,0),radius);
  },
  renderSearchSelection(){if(this.resultContext&&!this.searchFallback)this.searchCaption(this.resultContext);},
  useLocation(id,{point,manual=false,label=null}={}){

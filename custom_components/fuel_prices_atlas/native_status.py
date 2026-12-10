@@ -3,6 +3,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
 from .data import runtime
+from .price_measurement import AU_PRICE_UNIT
 from .operational_issues import classify
 from .routine_options import provider
 from .routine_policy import KEY, OPTION, parse
@@ -59,7 +60,7 @@ async def summary(hass, owner):
     entities = er.async_entries_for_config_entry(registry, owner.entry_id)
     ready = sum(1 for item in entities if (state := hass.states.get(item.entity_id))
                 and state.state not in ('unknown', 'unavailable')
-                and state.attributes.get('unit_of_measurement') == 'AUD/L')
+                and state.attributes.get('unit_of_measurement') == AU_PRICE_UNIT)
     lines.append(f'Native fuel-price sensors with a usable value: **{ready}**. '
                  'Use your Home Assistant entities without opening the FPA interface. '
                  'Refresh this screen to check progress; doing so makes no provider request.')

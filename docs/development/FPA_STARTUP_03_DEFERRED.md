@@ -10,6 +10,80 @@ its 1,209 tests/21 subtests, independent library 883 tests/88 imports and genuin
 Linux Chromium/WebKit journeys only where subsequent changes leave them applicable.
 Complete library provenance and all provider/accounting/privacy safeguards remain.
 
+### Priority dependency — FPA-ARCH-UNITS-01
+
+Owner instruction, 8 December: international currency, fuel quantity/volume,
+price-scale and distance independence is an existing requirement. It precedes
+final BETA-06 and BETA-05 acceptance. Continue existing checkpoints; no restart,
+overview redraft, overseas provider or conversion infrastructure expansion.
+
+Impact recorded before correction: shared measurement/basis validation and
+comparisons, HA-owned native sensor/presentation boundaries, panel price/distance/
+radius display, user measurement preferences, explicit stored/history contracts
+and documentation. Preserve Australian numeric values, ranking, km calculations,
+entity/unique IDs, `AUD/L` measurement series and existing `radius_km`/`distance_km`
+attributes. No FX conversion, incompatible currency comparison, schema migration
+or history reinterpretation. A material measurement-contract migration needs a
+specific owner decision before implementation.
+
+Reviewed authority: product vision section 7 explicitly preserves provider-native
+units, explicit canonical quantities and independent display units; C-018/C-060
+establish kilometre straight-line calculations; C-266 requires exact scale,
+currency and quantity evidence. Canonical `PriceBasis`/provenance and exact queries
+already represent non-Australian bases and reject incompatible selections.
+Australian adapter declarations are legitimate, not generic defaults to remove.
+Confirmed presentation assumptions: the dedicated panel accepts only AUD/L,
+uses a fixed Australian dollar label and always renders kilometre distances;
+native monitor sensors assign AUD/L globally. Kilometre field names alone are
+not a conformance defect: their explicit canonical meaning and existing attributes
+must remain compatible. Generic cached ordering and HA row projections need
+explicit basis-boundary review before future measurements can be accepted.
+
+Verification scope: exact synthetic AUD/L, USD per US gallon and GBP/pence per
+litre; explicit US versus imperial gallon distinctions; same-currency volume
+conversion and scale without display rounding in ranking; mixed/unknown currency
+or quantity rejection; metric/imperial distance presentation independent of price;
+native unit/state/attribute/identity and Recorder contract preservation. Reuse
+unchanged acquisition/accounting/lifecycle evidence. Expanded affected regressions,
+complete library provenance and independent native verification precede candidate
+acceptance. Original pending native administration draft is retained unwired while
+this priority correction proceeds.
+
+Measurement integration checkpoint: runtime `db55e8956d8a389c1331999c07e720eab5733a70`
+and Linux verification commit `795c986fb951bc50bfa6123c138872a30cf458f9` have
+identical runtime bytes. [Private native run 48521361491](https://github.com/LoznOz/fuel-prices-atlas-lib/actions/runs/48521361491)
+passed 908 tests and 89 isolated imports. Atlas bundles the complete 84 Core and
+eight SDK files from committed objects and matches their manifest hashes.
+
+Retained Australian source bodies rebuild typed bases at their admission
+boundaries. FuelCheck and VIC carry their existing observation bases. QLD, WA
+and NT declare the basis of their existing evidenced scale. Atlas excludes
+missing or incompatible bases before cached ranking and monitoring, including
+future prices. Existing Australian price entities and favourite history accept
+only AUD/L. The shared library retains its historical homogeneous-caller API
+for external unannotated projections. Atlas does not rely on that fallback.
+
+The real Core authored-cache comparison with published b5 matched 154 eligible
+rows and four usable price entities exactly, including states, entity/unique IDs,
+units, state class and all attributes. Both runs retained 75 checked original
+body/journal files byte for byte and attempted zero provider sessions. The
+comparison exercises NSW/ACT-side, Tasmania, VIC and NT projections with the
+existing synthetic storage and provisioning seams. Separate affected tests cover
+FuelWatch and incompatible prices; it is not a physical or production database
+migration test. Existing `AUD/L` measurement series and the kilometre meanings of
+`distance_km` and `radius_km` are stable. HA requires consistent comparable values
+for recorded statistics. See [sensor guidance](https://contributors.home-assistant.io/core/entities/sensor/)
+and [long-term statistics](https://www.home-assistant.io/docs/configuration/long-term-statistics/).
+
+Panel presentation follows HA length units for distance and radius summaries.
+Radius input and stored kilometre values keep their existing contract. Synthetic
+AUD/L, USD/US gal, GBP/L displayed as British pence, and ambiguous gallon cases
+passed in Chromium and WebKit. There are no overseas providers or foreign HA
+entities. Independent Linux library plus local 169 affected Atlas tests and six
+frontend profiles per browser passed. The remaining onboarding integration and
+full candidate verification retain their checkpoints. The native administration
+working draft remains unwired and unverified.
+
 ### Checkpoint A — impact and user journey
 
 Impact recorded before implementation: HA configuration/options/subentry flows,
@@ -25,10 +99,11 @@ provider conditions, fixed schedules or request-limit policies.
 The retained tester feedback in FPA-OVERVIEW-01 sections 7/9 identifies unclear
 purpose, excessive documentation, opaque code organisation, persistent-storage
 questions and preference for native HA sensors. This task's BETA-02–06 requirements
-are the current implementation authority. Approved Overview Revision 5 has not
-been supplied: do not reconstruct it from earlier overview proposals. Continue
-implementation and factual user-guide updates; final README/editorial consolidation
-remains pending that exact owner reference.
+are the current implementation authority. Approved Overview Revision 6, supplied by the owner on 8 December, supersedes
+Revision 5. Its exact source SHA-256 is
+`cf73bbe33bd7bdf95cec0c4aa415747a4c469a25288ae6d87899f8b95e1c82a3`.
+Use it as the product/editorial reference; qualify implementation-specific claims
+against this verified candidate. Preserve the supplied reference unchanged.
 
 | Journey | Baseline behaviour | Required candidate behaviour |
 | --- | --- | --- |
@@ -103,7 +178,7 @@ Recoverable local checkpoints: A `d4b1e32`, C1 `92b74c0`, B1 `5aa5d14`.
 No source rewrite; shared library runtime remains the exact PR #6 bundle.
 
 Checkpoint state: A source/journey/impact review recorded; B/C implementation and
-D assessment in progress; E final editorial consolidation pending Overview Revision 5.
+D assessment in progress; E final editorial consolidation uses the supplied approved Overview Revision 6.
 Exact baseline is above; subsequent recoverable commits and evidence belong here.
 Next activity: implement native onboarding continuation against existing connection,
 review, routine scheduler and consumer preference boundaries; focused synthetic tests.
