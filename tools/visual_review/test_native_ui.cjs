@@ -125,12 +125,19 @@ async function runNative({engine='chromium',out}){
     await token.fill('SYNTHETIC-VALID');await submit();
     await step('consumer_defaults');
     await dialog().locator('ha-selector-number input[type=number]').fill('35');await submit();
-    await step('routine_updates');
-    // Leave acquisition disabled during the linked provider options journey.
-    await submit();await step('readiness');
-    await dialog().getByText('Finish — keep these settings',{exact:true}).last().click();
-    await waitFor(()=>last?.type==='create_entry','actual guided setup finished');await finish();
-    results.push({device,journey:'native provider, preferences and disabled update setup',outcome:'PASS'});
+    // The pinned HA frontend may open fresh options instead of resuming the
+    // prepared options flow. Verify backup independently from the saved entry.
+    await waitFor(()=>['init','routine_updates'].includes(last?.step_id),'actual options after saving owner');
+    if(last.step_id==='routine_updates'){
+     await submit();await step('readiness');
+     await dialog().getByText('Finish — keep these settings',{exact:true}).last().click();
+     await waitFor(()=>last?.type==='create_entry','actual guided setup finished');await finish();
+    }else{
+     results.push({device,journey:'automatic provider options continuation',outcome:'BLOCKED',
+      reason:'Pinned HA frontend opened the ordinary owner options menu instead of resuming the prepared flow'});
+     await cancel();
+    }
+    results.push({device,journey:'native provider and preference save',outcome:'PASS'});
    }
    stage=device+' Settings backup with price panel disabled';
    let row=await entryRow('FPA — Fuel Search');
@@ -197,6 +204,11 @@ async function runNative({engine='chromium',out}){
    const entries=await waitFor(async()=>{const value=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});return value.length===2&&value.every(e=>e.state==='loaded')?value:false;},'genuine saved entries loaded after native reconfiguration');
    const owner=entries.find(e=>e.title==='FPA — Fuel Search');assert(owner);const places=await readNative({type:'config_entries/subentries/list',entry_id:owner.entry_id});assert(places.some(p=>p.title==='SYNTHETIC '+device+' place'));
    await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-complete.png')});fs.writeFileSync(path.join(out,'native-'+engine+'-'+device+'-steps.json'),JSON.stringify(observed,null,2));console.log(JSON.stringify({native_ui:'PASS',engine,device,source_commit:revision,journeys:results.filter(r=>r.device===device),entries:entries.length,saved_places:places.length}));await context.close();page=null;
+  }
+  const incomplete=results.filter(result=>result.outcome!=='PASS');
+  if(incomplete.length){
+   stage='native journey acceptance';
+   throw Error(incomplete.map(result=>result.journey+': '+result.reason).join('; '));
   }
   return results;
  }catch(error){let aria='<page unavailable>',location=null,controls=[];if(page){await page.screenshot({path:path.join(out,'native-'+engine+'-failure.png')}).catch(()=>{});aria=safeText(await page.locator('body').ariaSnapshot().catch(()=>'<unavailable>')).split('\n').filter(line=>!/password|subscriber.token|client.secret|access.token/i.test(line)).join('\n').slice(0,5000);controls=await page.locator('input').evaluateAll(nodes=>nodes.slice(0,30).map(n=>({name:n.name.slice(0,80),type:n.type,id:n.id.slice(0,80),required:n.required}))).catch(()=>[]);const url=new URL(page.url());location=url.origin+url.pathname;fs.writeFileSync(path.join(out,'native-'+engine+'-failure.txt'),'Stage: '+stage+'\n'+aria);}const backendTail=safeText(fs.readFileSync(logPath,'utf8')).slice(-8000);console.error(JSON.stringify({native_ui:'FAIL',engine,source_commit:revision,stage,url:location,last_flow:lastObserved,worker_exit_code:worker.exitCode,worker_exit_signal:worker.signalCode,last_transport_error:lastTransportError,controls,aria,backend_tail:backendTail}));

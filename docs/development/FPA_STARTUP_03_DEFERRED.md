@@ -214,6 +214,16 @@ Australian price basis. The fixture now projects its source row's basis and
 asserts that it is Australian. No production code or measurement pins changed.
 All 98 cases across the three affected identity suites passed locally afterward.
 
+Run 48538359986 passed all 1,281 runtime cases and 21 subtests, then saved the
+provider and Fuel Search entry using the real HA frontend with zero provider
+dispatches observed during owner setup. It exposed an onboarding compatibility
+issue in the pinned HA frontend (20261125.4). The frontend passes both a handler
+and a continuation ID when chaining into Options Flow, and gives the handler
+priority, opening ordinary owner options. The verification driver now records
+that outcome and continues checking backup from the saved entry through normal
+Settings navigation. The automated onboarding gate remains failed when the
+continuation is not verified. No runtime onboarding workaround was introduced.
+
 Onboarding slice B1: one country/coverage form groups shared FuelCheck coverage;
 missing independent connections are saved once, then supported Core follow-on
 flows continue to shared preferences and each provider's existing update options.
