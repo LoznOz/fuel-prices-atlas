@@ -258,6 +258,152 @@ Exact baseline is above; subsequent recoverable commits and evidence belong here
 Next activity: implement native onboarding continuation against existing connection,
 review, routine scheduler and consumer preference boundaries; focused synthetic tests.
 
+## FPA-CI-EFFICIENCY-01 — assessment and proposal, 11 December 2026
+
+Review only. No workflow, hook, guard, protection, acceptance policy or runtime
+change is authorised by this assessment. Preserve branch
+`codex/fpa-beta06-backup-verification` at `eb4e114d3a4ecbbea797da925db537c2bf4a4287`,
+PR #7, original development branches and the unwired native administration draft.
+
+### Current evidence and limits
+
+Contribution `impact` classifies documentation, frontend assets and all other
+paths. An unknown path, workflow or test driver is `runtime`; its PR diff is
+against the target base, so a test-only follow-up on a PR already containing
+runtime changes remains `runtime`. `verify` combines metadata, the full runtime
+suite and both browsers into a single job. Chromium runs before WebKit under
+shell fail-fast. The native browser script combines unrelated journeys and fails
+at completion for the independently observed onboarding continuation defect.
+Consequently Chromium's failure prevented WebKit in run 48540943999 despite
+separately passing Chromium backup journeys. That run completed 1,281 tests and
+21 subtests; the test summary reported 23.93 seconds, excluding installation,
+runner allocation and frontend execution. This is one measurement, not an
+estimate of the total time or a universal benchmark. Initial run 48536777756
+failed 41 identity tests because a synthetic projection omitted the required
+price basis; the corrected 98 affected identity tests passed locally, and the
+later full run passed. These are source-specific observations.
+
+`required` already runs with `always()` and checks both prerequisite job results
+for success. Skipped, failed, cancelled or missing prerequisite results cannot
+pass that check. The push guard inspects the outgoing history and rejects any
+unapproved Actions workflow blob even if later restored. A guarded push also
+failed closed on repeated GitHub HTTP 503. Do not weaken either control. The
+existing rerun-job feature operates at job granularity and retains the original
+SHA and ref; the current combined job therefore repeats its full contents and
+cannot test a corrected new commit. GitHub hosted execution and remote guard
+verification remain dependent on GitHub availability.
+
+Existing tools to retain: Windows offline targeted pytest and synthetic isolated
+Playwright; `tools/visual_review/test_native_ui.cjs` with real pinned Core/frontend,
+loopback isolation and an engine argument; synthetic `test_backup_ui.cjs`;
+`tools/readiness/test_ui.cjs`; the `native_review.py` fixture and its restricted
+private CI location; `tools/engineering/verify_local.py`, collection/import
+receipts and G-01 through G-06. Linux CI already provides actual HA dependencies.
+Windows genuine native dialogs remain blocked by missing official dependency
+wheels. No existing general-purpose on-demand targeted Linux workflow was found;
+`startup04-native.yml` is restricted to its separately controlled proposal
+branch and cannot be repurposed without review.
+
+### Recommended design — proposed, not implemented
+
+1. Keep the protected `Contribution verification` required check and strict
+   branch protection. In `.github/workflows/contribution.yml`, split metadata,
+   runtime and browser engine execution into distinct jobs, with Chromium and
+   WebKit independent and matrix `fail-fast: false`, or two explicit jobs if
+   that makes the final result easier to audit. Split onboarding and backup
+   journey reporting using the same `test_native_ui.cjs` implementation and
+   shared fixture; no cloned frontend or duplicate backend. Preserve all current
+   required cases in consolidated acceptance. A failure in one journey must not
+   stop independent evidence collection, but must fail its own result and the
+   aggregate gate. Decide explicit scope/profile before running; no conditional
+   test selection may silently reduce the existing final suite.
+2. Add a small, explicitly selected targeted development entry point to the
+   existing `tools/visual_review/test_native_ui.cjs` and `tools/readiness/`
+   runner, with named allowlisted journeys and engine, no dynamic shell commands.
+   A genuine backup journey must have a separately initialised synthetic HA owner
+   fixture and expose which setup was used. Each run needs fresh isolated user,
+   browser and storage, no provider session, real HA API and actual frontend.
+   Retain the complete consolidated driver for release and preserve cancellation,
+   permissions, restart and adversarial test coverage. Selection must identify
+   executed, failed and omitted cases, never present omitted work as passed.
+3. Prefer a separately named `workflow_dispatch` development-only workflow,
+   with read-only permissions, reviewed pins, explicit target commit, engine and
+   journey allowlist, and no publication or deployment privilege. GitHub requires
+   a dispatch workflow file on the default branch; its activation therefore needs
+   the normal protected PR, guard and owner approval first. Until then, reuse the
+   existing approved workflow and Windows synthetic tools. Evaluate a manually
+   triggered existing-runner job only after authority and availability are known.
+   A targeted workflow must never supply the mandatory check name or imply release
+   readiness. Retain source commit and tested merge SHA separately, workflow/blob,
+   dependency lock hashes, HA/frontend versions, engine, fixture/profile hashes,
+   selected and actual cases, outcomes, timestamps and evidence digest. Preserve
+   privacy and avoid uploading synthetic credentials, auth profiles or private
+   storage; logs and traces require redaction and bounded artifact retention.
+4. Reuse source-bound results during development only when runtime, library,
+   transitive dependency, test harness, fixture and environment inputs relevant
+   to that result are demonstrably identical. Test-driver-only changes require
+   the affected browser journey again. A manually asserted match or a cached
+   green badge is insufficient. Missing provenance forces an appropriate rerun.
+   Existing G-04/G-05 complete-suite/native receipts remain the release authority;
+   this proposal does not relax their exact source, coverage or platform checks.
+   Keep PR-base/merge SHA and candidate head distinct.
+5. Final aggregation must know the expected applicable job set for the declared
+   change scope and release profile, and require success for every mandatory
+   entry. Missing, cancelled, failed or unexpectedly skipped mandatory jobs must
+   fail. Only explicitly non-applicable optional jobs may be skipped; a docs-only
+   profile is not equivalent to a release profile. Preserve `Contribution
+   verification` name and strict branch requirements. Verify matrix aggregation,
+   cancellation, stale results and skipped-job negative witnesses before adoption.
+   Investigate GitHub's status-check aggregation semantics with a protection-safe
+   disposable PR and retain existing native and source gates independently.
+6. Reduce model polling by using the existing GitHub Actions status UI or a
+   bounded `gh run watch`/job wait for one known run, exiting on completion,
+   cancellation, timeout or new input. Record run IDs and a compact result once.
+   Never claim a queued, skipped or absent lane passed. Notification automation
+   is optional and would need a separate explicit request; avoid new services.
+
+### Local Linux options and trade-offs
+
+Home Assistant recommends a dev container and supports manual Linux setup. On
+Windows this can use WSL2 and a Linux container, or an isolated Linux VM. Both
+require separately scoped owner approval under FPA's existing local-Linux boundary.
+A VM is more isolated but needs more maintenance; WSL2/container is convenient
+but adds Windows/WSL/Docker configuration and host resource use. Neither is an
+independent GitHub runner or physical HAOS acceptance. Any local option must
+use disposable offline synthetic data, approved dependency pins, nonroot private
+storage, network/provider isolation and no personal browser profile. Native ACL
+semantics, browser binaries, port binding, Windows filesystem mounts, snapshots
+and source receipts need a small feasibility test before promising equivalence.
+Official HA environment guidance: https://contributors.home-assistant.io/core/development/environment/
+
+### Efficiency, controls and acceptance
+
+Parallel engine lanes can shorten wall time when runners are available and stop
+one engine hiding the other; they may increase concurrent runner minutes, queue
+pressure, artifact storage and maintenance. Per-journey runs avoid unrelated
+repeated work during diagnosis. No cost or speed savings have been measured for
+the proposed design. GitHub job reruns and artifact retention have access and
+retention implications; protect credentials and never elevate PR code privilege.
+See https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs
+and https://docs.github.com/en/actions/tutorials/store-and-share-data . Playwright
+supports isolated browser contexts and API tracing for this existing non-Test
+Runner driver: https://playwright.dev/docs/browser-contexts and
+https://playwright.dev/docs/trace-viewer . HA recommends scoped component tests:
+https://contributors.home-assistant.io/core/development/testing/ .
+
+Implementation requires an owner decision on protected workflow/guard changes,
+the targeted workflow's exposure and destination, and separately on local Linux
+experimentation. Review exact workflow and guard blob changes and staged activation;
+retain administrator enforcement, required-check identity and rollback. Test on a
+dedicated protected-safe development PR, including independent failure, skipped,
+cancelled, missing and stale-evidence witnesses; both engines and all selected
+journeys; true native HA versus synthetic labels; redaction; reruns and concurrency;
+and unchanged collection of mandatory release suites and G-01–G-06. Demonstrate a
+full final Contribution run only at the meaningful consolidation boundary.
+Measure baseline and proposed wall time, runner minutes and artifact sizes across
+comparable commits before claiming efficiency. Keep onboarding continuation as a
+release blocker. No implementation decision has been made by this review.
+
 ## FPA-PARALLEL-ENGINEERING-02 — approved implementation, 7 December 2026
 
 This supersedes the implementation holds in the historical assessment below only
