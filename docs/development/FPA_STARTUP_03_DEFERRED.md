@@ -208,6 +208,12 @@ Settings phone paths using synthetic HA transport, with profile isolation,
 failed browser writes, rollback and retry. The Linux native journey still requires
 evidence. Physical HAOS and Companion acceptance remain distinct.
 
+The first Linux Contribution run (48536777756) stopped before frontend tests.
+Forty-one identity checks shared a projection fixture that omitted the explicit
+Australian price basis. The fixture now projects its source row's basis and
+asserts that it is Australian. No production code or measurement pins changed.
+All 98 cases across the three affected identity suites passed locally afterward.
+
 Onboarding slice B1: one country/coverage form groups shared FuelCheck coverage;
 missing independent connections are saved once, then supported Core follow-on
 flows continue to shared preferences and each provider's existing update options.

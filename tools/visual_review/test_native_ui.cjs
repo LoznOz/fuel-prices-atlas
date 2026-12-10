@@ -97,8 +97,15 @@ async function runNative({engine='chromium',out}){
    async function add(){last=null;await page.goto(origin+'/config/integrations/dashboard');await page.getByRole('button',{name:'Add integration',exact:true}).click();await dialog().getByRole('textbox').first().fill('Fuel Prices Atlas');await dialog().getByText('Fuel Prices Atlas',{exact:true}).last().click();await step('consumer_country');}
    async function chooseQueensland(){
     const coverage=dialog().locator('ha-selector-select').last();
-    const checkbox=coverage.getByRole('checkbox',{name:/Queensland/i});
-    if(!await checkbox.isChecked())await checkbox.check();
+    await coverage.waitFor();
+    const count=await coverage.evaluate(element=>element.selector.select.options.length);
+    if(count<6){
+     const checkbox=coverage.getByRole('checkbox',{name:/Queensland/i});
+     if(!await checkbox.isChecked())await checkbox.check();
+    }else{
+     await coverage.getByRole('button',{name:/States and territories/i}).click();
+     await coverage.getByText('Queensland',{exact:true}).filter({visible:true}).last().click();
+    }
     await submit();
    }
    async function cancel(){await dialog().getByRole('button',{name:'Close',exact:true}).filter({visible:true}).first().click();const confirm=page.getByRole('button',{name:/^(Yes|Discard|Abort|Cancel setup)$/i}).filter({visible:true}).last();const action=await waitFor(async()=>!await page.getByRole('dialog').count()?'closed':await confirm.isVisible()?'confirm':false,'native cancellation result or confirmation');if(action==='confirm')await confirm.click();await waitFor(async()=>!await page.getByRole('dialog').count(),'native cancellation');}
@@ -122,7 +129,7 @@ async function runNative({engine='chromium',out}){
     await step('routine_updates');
     // Leave acquisition disabled during the linked provider options journey.
     await submit();await step('readiness');
-    await dialog().getByText(/Finish setup/i).last().click();
+    await dialog().getByText('Finish — keep these settings',{exact:true}).last().click();
     await waitFor(()=>last?.type==='create_entry','actual guided setup finished');await finish();
     results.push({device,journey:'native provider, preferences and disabled update setup',outcome:'PASS'});
    }
@@ -174,7 +181,7 @@ async function runNative({engine='chromium',out}){
    await page.goto(origin+'/fuel-prices-atlas');
    // The actual panel consumes the same export produced through HA Settings.
    const panel=page.locator('fuel-prices-atlas');
-   await panel.getByText('Settings',{exact:true}).filter({visible:true}).first().click();
+   await panel.locator('a[href="#fpa-settings"]').click();
    await panel.locator('.backup-settings > summary').click();
    await panel.locator('.backup-settings input[type=file]').setInputFiles(backupFile);
    await panel.getByRole('button',{name:'Preview restore'}).click();
