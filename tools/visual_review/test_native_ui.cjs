@@ -194,6 +194,59 @@ async function runNative({engine='chromium',out}){
    await panel.locator('.backup-settings input[type=file]').setInputFiles(backupFile);
    await panel.getByRole('button',{name:'Preview restore'}).click();
    await panel.getByText('No settings changes are needed.').waitFor();
+   // Exercise an actual apply through the dedicated panel using the Settings export.
+   await page.evaluate(key=>localStorage.setItem(key,JSON.stringify({preferred:'apple'})),browserKey);
+   await panel.getByRole('button',{name:'Preview restore'}).click();
+   await panel.getByText('Review the changes and confirm to apply.').waitFor();
+   page.once('dialog',prompt=>prompt.accept());
+   await panel.getByRole('button',{name:'Apply restore'}).click();
+   await panel.getByText('Home Assistant settings and browser preferences restored.').waitFor();
+   assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).preferred,browserKey),'waze');
+   const panelDownload=page.waitForEvent('download');
+   await panel.getByRole('button',{name:'Save FPA settings (YAML)'}).click();
+   const panelFile=await (await panelDownload).path();
+   const panelYaml=fs.readFileSync(panelFile,'utf8');
+   assert.match(panelYaml,/^format: fpa.settings$/m);
+   assert.match(panelYaml,/^  default_radius_km: [0-9.]+$/m);
+   const updatedYaml=panelYaml.replace(/^  default_radius_km: [0-9.]+$/m,'  default_radius_km: 47');
+   await page.evaluate(key=>localStorage.setItem(key,JSON.stringify({preferred:'apple'})),browserKey);
+   await configureOwner();
+   await dialog().getByText('Backup & Restore',{exact:true}).click();
+   await dialog().getByRole('link',{name:'Open FPA Backup & Restore'}).click();
+   await page.waitForURL(origin+'/fpa-settings-backup');
+   const again=page.locator('fpa-settings-backup');
+   await again.locator('input[type=file]').setInputFiles({
+    name:'fpa-settings.yaml',mimeType:'application/yaml',buffer:Buffer.from(updatedYaml),
+   });
+   await again.getByRole('button',{name:'Preview restore'}).click();
+   await again.getByText('Review the changes and confirm to apply.').waitFor();
+   // Fail a real browser write after the genuine HA endpoint has applied.
+   await page.evaluate(key=>{
+    const original=Storage.prototype.setItem;
+    window.fpaRestoreStorage=()=>{Storage.prototype.setItem=original;};
+    Storage.prototype.setItem=function(name,value){
+     if(name===key)throw new DOMException('Synthetic failure','QuotaExceededError');
+     return original.call(this,name,value);
+    };
+   },browserKey);
+   page.once('dialog',prompt=>prompt.accept());
+   await again.getByRole('button',{name:'Apply restore'}).click();
+   await again.getByText(/Browser preferences could not be verified/).waitFor();
+   assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).preferred,browserKey),'apple');
+   const afterPartial=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});
+   assert.equal(afterPartial.find(entry=>entry.title==='FPA — Fuel Search').options.radius_km,47);
+   await page.evaluate(()=>window.fpaRestoreStorage());
+   await again.getByRole('button',{name:'Preview restore'}).click();
+   await again.getByText('Review the changes and confirm to apply.').waitFor();
+   page.once('dialog',prompt=>prompt.accept());
+   await again.getByRole('button',{name:'Apply restore'}).click();
+   await again.getByText('Home Assistant settings and browser preferences restored.').waitFor();
+   assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).preferred,browserKey),'waze');
+   const afterRetry=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});
+   assert.equal(afterRetry.find(entry=>entry.title==='FPA — Fuel Search').options.radius_km,47);
+   await again.getByRole('link',{name:'Back to FPA integration settings'}).click();
+   await page.waitForURL(origin+'/config/integrations/integration/fuel_prices_atlas');
+   results.push({device,journey:'both backup entry points, reverse interchange and failed browser write retry',outcome:'PASS'});
    results.push({device,journey:'Settings backup with panel disabled, return, and dedicated-panel preview',outcome:'PASS'});
    stage=device+' saved map place';row=await entryRow('FPA — Fuel Search');await row.getByRole('button',{name:'Menu',exact:true}).click();await row.locator('ha-dropdown-item[value="subentry_saved_location"]').click();await step('user');await dialog().getByText('Choose a point and radius on the map',{exact:true}).click();await step('map');await nativeInput('name').fill('SYNTHETIC '+device+' place');const map=dialog().getByRole('region',{name:'Map',exact:true});const point=dialog().locator('ha-selector-location input[type=number]');const previousPoint=await point.evaluateAll(nodes=>nodes.map(n=>n.value));await map.click({position:{x:120,y:100}});await waitFor(async()=>JSON.stringify(await point.evaluateAll(nodes=>nodes.map(n=>n.value)))!==JSON.stringify(previousPoint),'native map click updated selected point');await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-location.png')});await submit();await waitFor(()=>last?.type==='create_entry','actual saved place');await finish();results.push({device,journey:'native map selector and saved place',outcome:'PASS'});
    const savedBeforeCancel=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});
