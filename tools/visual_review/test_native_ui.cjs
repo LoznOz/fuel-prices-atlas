@@ -148,8 +148,8 @@ async function runNative({engine='chromium',out}){
    async function enableInterface(enabled){
     await configureOwner();
     await dialog().getByText('Dedicated FPA interface',{exact:true}).last().click();await step('interface');
-    const toggle=dialog().getByRole('switch');
-    if(await toggle.isChecked()!==enabled)await toggle.click();
+    const toggle=dialog().getByRole('checkbox',{name:'Show the dedicated FPA interface'});
+    await toggle.setChecked(enabled);
     await submit();await waitFor(()=>last?.type==='create_entry','actual interface setting saved');await finish();
    }
    await enableInterface(false);
