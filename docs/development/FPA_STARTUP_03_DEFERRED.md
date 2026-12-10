@@ -404,6 +404,132 @@ Measure baseline and proposed wall time, runner minutes and artifact sizes acros
 comparable commits before claiming efficiency. Keep onboarding continuation as a
 release blocker. No implementation decision has been made by this review.
 
+## FPA-CI-EFFICIENCY-01 verification trust boundary — design only
+
+Decision: use a repository-scoped GitHub App as the sole publisher of the
+existing required context, `Contribution verification`, from a metadata-only
+workflow on protected main. This keeps execution in GitHub Actions and needs no
+external service or self-hosted runner. The current personal public repository
+cannot use an organization/enterprise required-workflow ruleset as a drop-in.
+Do not migrate repository ownership to obtain one.
+
+The retained main protection snapshot records strict freshness, administrator
+enforcement and the required context from Actions app 15368. Verify live
+settings read-only before activation. An Actions app pin identifies the app,
+not the file that emitted the check. A PR workflow is loaded from its merge
+revision, and the local pre-push hook only covers pushes that invoke it. Keep
+these safeguards, but place the acceptance decision outside that trust domain.
+GitHub documents that skipped/neutral required statuses may be accepted by
+branch protection, so the independent publisher emits only pending, failure,
+or literal success. An absent result remains blocking.
+
+### Execution and review boundaries
+
+- `.github/workflows/contribution.yml` remains a `pull_request` worker with
+  existing strict isolation, pinned actions, independent jobs and no publisher
+  secret. Its aggregation is diagnostic only and must use a different job
+  display name from the required check. It includes the exact platform-provided
+  merge, head and base SHAs and scope in service-generated job names/metadata.
+  Use a fixed job identifier per lane. The existing manual targeted workflow
+  remains a different identity and is excluded from publication.
+- Proposed `.github/workflows/contribution-publish.yml` uses default-branch
+  `workflow_run` requested, in-progress and completion metadata. In-progress
+  covers same-SHA reruns, which do not emit requested. A name filter is only a wakeup signal.
+  Re-fetch the expected numeric repository/workflow IDs, canonical path, event,
+  run ID and attempt, PR association, exact current head/base/merge and API job
+  conclusions for that attempt. Paginate, reject ambiguous associations and
+  reject mismatches, missing/duplicate jobs, stale attempts or changed refs.
+  Require the reported tested merge object to match the current PR merge object
+  and verify its parents and the reviewed worker control manifest using GitHub
+  read APIs. Do not use current head as a stand-in for the tested merge. Verify
+  on a canary that GitHub metadata exposes these bindings, including fork
+  associations and superseded attempts. If any authoritative field is missing
+  or ambiguous, publish no success. Job names alone are never authoritative.
+- Use only evaluator, impact policy and control manifest from the publisher's
+  protected-main commit. Suggested paths are
+  `tools/readiness/contribution_publish.py`,
+  `tools/readiness/contribution_gate.py`, `tools/readiness/impact.py` and
+  `tools/readiness/contribution_controls.json`. Compute impact from the exact
+  base-to-tested-merge path diff with rename pairs/deletions included.
+  Incomplete diff or unrecognised classification denies success. Unknown file
+  paths retain the existing conservative runtime classification. The trusted
+  manifest pins the worker workflow blob and the control closure (CI launchers,
+  job-result generation, test inventory/collector configuration, fixtures and
+  dependency manifests that can change what a green job means). Reject changes
+  to those inputs until the owner enrolls exact reviewed bytes. Define and test
+  the closure during implementation. A test-driver change may still run in the
+  development lane before enrollment. Test execution remains scoped evidence,
+  not proof that arbitrary application code is harmless.
+- The publisher runs on a fresh hosted runner. Its ordinary token has only
+  required read scopes. App credentials live only in a dedicated environment
+  whose allowed deployment ref is protected main, with no PR refs or bypass.
+  Give the App Checks write on Atlas alone and use short-lived installation
+  tokens. Fetch only API metadata and blobs as data. The publisher never
+  checks out PR code, runs candidate scripts, consumes artifacts/caches from
+  workers, interpolates event text as executable code, or shares a workspace
+  with worker jobs. Verify repository, ref and protected environment policy
+  before releasing credentials. Use no `pull_request_target` execution path.
+- Publish on the exact merge SHA accepted by GitHub for the required context.
+  Confirm that binding on a canary, including base movement and fork PRs.
+  Serialize publication per PR without cancelling an in-flight publisher and
+  recheck current PR and attempt immediately before writing. Update one logical
+  App check per revision and never let stale events post success or overwrite
+  a newer decision. Mark the current attempt pending on start and require
+  confirmation of the latest completed run before owner promotion because
+  asynchronous event delivery can delay a same-SHA pending update. Explicitly fail on any mandated lane other than success.
+  Accept skipped only for lanes known inapplicable from the independently
+  computed scope. Do not trust worker-declared impact as authority.
+
+### Guard and later activation
+
+The installed `FPA-GITHUB-01-local/startup04_development_pre_push.py` already
+checks exact workflow blobs by path throughout outgoing history. No hook code
+change is required. After implementation and separate owner approval, update
+only `approved_workflow_blobs` in the installed
+`startup04-development-guard-policy.json`: retain the existing Contribution
+blob `94e00c0123034792975b6cda488f06fb5e18d4bf` for history, add the exact
+reviewed replacement for that path, and add one exact blob each for the new
+publisher and manual targeted workflow paths. Leave STARTUP-04 and all other
+policy fields unchanged. Hash candidate blobs only after implementation.
+The protected manifest is the server-side evaluation control for forks,
+independent of those local pins.
+
+Activation needs separate approval for workflow blobs, control manifest,
+App install and key environment, and required-check source change from 15368
+to the new App ID. Stage with a diagnostic publisher context and a protected
+canary branch, confirm merge SHA and expected-source enforcement, then switch
+the production check source without an unprotected interval. Keep strict
+freshness, administrator enforcement, review requirements and G-01–G-06.
+For later worker changes, pre-enroll the exact new control blobs through a
+separately reviewed protected-main policy update tested by the current worker.
+Keep publisher-only policy files out of the worker control closure unless the
+worker consumes them. Then validate the new worker through the enrolled manifest.
+Stop promotion if exact binding or atomic protection update cannot be
+demonstrated. Rollback holds merges and disables publication/key access,
+retains historical blob pins, then restores the previously approved workflow
+and source enforcement via reviewed changes only.
+
+### Required negative verification
+
+Use synthetic metadata locally, then proof on a protected test branch before
+activation: same-name success from Actions/manual workflow; edited workflow,
+evaluator, classifier, runner, collection or fixture; replay of an older
+success, duplicate runs/jobs and cross-repository events; changed head/base or
+merge parents; missing fork association, malformed or truncated API responses
+and unavailable GitHub; failure, cancellation, timeout, neutral or unexpected
+skip in each mandatory lane; omitted jobs and unknown impact; untrusted
+artifact/input and PR inability to access publisher credentials. Positives
+must include only the precisely inapplicable skips plus current same-repo and
+fork merge revisions with all mandatory lanes green. Verify protected branches
+reject lookalike contexts even when GitHub Actions reports success.
+
+Official references: [GitHub secure use](https://docs.github.com/en/actions/reference/security/secure-use),
+[workflow events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run),
+[protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches),
+[Checks API](https://docs.github.com/en/rest/checks/runs),
+[environment protections](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments),
+[required workflow availability](https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-workflows-to-pass-before-merging).
+
 ## FPA-PARALLEL-ENGINEERING-02 — approved implementation, 7 December 2026
 
 This supersedes the implementation holds in the historical assessment below only
