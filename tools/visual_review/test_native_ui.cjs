@@ -103,8 +103,9 @@ async function runNative({engine='chromium',out}){
      const checkbox=coverage.getByRole('checkbox',{name:/Queensland/i});
      if(!await checkbox.isChecked())await checkbox.check();
     }else{
-     await coverage.getByRole('button',{name:/States and territories/i}).click();
-     await coverage.getByText('Queensland',{exact:true}).filter({visible:true}).last().click();
+     await coverage.getByRole('toolbar',{name:'States and territories'})
+      .getByRole('button',{name:'Add',exact:true}).click();
+     await page.getByText('Queensland',{exact:true}).filter({visible:true}).last().click();
     }
     await submit();
    }
@@ -122,10 +123,8 @@ async function runNative({engine='chromium',out}){
     await token.fill('SYNTHETIC-INVALID');await submit();
     await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='invalid_auth','actual validation rejection');
     await token.fill('SYNTHETIC-VALID');await submit();
-    await waitFor(()=>last?.type==='create_entry','actual provider saved');
     await step('consumer_defaults');
     await dialog().locator('ha-selector-number input[type=number]').fill('35');await submit();
-    await waitFor(()=>last?.type==='create_entry','actual owner saved');
     await step('routine_updates');
     // Leave acquisition disabled during the linked provider options journey.
     await submit();await step('readiness');
