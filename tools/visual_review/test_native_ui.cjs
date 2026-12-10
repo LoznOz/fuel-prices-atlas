@@ -149,7 +149,9 @@ async function runNative({engine='chromium',out}){
     await configureOwner();
     await dialog().getByText('Dedicated FPA interface',{exact:true}).last().click();await step('interface');
     const toggle=dialog().getByRole('checkbox',{name:'Show the dedicated FPA interface'});
-    await toggle.setChecked(enabled);
+    // HA's checked icon overlays the internal input. Use its keyboard control.
+    if(await toggle.isChecked()!==enabled)await toggle.press('Space');
+    await waitFor(async()=>await toggle.isChecked()===enabled,'interface checkbox changed');
     await submit();await waitFor(()=>last?.type==='create_entry','actual interface setting saved');await finish();
    }
    await enableInterface(false);
