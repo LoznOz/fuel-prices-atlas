@@ -1,5 +1,263 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## FPA-BETA-ONBOARDING-01 — approved consolidated candidate, 8 December 2026
+
+Baseline is verified Draft PR #6 at `4aefb4e260adce6f3f0b426ddb2a95aff7b41333`.
+Published b5 `3e456db2e8389cba495298286f67b830837ce432` remains the operational
+reference. PR #6 remains intact; the additive `codex/fpa-beta-onboarding-01`
+checkpoint branch starts at that exact pin, without history rewriting. Reuse
+its 1,209 tests/21 subtests, independent library 883 tests/88 imports and genuine
+Linux Chromium/WebKit journeys only where subsequent changes leave them applicable.
+Complete library provenance and all provider/accounting/privacy safeguards remain.
+
+### Priority dependency — FPA-ARCH-UNITS-01
+
+Owner instruction, 8 December: international currency, fuel quantity/volume,
+price-scale and distance independence is an existing requirement. It precedes
+final BETA-06 and BETA-05 acceptance. Continue existing checkpoints; no restart,
+overview redraft, overseas provider or conversion infrastructure expansion.
+
+Impact recorded before correction: shared measurement/basis validation and
+comparisons, HA-owned native sensor/presentation boundaries, panel price/distance/
+radius display, user measurement preferences, explicit stored/history contracts
+and documentation. Preserve Australian numeric values, ranking, km calculations,
+entity/unique IDs, `AUD/L` measurement series and existing `radius_km`/`distance_km`
+attributes. No FX conversion, incompatible currency comparison, schema migration
+or history reinterpretation. A material measurement-contract migration needs a
+specific owner decision before implementation.
+
+Reviewed authority: product vision section 7 explicitly preserves provider-native
+units, explicit canonical quantities and independent display units; C-018/C-060
+establish kilometre straight-line calculations; C-266 requires exact scale,
+currency and quantity evidence. Canonical `PriceBasis`/provenance and exact queries
+already represent non-Australian bases and reject incompatible selections.
+Australian adapter declarations are legitimate, not generic defaults to remove.
+Confirmed presentation assumptions: the dedicated panel accepts only AUD/L,
+uses a fixed Australian dollar label and always renders kilometre distances;
+native monitor sensors assign AUD/L globally. Kilometre field names alone are
+not a conformance defect: their explicit canonical meaning and existing attributes
+must remain compatible. Generic cached ordering and HA row projections need
+explicit basis-boundary review before future measurements can be accepted.
+
+Verification scope: exact synthetic AUD/L, USD per US gallon and GBP/pence per
+litre; explicit US versus imperial gallon distinctions; same-currency volume
+conversion and scale without display rounding in ranking; mixed/unknown currency
+or quantity rejection; metric/imperial distance presentation independent of price;
+native unit/state/attribute/identity and Recorder contract preservation. Reuse
+unchanged acquisition/accounting/lifecycle evidence. Expanded affected regressions,
+complete library provenance and independent native verification precede candidate
+acceptance. Original pending native administration draft is retained unwired while
+this priority correction proceeds.
+
+Measurement integration checkpoint: runtime `db55e8956d8a389c1331999c07e720eab5733a70`
+and Linux verification commit `795c986fb951bc50bfa6123c138872a30cf458f9` have
+identical runtime bytes. [Private native run 48521361491](https://github.com/LoznOz/fuel-prices-atlas-lib/actions/runs/48521361491)
+passed 908 tests and 89 isolated imports. Atlas bundles the complete 84 Core and
+eight SDK files from committed objects and matches their manifest hashes.
+
+Retained Australian source bodies rebuild typed bases at their admission
+boundaries. FuelCheck and VIC carry their existing observation bases. QLD, WA
+and NT declare the basis of their existing evidenced scale. Atlas excludes
+missing or incompatible bases before cached ranking and monitoring, including
+future prices. Existing Australian price entities and favourite history accept
+only AUD/L. The shared library retains its historical homogeneous-caller API
+for external unannotated projections. Atlas does not rely on that fallback.
+
+The real Core authored-cache comparison with published b5 matched 154 eligible
+rows and four usable price entities exactly, including states, entity/unique IDs,
+units, state class and all attributes. Both runs retained 75 checked original
+body/journal files byte for byte and attempted zero provider sessions. The
+comparison exercises NSW/ACT-side, Tasmania, VIC and NT projections with the
+existing synthetic storage and provisioning seams. Separate affected tests cover
+FuelWatch and incompatible prices; it is not a physical or production database
+migration test. Existing `AUD/L` measurement series and the kilometre meanings of
+`distance_km` and `radius_km` are stable. HA requires consistent comparable values
+for recorded statistics. See [sensor guidance](https://contributors.home-assistant.io/core/entities/sensor/)
+and [long-term statistics](https://www.home-assistant.io/docs/configuration/long-term-statistics/).
+
+Panel presentation follows HA length units for distance and radius summaries.
+Radius input and stored kilometre values keep their existing contract. Synthetic
+AUD/L, USD/US gal, GBP/L displayed as British pence, and ambiguous gallon cases
+passed in Chromium and WebKit. There are no overseas providers or foreign HA
+entities. Independent Linux library plus local 169 affected Atlas tests and six
+frontend profiles per browser passed. The remaining onboarding integration and
+full candidate verification retain their checkpoints. The native administration
+working draft remains unwired and unverified.
+
+### Checkpoint A — impact and user journey
+
+Impact recorded before implementation: HA configuration/options/subentry flows,
+provider-status presentation, acquisition consent and existing scheduler wiring,
+monitor administration, optional panel registration, portable settings entry points,
+translations/Help, public documentation and synthetic native journeys. Acquisition,
+credentials, lifecycle, persistence and identities require expanded affected tests;
+UI-only checks cannot establish these properties. No live requests, operational
+changes, main merge, release/version advance or intermediate installation ZIP.
+ED-31/32 acquisition/storage assessment is read-only: no changed retention,
+provider conditions, fixed schedules or request-limit policies.
+
+The retained tester feedback in FPA-OVERVIEW-01 sections 7/9 identifies unclear
+purpose, excessive documentation, opaque code organisation, persistent-storage
+questions and preference for native HA sensors. This task's BETA-02–06 requirements
+are the current implementation authority. Approved Overview Revision 6, supplied by the owner on 8 December, supersedes
+Revision 5. Its exact source SHA-256 is
+`cf73bbe33bd7bdf95cec0c4aa415747a4c469a25288ae6d87899f8b95e1c82a3`.
+Use it as the product/editorial reference; qualify implementation-specific claims
+against this verified candidate. Preserve the supplied reference unchanged.
+
+| Journey | Baseline behaviour | Required candidate behaviour |
+| --- | --- | --- |
+| Install/configure | Native Add FPA → country → one jurisdiction → connection guidance → credentials save; add FPA again, repeat country/region → access confirmation → fuel/radius. | One guided native journey; choose coverage, save each required independent connection, select preferences once and continue without repeating Add/country. Shared NSW/ACT/TAS uses one connection. |
+| First prices | Saving is local only; source-use review and Routine updates enablement are separate; panel exposes more operational status. | Explain source conditions and defaults, collect explicit acquisition authority, reuse charged scheduler acquisition, show honest validation/progress/readiness and native sensors without opening panel. Saving alone never implies authentication. |
+| Provider administration | Independent provider options include all routine/recovery controls together; coverage and acquisition meaning can be confused. | Independent pause/resume retains credentials/evidence/prices; factual status and optional Advanced settings, preserving provider-specific limits/timing and guarded recovery. |
+| Consumer administration | Preferences and saved places are native; favourites/area/extrema/history/portable backup are primarily panel routes. | Native menus/actions reuse existing authoritative monitor/settings/restore functions; dedicated panel remains complementary and independently optional. |
+
+Native mechanisms: ConfigFlow for connection creation and supported follow-on flows;
+reconfigure for existing connection data, reauth for expired/revoked credentials;
+OptionsFlow for behaviour/preferences; existing saved-location subentries for places;
+authenticated native actions/options for monitor/history/portable settings; native
+diagnostics and Repairs retain their established roles. Use genuine progress tasks,
+not success before usable data. Match APIs to installed Core 2026.12.0 and retain
+minimum-version compatibility or report a specific unsupported requirement.
+Official references reviewed: [config flow](https://contributors.home-assistant.io/core/integrations/config-flow/),
+[options flow](https://contributors.home-assistant.io/core/integrations/options-flow/),
+[progress](https://contributors.home-assistant.io/core/integrations/flow-steps/).
+
+HA owns entries, credentials, owner/admin permissions, consent presentation,
+lifecycle, entities, storage wiring and UI. Reusable domain/provider decisions remain
+library-owned. Do not duplicate stores, sensors, acquisition paths or settings.
+New native entry points call existing functions with the same checks. Preserve all
+entry/resource identities and upgrade history. Material contract or policy changes
+require a specific owner decision before implementation.
+
+Verification plan: focused flow/schema/status/monitor/panel/settings tests during
+changes; expanded offline concurrency/cancellation/restart/accounting/failure cases
+where touched; existing Linux native Contribution checks at consolidation. Extend
+genuine desktop AND independently initialised phone setup with synthetic credential
+and credential-free providers, shared coverage, NT progress, authority/cancellation,
+first native sensor values, pause/resume, panel off/restart, both backup entry points,
+upgrade identities and nonadmin/security boundaries. Keep b5 and Dev76 unchanged;
+new candidate review binds intended public version plus exact commit/date/status.
+Do not expand Windows native dependency or local Linux infrastructure scope.
+
+Native administration slice C1: optional panel implemented in the existing owner
+options and registration boundary. Default remains enabled; false removes only
+the panel. Shared routes/runtime remain independent. Malformed/duplicate owner
+preferences fail closed for panel exposure without stopping acquisition. Fourteen
+focused offline cases pass (toggle/idempotence, saved-disabled startup projection,
+strict input, provider-entry isolation and retained runtime/settings). These are
+component tests, not a complete restart/native-browser acceptance claim. Full
+native restart/permission/upgrade verification remains due at consolidation.
+
+#### BETA-06 portable backup entry point decision (10 December 2026)
+
+The native options draft remains unwired. Its empty browser input creates a
+valid-looking but incomplete YAML export, and its restore discards the
+browser fields returned by the shared restore planner. The private restore
+journal deliberately covers only installation settings. Startup replay cannot
+restore browser data. Each browser stores its own preferences using keys scoped
+to the HA server and signed-in user.
+
+The [HA flow guidance](https://contributors.home-assistant.io/core/integrations/flow-steps/)
+documents forms, menus and external steps. Forms submit declared fields. The
+Core frontend owns the selector registry and custom flow preview allow-list.
+File and text fields can carry YAML but cannot capture or apply another
+component's browser preferences. A standard HA system backup has a different
+scope and cannot substitute for portable FPA YAML.
+
+Recommended decision: allow HA Settings to launch a separate administrator-only
+backup screen within HA, even when the optional FPA panel is disabled. The
+[documented custom panel mechanism](https://contributors.home-assistant.io/frontend/custom-ui/panel/)
+can provide the same authenticated HA frontend context and no sidebar entry.
+Both entry points should use one browser backup component and the existing API,
+YAML v1/v2 validator, preview fingerprint, server journal and recovery. Keep the
+existing storage keys, no new persistence, no payloads in URLs, and enforce
+authorization at the API on every operation. Verify the Settings link on supported
+HA and Companion clients. This would add a custom frontend surface to the native
+journey, so obtain owner agreement on that boundary before implementation.
+
+Alternatives: a strictly stock native-flow implementation needs an upstream HA
+frontend extension; meanwhile full backup remains in the optional FPA panel.
+A labelled server-only native export and restore changes scope and cannot be
+called equivalent; representing missing preferences as real defaults risks
+overwriting the destination browser. Server-side browser preference storage
+requires a migration, device identity and revised privacy/retention contracts.
+Neither alternative is recommended for BETA-06.
+
+Owner approved the Settings-launched backup screen on 10 December, including
+operation without the dedicated interface. The implementation registers an
+admin-only HA custom panel without a sidebar title and links from the owner
+options result. It uses the same browser component and API from both routes.
+It keeps the existing YAML v1/v2 validation, data exclusions, storage keys,
+preview fingerprint and recovery journal. It distinguishes unreadable browser
+preferences, failed browser writes after confirmed HA completion, and unconfirmed
+server outcomes. The administration draft remains unwired pending verification.
+
+Potential Core inclusion: the browser-owned preference scope and the portable
+settings contract can remain independent of the frontend route. The custom
+screen uses HA's existing panel contract, but integration-owned JavaScript and
+the private ConfigEntries flush already used by restore would require upstream
+maintainer review. Check whether a first-party frontend surface and supported
+durable config-entry write can be provided before proposing Core inclusion.
+This checkpoint changes neither the recovery journal nor its persistence APIs.
+
+Verification on Windows: 37 affected tests passed, including existing YAML,
+permissions, lifecycle and disposable HA store recovery tests. Chromium and
+WebKit each passed the shared component through the dedicated desktop and
+Settings phone paths using synthetic HA transport, with profile isolation,
+failed browser writes, rollback and retry. The Linux native journey still requires
+evidence. Physical HAOS and Companion acceptance remain distinct.
+
+The first Linux Contribution run (48536777756) stopped before frontend tests.
+Forty-one identity checks shared a projection fixture that omitted the explicit
+Australian price basis. The fixture now projects its source row's basis and
+asserts that it is Australian. No production code or measurement pins changed.
+All 98 cases across the three affected identity suites passed locally afterward.
+
+Run 48538359986 passed all 1,281 runtime cases and 21 subtests, then saved the
+provider and Fuel Search entry using the real HA frontend with zero provider
+dispatches observed during owner setup. It exposed an onboarding compatibility
+issue in the pinned HA frontend (20261125.4). The frontend passes both a handler
+and a continuation ID when chaining into Options Flow, and gives the handler
+priority, opening ordinary owner options. The verification driver now records
+that outcome and continues checking backup from the saved entry through normal
+Settings navigation. The automated onboarding gate remains failed when the
+continuation is not verified. No runtime onboarding workaround was introduced.
+
+Onboarding slice B1: one country/coverage form groups shared FuelCheck coverage;
+missing independent connections are saved once, then supported Core follow-on
+flows continue to shared preferences and each provider's existing update options.
+Existing provider schemas/identities are verified, duplicates/corruption held and
+no credentials cross the continuation boundary. Source-use review and accounted
+acquisition remain authoritative; no standalone validation/download is added.
+Native readiness reuses the existing issue classifier, bounded loaded projections
+in the executor and actual HA price-entity state. Active pending reservations are
+not classified as errors. Current local affected verification: 62 cases pass;
+existing notification/lifecycle evidence reused where source is unchanged. Prior
+fixture/wording witness failures remain retained. Genuine native multi-provider,
+independent phone, first-price and lifecycle acceptance are still outstanding.
+Official minimum Core 2026.11.3 source supports async_on_create_entry/next_flow;
+matching Core 2026.12.0 drives the existing Linux frontend checks.
+
+Provider-control slice B2: native Advanced sections flatten into the unchanged
+operational schema before the existing provider-specific options handlers. Approved
+labels and local-limit explanation are updated; FuelWatch keeps its fixed schedule
+and no interval fields. First-save ceilings, later restrictions, consent, accounting
+and retention are unchanged. Eighteen focused cases cover saved/default roundtrip,
+strict section boundaries and actual pause submissions across all five connections;
+75 affected cases passed before adding those five submission cases. Original
+provider tests retain their semantic defaults/bounds checks for the new form shape.
+Native visual/keyboard and expanded active-operation/upgrade checks remain due.
+
+Recoverable local checkpoints: A `d4b1e32`, C1 `92b74c0`, B1 `5aa5d14`.
+No source rewrite; shared library runtime remains the exact PR #6 bundle.
+
+Checkpoint state: A source/journey/impact review recorded; B/C implementation and
+D assessment in progress; E final editorial consolidation uses the supplied approved Overview Revision 6.
+Exact baseline is above; subsequent recoverable commits and evidence belong here.
+Next activity: implement native onboarding continuation against existing connection,
+review, routine scheduler and consumer preference boundaries; focused synthetic tests.
+
 ## FPA-PARALLEL-ENGINEERING-02 — approved implementation, 7 December 2026
 
 This supersedes the implementation holds in the historical assessment below only

@@ -99,7 +99,7 @@ def access_summary(flow,code):
         if available=='unavailable' else
         'Set up the registered provider through the native connection flow. '
         'Credential validation is a real charged request and requires separately authorised acquisition. '
-        'After saving the connection, add FPA again to finish shared consumer preferences. '
+        'After saving the connection, continue to fuel-search preferences. '
         'Owner options can review cached evidence without credentials.'
         if available=='setup_required' else
         'This development preview uses cached evidence or labelled synthetic demonstration data. '
@@ -111,7 +111,7 @@ def access_summary(flow,code):
     if KEY in flow.hass.data and available in ('setup_required','configured'):
         guidance=('Save your credentials using masked Home Assistant fields. Setup does not send an API or OAuth request. '
             'Acquisition stays disabled until an explicit finite provider grant and enable switch are configured. '
-            'After saving a connection, add FPA again to finish fuel, radius and fixed Home preferences. '
+            'After saving, continue to fuel, radius and fixed Home preferences. '
             'Live pump price & availability are not confirmed.')
         if available=='configured':
             guidance=('Credentials are saved; no live validation is asserted. Continue to choose fuel, radius and fixed Home. '
@@ -151,19 +151,106 @@ async def begin(flow,*,add=False,entry=None):
     return await jurisdiction_step(flow) if flow._consumer_add else await country_step(flow)
 
 
+async def resume_setup(flow, data):
+    """Resume after a native provider save, without repeating country/coverage."""
+    if (type(data) is not dict or set(data) != {
+            'connection_entry_id', 'country', 'jurisdiction', 'coverage'}
+            or type(data['connection_entry_id']) is not str
+            or type(data['country']) is not str
+            or type(data['jurisdiction']) is not str
+            or data['country'] not in model.COUNTRIES
+            or data['jurisdiction'] not in model.JURISDICTIONS
+            or type(data['coverage']) is not list or not data['coverage']
+            or any(type(code) is not str or code not in supported_coverage(flow)
+                   for code in data['coverage'])
+            or len(set(data['coverage'])) != len(data['coverage'])
+            or data['jurisdiction'] not in data['coverage']):
+        return flow.async_abort(reason='unsupported_schema')
+    entry = flow.hass.config_entries.async_get_entry(data['connection_entry_id'])
+    definition = runtime(flow.hass).definition(entry.data.get('service')) if entry else None
+    if (entry is None or entry.data.get('kind') != 'provider' or definition is None
+            or data['jurisdiction'] not in definition.regions):
+        return flow.async_abort(reason='no_approved_providers')
+    initial = await begin(flow)
+    if initial['type'] == 'abort':
+        return initial
+    previous = flow._consumer_previous
+    if previous is not None and previous.country != data['country']:
+        return flow.async_abort(reason='unsupported_country')
+    flow._consumer_country = data['country']
+    flow._consumer_jurisdiction = data['jurisdiction']
+    flow._consumer_add = previous is not None
+    flow._onboarding_connection = entry.entry_id
+    flow._onboarding_coverage = tuple(data['coverage'])
+    return await plan_connections(flow)
+
+
+def supported_coverage(flow):
+    from .provider_onboarding import catalog
+    return {code for item in catalog(runtime(flow.hass).definitions)
+            for code in item['regions'] if code in model.JURISDICTIONS}
+
+
+async def plan_connections(flow):
+    """Save each independent connection once; shared coverage reuses its entry."""
+    definitions = runtime(flow.hass).definitions
+    entries = flow.hass.config_entries.async_entries(DOMAIN)
+    for code in flow._onboarding_coverage:
+        matching = [d for d in definitions if code in d.regions]
+        if len(matching) != 1:
+            return flow.async_abort(reason='no_approved_providers')
+        definition = matching[0]
+        configured = [e for e in entries if e.data.get('kind') == 'provider'
+                      and e.data.get('service') == definition.service]
+        if len(configured) > 1:
+            return flow.async_abort(reason='duplicate_connections')
+        if configured:
+            from .resource_schema import connection, SchemaError
+            try:
+                connection(configured[0].data)
+            except SchemaError:
+                return flow.async_abort(reason='unsupported_schema')
+        if not configured:
+            flow._consumer_jurisdiction = code
+            flow._onboarding_credentials = True
+            regions = [r for r in flow._onboarding_coverage if r in definition.regions]
+            return await flow.async_step_provider({'regions': regions})
+    flow._consumer_jurisdiction = flow._onboarding_coverage[0]
+    if flow._consumer_previous is not None:
+        value = flow._consumer_previous
+        for code in flow._onboarding_coverage:
+            value = model.add_jurisdiction(value, code)
+        return await finish(flow, value)
+    return await defaults_step(flow)
+
+
 @observe('country_step')
-async def country_step(flow,user_input=None):
-    errors={}
+async def country_step(flow, user_input=None):
+    errors = {}
+    supported = supported_coverage(flow)
     if user_input is not None:
-        if (not isinstance(user_input,dict) or set(user_input)!={'country'} or
-            type(user_input['country']) is not str or user_input['country'] not in model.COUNTRIES):
-            errors['base']='unsupported_country'
+        if (type(user_input) is not dict or set(user_input) != {'country', 'jurisdictions'}
+                or type(user_input['country']) is not str
+                or user_input['country'] not in model.COUNTRIES
+                or type(user_input['jurisdictions']) is not list
+                or not user_input['jurisdictions']
+                or any(type(code) is not str or code not in supported
+                       for code in user_input['jurisdictions'])
+                or len(set(user_input['jurisdictions'])) != len(user_input['jurisdictions'])):
+            errors['base'] = 'invalid_coverage'
         else:
-            flow._consumer_country=user_input['country']
-            return await jurisdiction_step(flow)
-    suggested=flow._consumer_country or model.country_suggestion(flow.hass.config.country)
-    return flow.async_show_form(step_id='consumer_country',errors=errors,
-        data_schema=vol.Schema({required('country',suggested):choice(model.COUNTRIES)}))
+            flow._consumer_country = user_input['country']
+            flow._onboarding_coverage = tuple(user_input['jurisdictions'])
+            return await plan_connections(flow)
+    suggested = flow._consumer_country or model.country_suggestion(flow.hass.config.country)
+    previous = flow._consumer_previous
+    selected = [code for code in previous.jurisdictions if code in supported] if previous else []
+    return flow.async_show_form(step_id='consumer_country', errors=errors,
+        data_schema=vol.Schema({required('country', suggested): choice(model.COUNTRIES),
+            required('jurisdictions', selected): selector.SelectSelector(
+                selector.SelectSelectorConfig(multiple=True,
+                    options=[selector.SelectOptionDict(value=code, label=model.JURISDICTIONS[code])
+                             for code in model.JURISDICTIONS if code in supported]))}))
 
 
 @observe('jurisdiction_step')
@@ -205,9 +292,7 @@ async def access_step(flow,user_input=None):
     if status=='setup_required':
         return flow.async_show_menu(step_id='consumer_connection',description_placeholders=summary,
             menu_options=['consumer_connect','consumer_jurisdiction','help'])
-    if user_input is not None:return await continue_access(flow)
-    return flow.async_show_form(step_id='consumer_access_ready',data_schema=vol.Schema({}),
-        description_placeholders=summary)
+    return await continue_access(flow)
 
 
 @observe('preview_step')
@@ -281,7 +366,8 @@ def preferences(flow,home):
     previous=flow._consumer_previous
     jurisdictions=previous.jurisdictions if previous else ()
     code=flow._consumer_jurisdiction
-    if code not in jurisdictions:jurisdictions=(*jurisdictions,code)
+    for selected in getattr(flow, '_onboarding_coverage', (code,)):
+        if selected not in jurisdictions:jurisdictions=(*jurisdictions,selected)
     return model.Preferences(flow._consumer_country,code,jurisdictions,
         flow._consumer_fuel,flow._consumer_radius,home)
 
@@ -346,7 +432,13 @@ class ConsumerFlowMixin:
     async def async_step_consumer_preview(self,user_input=None):return await preview_step(self,user_input)
     async def async_step_consumer_defaults(self,user_input=None):return await defaults_step(self,user_input)
     async def async_step_consumer_home(self,user_input=None):return await home_step(self,user_input)
-    async def async_step_preferences(self,user_input=None):return await begin(self)
+    async def async_step_preferences(self,user_input=None):
+        initial = await begin(self)
+        if initial['type'] == 'abort' or self._consumer_previous is None:
+            return initial
+        self._consumer_country = self._consumer_previous.country
+        self._consumer_jurisdiction = self._consumer_previous.initial_jurisdiction
+        return await defaults_step(self)
     async def async_step_add_jurisdiction(self,user_input=None):return await begin(self,add=True)
     async def async_step_help(self,user_input=None):
         if user_input is not None:return await self.async_step_init()

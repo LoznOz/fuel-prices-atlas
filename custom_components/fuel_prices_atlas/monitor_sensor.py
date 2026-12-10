@@ -4,6 +4,7 @@ from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers import entity_registry as er
 from .const import DOMAIN
+from .price_measurement import AU_PRICE_UNIT, australian_row
 from .monitoring import KEY
 
 TEMPORAL_CLASSES=('current','daily_locked','delayed_24h','delayed')
@@ -19,7 +20,7 @@ def statistics_unique_id(resource_id, item, rank):
 class MonitorPrice(CoordinatorEntity,SensorEntity):
     _attr_should_poll=False
     _attr_has_entity_name=True
-    _attr_native_unit_of_measurement='AUD/L'
+    _attr_native_unit_of_measurement=AU_PRICE_UNIT
     _attr_suggested_display_precision=3
     _attr_state_class=SensorStateClass.MEASUREMENT
     _attr_icon='mdi:gas-station'
@@ -107,7 +108,8 @@ class MonitorPrice(CoordinatorEntity,SensorEntity):
                 geography=row.get('geographical_jurisdiction') or row.get('source_state') or row['provider']
                 if (row['canonical_fuel']!=fuel or (self.item_id!='combined' and temporal(row)!=self.item_id) or
                         area not in ('AU',geography)):row=None
-        return row if row is None or self.coordinator.permitted(row['provider'],**({'surface':'statistics'} if self.kind=='statistics' and self.item_id=='combined' else {})) else None
+        if not australian_row(row):return None
+        return row if self.coordinator.permitted(row['provider'],**({'surface':'statistics'} if self.kind=='statistics' and self.item_id=='combined' else {})) else None
 
     @property
     def available(self):

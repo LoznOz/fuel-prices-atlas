@@ -11,6 +11,7 @@ from . import provider_compliance as compliance
 from .navigation import destination
 from . import consumer_presentation as presentation
 from .core_bridge import core_module
+from .price_measurement import AU_BASIS, PriceBasis, basis_label
 from .nsw_consumer import Cache as BaseCache
 from .fuelcheck_consumer import MAXIMUM_AGE,DATA
 from .source_time_interpretation import source_projection
@@ -75,7 +76,7 @@ class Cache(BaseCache):
             from .price_quality import flags
             future = {}
             for row in rows:
-                if row.kind in s.FUTURE_PRICE_CALENDARS:
+                if row.basis == AU_BASIS and row.kind in s.FUTURE_PRICE_CALENDARS:
                     future.setdefault(row.canonical, []).append(row)
             self._future_rows = future
             self._row_cache.update(key=key,rows=rows,sources=(datasets,snapshots),prepared=self._prepared,
@@ -95,7 +96,7 @@ class Cache(BaseCache):
             for r in d.observations:
                 result.append(s.Row('TAS' if a.selector=='TAS' else 'NSW',r.source_domain,r.station_code,r.station_name,r.source_address,
                     r.location,r.native_product,self.family.adapter.canonical_for(r.native_product) if hasattr(self.family,'adapter') else core_module('adapters.fuelcheck_family').canonical_for(r.native_product),
-                    r.price,str(r.raw_amount),r.raw_source_time,None,a,'provisional',original=r,identity_metadata=dict(brand=metadata.get(r.station_code),source=a.body_sha256)))
+                    r.price,str(r.raw_amount),r.raw_source_time,None,a,'provisional',original=r,basis=r.basis,identity_metadata=dict(brand=metadata.get(r.station_code),source=a.body_sha256)))
         self._family_metadata=retained_metadata
         for _,snapshot in snapshots:
             if compliance.binding(snapshot.provider) is not None and self.compliance_reason(snapshot.provider,action='store'):continue
@@ -384,6 +385,9 @@ class Cache(BaseCache):
             if required is not None and not required(r):continue
             if fuel_availability(r)=='reported_unavailable' and mode!='archive':
                 excluded['fuel_reported_unavailable']+=1;continue
+            basis=getattr(r,'basis',None)
+            if type(basis) is not PriceBasis or basis != AU_BASIS:
+                excluded['incompatible_basis']+=1;continue
             if not enabled:excluded['profile_disabled']+=1;continue
             if r.provider in ('NSW','TAS'):
                 if mode=='archive':reason=None
@@ -474,7 +478,7 @@ class Cache(BaseCache):
             'directions':destination(r),
             **({'price_quality':dict(self._row_cache['quality'][id(r)])} if id(r) in self._row_cache.get('quality',{}) else {}),
             'source_state':r.provider if r.provider in ('NSW','TAS','VIC','NT') else None,
-            'provider':r.provider,'source_domain':r.source_domain,'price_exact':str(r.price),'price_basis':'AUD/L','distance_km':d,
+            'provider':r.provider,'source_domain':r.source_domain,'price_exact':str(r.price),'price_basis':basis_label(r.basis) if type(r.basis) is PriceBasis else None,'distance_km':d,
             'canonical_fuel':r.canonical,'native_fuel':r.native_product,'source_update_original':r.raw_source_time,
             'source_fuel_name':r.original.product.native_name if r.provider in ('QLD','VIC') else
                 r.original.candidate.product.native_name if r.provider=='NT' else r.native_product,

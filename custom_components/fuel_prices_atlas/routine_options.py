@@ -1,11 +1,34 @@
 """Native provider Options Flow; explicit enablement, no credential/grant fields."""
 import voluptuous as vol
+from homeassistant.data_entry_flow import section
 from . import provider_compliance as compliance
 from .fuelcheck_storage import StorageError
 from .routine_policy import KEY,OPTION,POLICIES,defaults,parse,estimates
 
 def provider(entry):
     return next((p for p,v in POLICIES.items() if v['service']==entry.data.get('service')),None)
+
+def native_input(p, value):
+    """Flatten a native Advanced section into the unchanged operational schema."""
+    if type(value) is not dict or 'advanced' not in value:
+        return value
+    outer = {'enabled', 'advanced'} | ({'price_minutes'} if p != 'WA' else set())
+    inner = {'rolling_limit', 'resume_after_review'} | ({'catalogue_hours'} if p != 'WA' else set())
+    if set(value) != outer or type(value['advanced']) is not dict or set(value['advanced']) != inner:
+        raise ValueError('invalid_routine_options')
+    return {key: item for key, item in value.items() if key != 'advanced'} | value['advanced']
+
+
+def advanced_fields(p, current):
+    fields = {}
+    if p != 'WA':
+        fields[vol.Required('catalogue_hours', default=current['catalogue_hours'])] = vol.All(
+            int, vol.Range(min=24, max=720))
+    fields[vol.Required('rolling_limit', default=current['rolling_limit'])] = vol.All(
+        int, vol.Range(min=1, max=POLICIES[p]['maximum_ceiling']))
+    fields[vol.Required('resume_after_review', default=current.get('resume_after_review', False))] = bool
+    return section(vol.Schema(fields), {'collapsed': True})
+
 
 async def step(flow,user_input=None):
     p=provider(flow.config_entry);host=flow.hass.data.get(KEY)
@@ -19,6 +42,7 @@ async def step(flow,user_input=None):
     current=parse(p,flow.config_entry.options.get(OPTION));errors={}
     if user_input is not None:
         try:
+            user_input = native_input(p, user_input)
             if type(user_input) is not dict or set(user_input)!={'enabled','price_minutes','catalogue_hours','rolling_limit','resume_after_review'}:
                 raise ValueError('invalid_routine_options')
             value=parse(p,{**{k:v for k,v in user_input.items() if k!='resume_after_review'},'version':1})
@@ -76,9 +100,7 @@ def routine_form(flow,current,errors,summary):
         data_schema=vol.Schema({
             vol.Required('enabled',default=current['enabled']):bool,
             vol.Required('price_minutes',default=current['price_minutes']):vol.All(int,vol.Range(min=POLICIES[p]['minimum_minutes'],max=1440)),
-            vol.Required('catalogue_hours',default=current['catalogue_hours']):vol.All(int,vol.Range(min=24,max=720)),
-            vol.Required('rolling_limit',default=current['rolling_limit']):vol.All(int,vol.Range(min=1,max=POLICIES[p]['maximum_ceiling'])),
-            vol.Required('resume_after_review',default=current.get('resume_after_review', False)):bool}))
+            vol.Required('advanced', default={}): advanced_fields(p, current)}))
 
 
 async def help_step(flow,user_input=None):

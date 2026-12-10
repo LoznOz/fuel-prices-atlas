@@ -2,7 +2,42 @@
 
 <a id="provider-setup-and-management-dev75"></a>
 
-## Provider setup and management
+## Guided native setup — unreleased candidate
+
+The candidate starts in **Settings → Devices & services → Add integration →
+Fuel Prices Atlas**. Choose Australia and the states or territories you need on
+one screen. FPA asks for each required provider connection once; NSW, ACT and
+Tasmania share one FuelCheck connection. Official access instructions accompany
+the provider's masked credential fields. FuelWatch requires no credentials.
+
+Continue directly to shared fuel and radius preferences, then review each
+connection's update controls and applicable source-use conditions. Saving access
+details makes no provider request and does not prove successful authentication.
+Updates require your explicit authority and the existing provider safeguards.
+Validation occurs through the same accounted acquisition used by normal updates;
+there is no separate unaccounted validation download.
+
+Each connection has its own **Automatic fuel-price updates** controls. Keep the
+provider defaults unless you need a supported adjustment. **Update fuel prices
+every** sets the price interval where supported. Expand **Advanced** for **Update
+fuel station information every**, **FPA request limit per 31 days**, or an existing
+reviewed recovery hold. FuelWatch retains its fixed daily schedule and has no
+interval fields. The FPA request limit is a local operational safeguard; it is not
+a measured provider account balance and cannot grant additional provider access.
+Pausing retains credentials, accounting and saved prices, which remain subject
+to their normal eligibility and expiry rules.
+
+**Provider status and setup progress** shows existing acquisition facts and the
+number of native fuel-price sensors with usable values. Refreshing it makes no
+provider request. Long initial acquisitions can continue in the background; a
+saved connection is not a claim that prices are already available. You can use
+native entities without opening the FPA panel. Source restrictions and expiry
+still apply to saved prices.
+
+The native desktop/independent-phone consolidation checks for this candidate
+remain in progress. Published v0.2.0b5 retains the following setup procedure.
+
+## Published v0.2.0b5 provider setup and management
 
 Open **Settings → Manage sources → API credentials & provider setup**.
 **Add a provider** selects the fuel-price country, then a registered provider and
@@ -58,6 +93,19 @@ individual issue. The count remains until the underlying condition resolves.
 These preferences are installation-wide private settings and do not authorise
 provider recovery. Station-change visibility preferences remain HA-user/browser
 scoped with a default 30 days and Off.
+
+## Optional dedicated interface — unreleased candidate
+
+The candidate adds **Settings → Devices & services → Fuel Prices Atlas →
+Fuel Search → Configure → Dedicated FPA interface**. Turn off **Show the dedicated
+FPA interface** to remove its sidebar destination. Enable it in the same place
+again at any time. The choice is saved in the existing Fuel Search entry and
+survives restart. Existing installations keep the interface enabled by default.
+
+This choice does not pause provider acquisition or remove native sensors,
+monitoring, dashboards, automations, settings or history. It does not change
+provider authorisation. Authenticated integration APIs remain available.
+Published v0.2.0b5 does not yet include this option.
 
 ## Main destinations
 

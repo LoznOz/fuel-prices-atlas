@@ -235,12 +235,14 @@ async def attach(hass,installation):
 async def options_step(flow,user_input=None):
     import voluptuous as vol
     from .routine_policy import KEY,OPTION,POLICIES,parse
+    from .routine_options import native_input, advanced_fields
     entry=flow.config_entry
     current=parse('WA',entry.options.get(OPTION))
     current['enabled']=current['enabled'] and entry.options.get(WA_ENABLE_OPTION) is True
     errors={}
     if user_input is not None:
         try:
+            user_input = native_input('WA', user_input)
             if type(user_input) is not dict or set(user_input)-{'enabled','price_minutes','rolling_limit','resume_after_review'}:
                 raise ValueError('invalid_routine_options')
             resume=user_input.get('resume_after_review',False)
@@ -271,5 +273,4 @@ async def options_step(flow,user_input=None):
     return flow.async_show_form(step_id='wa_dormant',errors=errors,
         description_placeholders={'permission_gap':PERMISSION_GAP,'estimate':explanation},
         data_schema=vol.Schema({vol.Required('enabled',default=current['enabled']):bool,
-            vol.Required('resume_after_review',default=current.get('resume_after_review', False)):bool,
-            vol.Required('rolling_limit',default=current['rolling_limit']):vol.All(int,vol.Range(min=1,max=POLICIES['WA']['maximum_ceiling']))}))
+            vol.Required('advanced', default={}): advanced_fields('WA', current)}))

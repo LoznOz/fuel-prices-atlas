@@ -237,6 +237,7 @@ async def _async_setup_entry(hass,entry):
 
 
 async def _owner_updated(hass, entry):
+    fuelcheck_view.register_panel(hass)
     from .nsw_consumer import DATA, settings
     from .fuelcheck_consumer import DATA as FAMILY_DATA, settings as family_settings
     family=hass.data.get(FAMILY_DATA)
@@ -299,6 +300,7 @@ async def async_unload_entry(hass, entry):
             from .development_snapshot import stop
             await stop(hass)
         if unloaded:
+            fuelcheck_view.remove_backup_panel(hass)
             _remove_panel_if_last_entry(hass, entry)
             from .nsw_consumer import DATA
             cache=hass.data.pop(DATA,None)

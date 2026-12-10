@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased — measurement conformance
+
+* Carry the admitted price basis into cached comparisons and reject missing or
+  incompatible bases before ranking, monitoring or recording a price. Australian
+  sensor values, `AUD/L` units, identities and kilometre attributes are preserved.
+* Respect the Home Assistant length unit for panel distance and radius summaries.
+  Kilometre entry fields, stored radii and geometry retain their existing meaning.
+  Panel price formatting uses the explicit basis and retains exact fractional digits.
+* Bundle the verified shared measurement library, including exact same-currency
+  volume conversion. Provider coverage remains Australian.
+
+## Unreleased — native onboarding and administration, 8 December 2026
+
+* Open the same portable YAML backup and restore workflow from Home Assistant
+  integration settings or the dedicated interface. The administrator backup
+  screen stays accessible with the fuel price panel disabled and creates no
+  sidebar item. Both paths preserve separate browser preferences and report
+  incomplete restores so the same file can be reviewed and safely retried.
+
+* Combine country and coverage selection, group NSW/ACT/TAS into one connection,
+  and continue through supported native provider, fuel-search and update-option
+  flows without repeating Add integration. Save access details without claiming
+  authentication or acquiring data; reuse existing explicit source-use review
+  and scheduler controls. Add native progress using existing issue classification
+  and actual HA price-entity readiness. Full native candidate verification pending.
+* Keep automatic update enablement prominent and place station-information
+  timing, the local 31-day request safeguard and reviewed recovery in a collapsed
+  native Advanced section. Preserve all existing provider defaults, schedules,
+  request limits and operational option schemas.
+* Add a reversible native owner option for the dedicated FPA sidebar interface.
+  Keep acquisition, native entities, monitors, settings and authenticated APIs
+  independent of panel visibility. Existing installations keep the panel enabled
+  unless explicitly disabled. Consolidated onboarding work remains in progress.
+
 ## Unreleased — approved engineering improvements, 7 December 2026
 
 * Reduce repeated validation signatures, NT JSON decoding, FuelCheck timestamp

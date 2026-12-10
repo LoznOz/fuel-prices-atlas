@@ -82,7 +82,7 @@ async def attach(hass, installation, existing):
 
 
 async def options_step(flow, user_input=None):
-    from .routine_options import accounting_summary, routine_form
+    from .routine_options import accounting_summary, routine_form, native_input
 
     entry = flow.config_entry
     host = flow.hass.data.get(KEY)
@@ -93,6 +93,7 @@ async def options_step(flow, user_input=None):
     errors = {}
     if user_input is not None:
         try:
+            user_input = native_input('NT', user_input)
             if type(user_input) is not dict or set(user_input) != (set(current) - {'version'}) | {'resume_after_review'}:
                 raise ValueError('invalid_routine_options')
             resume = user_input['resume_after_review']

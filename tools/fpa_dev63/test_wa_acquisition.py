@@ -217,7 +217,7 @@ def test_partial_coverage_and_private_statistics_do_not_claim_statewide_or_write
     assert consumer_presentation.search_state(domains, 0) == 'partial_coverage'
     assert consumer_presentation.search_state(domains, 1) == 'prices_available'
     row = {'provider': 'WA', 'source_domain': 'fuelwatch-metro', 'canonical_fuel': 'premium_diesel',
-           'price_exact': '1.799', 'effective_from': '2028-02-29T06:00:00+08:00'}
+           'price_basis': 'AUD/L', 'price_exact': '1.799', 'effective_from': '2028-02-29T06:00:00+08:00'}
     cache = SimpleNamespace(eligible_projected_rows=lambda **kwargs: [row])
     monitor = SimpleNamespace(_closed=False, owner_id='owner')
     monitor.hass = SimpleNamespace(data={monitoring.DATA: cache, wa_support.REVIEW_KEY: {
@@ -244,7 +244,7 @@ def test_held_wa_history_does_not_prune_existing_points():
 
 def test_area_monitor_previews_current_price_only_for_owner_without_sensor_publication():
     now = datetime.now(UTC)
-    row = {'provider':'WA', 'source_domain':'fuelwatch-metro', 'price_exact':'1.799',
+    row = {'provider':'WA', 'source_domain':'fuelwatch-metro', 'price_basis':'AUD/L','price_exact':'1.799',
            'effective_from':(now-timedelta(hours=1)).isoformat(),
            'effective_until':(now+timedelta(hours=23)).isoformat(), 'acquired_utc':now.isoformat()}
     cache = SimpleNamespace(host=SimpleNamespace(snapshots={'WA':object()}),
