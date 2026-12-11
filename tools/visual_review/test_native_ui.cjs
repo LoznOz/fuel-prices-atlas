@@ -327,8 +327,33 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null}){
     await select('Area monitor','Home');await submit();await step('native_area_edit');
     await dialog().locator('ha-selector-number input[type=number]').fill('36');
     await submit();await step('native_management');
+    await dialog().getByText('Favourites',{exact:true}).click();await step('native_favourites');
+    await submit();await step('native_favourite_search');
+    await nativeInput('text').fill('Synthetic station');await submit();await step('native_favourite_choose');
+    await select('Station','Synthetic station');await submit();await step('native_management');
+    await dialog().getByText('Price statistics',{exact:true}).click();await step('native_statistics');
+    await select('Coverage','Queensland');
+    const statisticsSwitch=dialog().getByRole('checkbox',{name:'Enable statistics sensors'});
+    if(!await statisticsSwitch.isChecked())await statisticsSwitch.press('Space');
+    await submit();await step('native_management');
     await cancel();
-    results.push({device,journey:'native Home monitor administration',outcome:'PASS'});
+    // The dedicated panel reads the same authoritative configuration that the
+    // native options flow just updated; it must not have a separate copy.
+    row=await entryRow('FPA — Fuel Search');last=null;
+    await row.getByRole('button',{name:'Configure',exact:true}).click();await step('init');
+    await dialog().getByText('Dedicated FPA interface',{exact:true}).last().click();await step('interface');
+    const interfaceToggle=dialog().getByRole('checkbox',{name:'Show the dedicated FPA interface'});
+    if(!await interfaceToggle.isChecked())await interfaceToggle.press('Space');
+    await submit();await waitFor(()=>last?.type==='create_entry','interface enabled for consistency check');await finish();
+    await page.goto(origin+'/fuel-prices-atlas');
+    const panel=page.locator('fuel-prices-atlas');
+    await panel.waitFor();
+    await panel.locator('a[href="#fpa-stats"]').click();
+    await waitFor(()=>panel.evaluate(element=>element.monitorData?.favourites?.some(item=>item.name==='Synthetic station')
+     && element.monitorData?.monitors?.some(item=>item.id==='home-default' && item.radius===36)
+     && element.monitorData?.statistics?.jurisdiction==='QLD' && element.monitorData.statistics.sensors===true),
+     'dedicated interface reads native monitor changes');
+    results.push({device,journey:'native favourites, Home monitor and statistics visible in dedicated interface',outcome:'PASS'});
    }
    if(includes('saved-place')){
     stage=device+' saved map place';row=await entryRow('FPA — Fuel Search');await row.getByRole('button',{name:'Menu',exact:true}).click();await row.locator('ha-dropdown-item[value="subentry_saved_location"]').click();await step('user');await dialog().getByText('Choose a point and radius on the map',{exact:true}).click();await step('map');await nativeInput('name').fill('SYNTHETIC '+device+' place');const map=dialog().getByRole('region',{name:'Map',exact:true});const point=dialog().locator('ha-selector-location input[type=number]');const previousPoint=await point.evaluateAll(nodes=>nodes.map(n=>n.value));await map.click({position:{x:120,y:100}});await waitFor(async()=>JSON.stringify(await point.evaluateAll(nodes=>nodes.map(n=>n.value)))!==JSON.stringify(previousPoint),'native map click updated selected point');await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-location.png')});await submit();await waitFor(()=>last?.type==='create_entry','actual saved place');await finish();results.push({device,journey:'native map selector and saved place',outcome:'PASS'});
