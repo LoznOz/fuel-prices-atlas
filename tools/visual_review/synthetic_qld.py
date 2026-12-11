@@ -6,6 +6,7 @@ request reservation, response accounting, validation and publication.
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 import json
+import logging
 from types import SimpleNamespace
 from yarl import URL
 
@@ -68,7 +69,13 @@ class SyntheticQLDSession:
             async def call(req, middleware=middleware, following=following):
                 return await middleware(req, following)
             handler = call
-        yield await handler(request)
+        try:
+            response = await handler(request)
+        except Exception:
+            logging.getLogger(__name__).exception('Synthetic QLD %s middleware failed', operation)
+            raise
+        logging.getLogger(__name__).info('Synthetic QLD %s response delivered', operation)
+        yield response
 
     def get(self, url, **kwargs):
         return self.request('GET', url, **kwargs)
