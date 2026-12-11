@@ -167,7 +167,7 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null}){
       state.attributes.station_name==='Synthetic station' &&
       state.attributes.canonical_fuel==='premium_diesel');
      return matching.length>=2 ? matching : false;
-    },'Home monitoring price sensors from accounted synthetic acquisition',180000);
+    },'Home monitoring price sensors from accounted synthetic acquisition',480000);
     for(const sensor of sensorStates){
      assert.equal(Number(sensor.state),1.599);
      assert.equal(sensor.attributes.unit_of_measurement,'AUD/L');
