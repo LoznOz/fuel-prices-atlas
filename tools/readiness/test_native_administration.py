@@ -55,3 +55,36 @@ async def test_native_access_rechecks_identity_and_lifecycle():
             await flow._native_context()
     finally:
         current_request.reset(token)
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('user', [
+    None, NS(id='a' * 32, is_active=False, is_admin=True),
+    NS(id='a' * 32, is_active=True, is_admin=False),
+])
+async def test_native_management_rejects_missing_or_unprivileged_user(user):
+    flow, coordinator, _ = flow_setup()
+    token = current_request.set({'hass_user': user})
+    try:
+        result = await flow.async_step_native_management()
+        assert result['type'] == 'abort'
+        assert result['reason'] == 'native_admin_required'
+        coordinator.mutate.assert_not_awaited()
+    finally:
+        current_request.reset(token)
+
+
+@pytest.mark.asyncio
+async def test_native_monitor_rejects_stale_revision():
+    flow, coordinator, user = flow_setup()
+    token = current_request.set({'hass_user': user})
+    try:
+        await flow.async_step_native_areas({'monitor': 'home-default'})
+        coordinator.mutate.side_effect = ValueError('monitor_configuration_changed')
+        result = await flow.async_step_native_area_edit({
+            'name': 'Home', 'origin': 'home', 'fuel': 'premium_diesel',
+            'radius': 42, 'action': 'save'})
+        assert result['type'] == 'abort'
+        assert result['reason'] == 'native_settings_changed'
+        assert coordinator.config['monitors'][0]['radius'] == 30
+    finally:
+        current_request.reset(token)
