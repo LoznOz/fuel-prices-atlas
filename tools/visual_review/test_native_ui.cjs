@@ -282,7 +282,7 @@ async function runNative({engine='chromium',out,journey='all'}){
    }
    const entries=await waitFor(async()=>{const value=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});return value.length===2&&value.every(e=>e.state==='loaded')?value:false;},'genuine saved entries loaded after native reconfiguration');
    const owner=entries.find(e=>e.title==='FPA — Fuel Search');assert(owner);const places=await readNative({type:'config_entries/subentries/list',entry_id:owner.entry_id});if(includes('saved-place'))assert(places.some(p=>p.title==='SYNTHETIC '+device+' place'));
-   await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-complete.png')});fs.writeFileSync(path.join(out,'native-'+engine+'-'+device+'-steps.json'),JSON.stringify(observed,null,2));console.log(JSON.stringify({native_ui:'PASS',engine,device,source_commit:revision,journeys:results.filter(r=>r.device===device),entries:entries.length,saved_places:places.length}));await context.close();page=null;
+   await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-complete.png')});fs.writeFileSync(path.join(out,'native-'+engine+'-'+device+'-steps.json'),JSON.stringify(observed,null,2));const deviceResults=results.filter(r=>r.device===device);console.log(JSON.stringify({native_ui:deviceResults.every(r=>r.outcome==='PASS')?'PASS':'INCOMPLETE',engine,device,source_commit:revision,journeys:deviceResults,entries:entries.length,saved_places:places.length}));await context.close();page=null;
   }
   const incomplete=results.filter(result=>result.outcome!=='PASS');
   if(incomplete.length){

@@ -26,6 +26,22 @@ def git(*args):
     return subprocess.check_output(["git", *args]).strip()
 
 
+def merge_parents(revision):
+    """Read the commit's own headers, including in a shallow checkout."""
+    raw = git("cat-file", "commit", revision)
+    header, separator, _ = raw.partition(b"\n\n")
+    if not separator:
+        raise ValueError("Invalid commit object")
+    parents = []
+    for line in header.splitlines():
+        if line.startswith(b"parent "):
+            value = line[7:].decode("ascii")
+            if not SHA.fullmatch(value):
+                raise ValueError("Invalid parent identity")
+            parents.append(value)
+    return parents
+
+
 def receipt(lane, env):
     revision = env["GITHUB_SHA"]
     if not SHA.fullmatch(revision) or git("rev-parse", "HEAD").decode() != revision:
@@ -41,7 +57,7 @@ def receipt(lane, env):
         workflow = ".github/workflows/targeted-native.yml"
     elif (env["GITHUB_EVENT_NAME"] != "pull_request"
           or not all(SHA.fullmatch(value or "") for value in (base, head))
-          or git("show", "-s", "--format=%P", revision).decode().split() != [base, head]):
+          or merge_parents(revision) != [base, head]):
         raise ValueError("The tested merge parents do not match the PR")
     hashes = {}
     for name in (*INPUTS, workflow):

@@ -682,6 +682,59 @@ does not distinguish lookalike workflow names, GitHub availability still
 constrains hosted verification, and a known onboarding failure can keep the
 full gate red while independent browser results are available.
 
+## FPA-CI-EFFICIENCY-01 canary defect resolution — local proposal
+
+Run 48685390548 attempt 1 tested merge
+`5bafe0f42bd38ed8b43e749b47bfd058f6b144fd`, base
+`dd8bf62f24d6f27386ebdb058ebe1175683dd92d` and head
+`99d61f5a762c1fb9c5102b808e444bdc9c6188a6`. The isolated guard
+accepted the approved path/blob pairs and rejected altered and extra workflows.
+The guard policy was enrolled and the guarded push succeeded. Runtime executed
+1,289 tests and 21 subtests successfully, then its receipt failed. Both browser
+jobs ran independently and completed the individual native backup journeys on
+desktop and phone, including interchange, server radius, partial browser write
+failure and retry. Each browser's overall native acceptance failed on the known
+onboarding continuation defect, so Contribution failed closed. The phone shares
+the synthetic HA instance with desktop in a separate browser context. Individual
+journey passes are development evidence, not overall acceptance or a substitute
+for a separately initialised phone installation.
+
+The runtime receipt used `git show -s --format=%P`, which returns an empty
+parent list for a depth-one shallow checkout. A real synthetic shallow merge
+reproduces that result; `git cat-file commit` exposes the original commit
+headers and the exact ordered base/head parents. The local correction reads
+those headers while retaining the exact checkout SHA and two-parent equality
+checks. Tests reject swapped, missing and incorrect parents, mismatched checkout,
+changed committed input and missing native evidence.
+
+Both browser jobs set the literal `${ runner.temp }/ui-profile` rather than
+a GitHub expression. GitHub's detailed logs confirm the literal was passed.
+The local protected workflow proposal changes exactly those two values to
+`${{ runner.temp }}/ui-profile`. No other workflow byte is changed. Old
+enrolled Contribution blob: `ea1d28c0babb021d59c24732724eff22124e2e81`.
+Proposed replacement: `eb5bc512ac53933549d7433c1c8a46174d193de4`. Original
+release blob `94e00c0123034792975b6cda488f06fb5e18d4bf` and targeted workflow
+blob `975cbc9a1228a9ea2c5bacac311b68c1cf7a66b8` remain unchanged. Retain
+all previous enrolled pins for history. Adding the replacement requires a new
+owner approval of this exact protected workflow blob and policy enrollment.
+
+The GitHub job metadata labels the multi-command browser step by its first
+command, `Run npm ci --ignore-scripts`. Detailed logs show npm and both native
+HA test scripts actually ran. Both browser step failures are the onboarding
+acceptance failure, not an npm failure. The driver printed a per-device PASS
+even with a BLOCKED subjourney. The local correction labels such device output
+INCOMPLETE; the existing overall nonzero result remains unchanged.
+
+The proposed receipt is emitted only after its corresponding job succeeds.
+Therefore the failed runtime receipt and blocked browser jobs produced no
+successful new CI receipt. The run's logs and independently verified GitHub
+merge parents remain evidence, but do not establish a passing source-bound
+receipt. Local verification covered the related workflow YAML, input allowlist,
+aggregate negative cases and receipt checks. Hosted verification remains required
+after the approval boundary. No runtime or browser suites were repeated.
+The mandatory full suite and G-01–G-06 remain in force. No protected change was
+pushed or enrolled during this correction.
+
 ## FPA-PARALLEL-ENGINEERING-02 — approved implementation, 7 December 2026
 
 This supersedes the implementation holds in the historical assessment below only

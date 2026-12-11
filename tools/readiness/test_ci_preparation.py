@@ -39,6 +39,10 @@ def test_workflow_jobs_are_independent_and_required_check_has_no_checkout():
     assert all("uses" not in step for step in gate["steps"])
     for name in JOBS:
         assert jobs[name]["needs"] == "impact"
+    for name in ("chromium", "webkit"):
+        steps = jobs[name]["steps"]
+        browser = next(step for step in steps if "FPA_UI_TEMP" in step.get("env", {}))
+        assert browser["env"]["FPA_UI_TEMP"] == "${{ runner.temp }}/ui-profile"
 
 
 def test_actual_gate_agrees_with_model_and_rejects_missing_impact():
@@ -107,6 +111,53 @@ def test_receipt_matches_source_and_does_not_export_fixture_path(tmp_path, monke
     native.write_text(json.dumps(result), encoding="utf-8")
     with pytest.raises(ValueError, match="selected run"):
         ci_evidence.receipt("targeted", env)
+    native.unlink()
+    with pytest.raises(FileNotFoundError):
+        ci_evidence.receipt("targeted", env)
     Path(ci_evidence.INPUTS[0]).write_bytes(b"changed")
     with pytest.raises(ValueError, match="differ from commit"):
         ci_evidence.receipt("targeted", env)
+
+
+def test_commit_headers_in_a_real_shallow_merge(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    source.mkdir()
+    def run(*args, cwd=source):
+        return subprocess.check_output(["git", *args], cwd=cwd, stderr=subprocess.DEVNULL).decode().strip()
+    run("init", "-q")
+    run("config", "user.name", "Synthetic CI")
+    run("config", "user.email", "synthetic@example.invalid")
+    (source / "one").write_text("one")
+    run("add", "one")
+    run("commit", "-qm", "base")
+    base = run("rev-parse", "HEAD")
+    run("checkout", "-qb", "feature")
+    (source / "two").write_text("two")
+    run("add", "two")
+    run("commit", "-qm", "head")
+    head = run("rev-parse", "HEAD")
+    run("checkout", "-q", "--detach", base)
+    run("merge", "-q", "--no-ff", "-m", "merge", head)
+    revision = run("rev-parse", "HEAD")
+    shallow = tmp_path / "shallow"
+    subprocess.run(["git", "clone", "-q", "--depth", "1", source.as_uri(), str(shallow)],
+                   check=True, stderr=subprocess.DEVNULL)
+    monkeypatch.chdir(shallow)
+    assert run("rev-parse", "--is-shallow-repository", cwd=shallow) == "true"
+    assert run("show", "-s", "--format=%P", revision, cwd=shallow) == ""
+    assert ci_evidence.merge_parents(revision) == [base, head]
+    assert ci_evidence.merge_parents(revision) != [head, base]
+    assert ci_evidence.merge_parents(revision) != [base, "0" * 40]
+    for wrong_base, wrong_head in ((head, base), (base, "0" * 40), (None, head)):
+        env = dict(GITHUB_SHA=revision, GITHUB_EVENT_NAME="pull_request",
+                   FPA_PR_HEAD=wrong_head, FPA_PR_BASE=wrong_base)
+        with pytest.raises(ValueError, match="merge parents"):
+            ci_evidence.receipt("runtime", env)
+
+
+def test_receipt_rejects_wrong_source(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(ci_evidence, "git", lambda *args: b"b" * 40)
+    env = dict(GITHUB_SHA="a" * 40)
+    with pytest.raises(ValueError, match="checkout"):
+        ci_evidence.receipt("runtime", env)

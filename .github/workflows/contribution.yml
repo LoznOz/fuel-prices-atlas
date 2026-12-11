@@ -96,7 +96,7 @@ jobs:
         with:
           node-version: '22'
       - env:
-          FPA_UI_TEMP: ${ runner.temp }/ui-profile
+          FPA_UI_TEMP: ${{ runner.temp }}/ui-profile
         run: |
           npm ci --ignore-scripts
           npx --no-install playwright install --with-deps chromium
@@ -131,7 +131,7 @@ jobs:
         with:
           node-version: '22'
       - env:
-          FPA_UI_TEMP: ${ runner.temp }/ui-profile
+          FPA_UI_TEMP: ${{ runner.temp }}/ui-profile
         run: |
           npm ci --ignore-scripts
           npx --no-install playwright install --with-deps webkit
