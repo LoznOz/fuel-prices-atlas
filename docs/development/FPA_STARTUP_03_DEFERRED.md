@@ -258,6 +258,31 @@ Exact baseline is above; subsequent recoverable commits and evidence belong here
 Next activity: implement native onboarding continuation against existing connection,
 review, routine scheduler and consumer preference boundaries; focused synthetic tests.
 
+### Initial provider activation decision
+
+The owner accepted Home Assistant's normal deferred Config Entry saving for
+initial setup. The Config Flow carries the administrator and identities of
+only connections created in that journey. Completion uses the existing
+provider receipts, routine defaults and accounting preparation. It commits
+enablement through the provider Config Entry after rechecking both loaded
+entries, the administrator and the original settings. Normal HA option updates
+apply the configuration. Existing connections, including paused providers,
+keep their settings. The old automatic Options Flow chain is superseded.
+
+FuelCheck's unresolved subscriber terms scope predates this checkpoint. NSW,
+ACT and TAS still use one OneGov connection and one accounting budget. Initial
+activation uses the same scheduler, operations and bounds as manual activation.
+Setup links the provider terms and discloses that updates will start. QLD, VIC,
+NT and WA retain their existing FPA source-use receipt requirements. Owner
+acceptance of the HA persistence window confers no additional provider rights.
+
+If HA loses the entry in a crash, the routine journal remains bound to its
+original account and connection. A replacement identity fails the existing
+origin check and the journal is retained for review. An interrupted flow
+before enablement leaves any already created provider disabled. Explicit
+disabled options take priority over pending setup. Native and crash-recovery
+acceptance remain subject to targeted verification.
+
 ## FPA-CI-EFFICIENCY-01 — assessment and proposal, 11 December 2026
 
 Review only. No workflow, hook, guard, protection, acceptance policy or runtime

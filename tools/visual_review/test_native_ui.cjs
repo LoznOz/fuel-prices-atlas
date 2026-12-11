@@ -127,30 +127,25 @@ async function runNative({engine='chromium',out,journey='all'}){
    if(device==='desktop'){
     stage=device+' guided setup';await add();await chooseQueensland();await step('credentials');
     const token=nativeInput('subscriber_token');
-    await token.fill('SYNTHETIC-OFFLINE');await submit();
-    await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='cannot_connect','actual transient validation failure');
-    await token.fill('SYNTHETIC-INVALID');await submit();
-    await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='invalid_auth','actual validation rejection');
+    const acknowledgement=dialog().getByRole('checkbox',{name:'I confirm the provider conditions above'});
+    async function submitCredential(value){
+     await token.fill(value);
+     if(!await acknowledgement.isChecked())await acknowledgement.press('Space');
+     await submit();
+    }
     await token.fill('SYNTHETIC-VALID');await submit();
+    await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='provider_use_confirmation_required','native source use required');
+    await submitCredential('SYNTHETIC-OFFLINE');
+    await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='cannot_connect','actual transient validation failure');
+    await submitCredential('SYNTHETIC-INVALID');
+    await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='invalid_auth','actual validation rejection');
+    await submitCredential('SYNTHETIC-VALID');
     await step('consumer_defaults');
     await dialog().locator('ha-selector-number input[type=number]').fill('35');await submit();
-    // The pinned HA frontend may open fresh options instead of resuming the
-    // prepared options flow. Verify backup independently from the saved entry.
-    await waitFor(()=>['init','routine_updates'].includes(last?.step_id),'actual options after saving owner');
-    if(!includes('onboarding')){
-     // The existing UI saves real synthetic entries before the continuation.
-     // Other journeys use those entries and do not test provider continuation.
-     await cancel();
-    }else if(last.step_id==='routine_updates'){
-     await submit();await step('readiness');
-     await dialog().getByText('Finish — keep these settings',{exact:true}).last().click();
-     await waitFor(()=>last?.type==='create_entry','actual guided setup finished');await finish();
-    }else{
-     results.push({device,journey:'automatic provider options continuation',outcome:'BLOCKED',
-      reason:'Pinned HA frontend opened the ordinary owner options menu instead of resuming the prepared flow'});
-     await cancel();
-    }
-    results.push({device,journey:includes('onboarding')?'native provider and preference save':'synthetic setup prerequisite',outcome:'PASS'});
+    await waitFor(()=>last?.type==='create_entry','native preferences saved');
+    await dialog().getByText(/Automatic fuel price updates are enabled for QLD/).waitFor();
+    await finish();
+    results.push({device,journey:'native provider and preference save with initial activation',outcome:'PASS'});
    }
    let row;
    if(includes('backup')){

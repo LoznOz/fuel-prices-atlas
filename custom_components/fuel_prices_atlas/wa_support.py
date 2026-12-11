@@ -144,6 +144,31 @@ async def attach_entry(hass, entry):
     entry.async_on_unload(unload)
 
 
+async def confirm_initial_use(hass, entry, owner_id):
+    """Persist the same bound receipt as the ordinary FuelWatch review."""
+    from .provider_options import LOCK
+
+    async with hass.data.setdefault(LOCK, asyncio.Lock()):
+        reviews = hass.data.get(REVIEW_KEY, {})
+        state = reviews.get(entry.entry_id)
+        if (len(reviews) != 1 or state is None or state['status'] != 'confirmation_required'
+                or entry.data.get('service') != SERVICE):
+            raise ValueError('fuelwatch_connection_changed')
+        owner = await hass.auth.async_get_owner()
+        if owner is None or not owner.is_active or owner.id != owner_id:
+            raise ValueError('provider_owner_changed')
+        await write_receipt(hass, entry, {
+            'revision': REVIEW_REVISION, 'account_id': entry.data['account_id'],
+            'connection_id': entry.data['connection_id'], 'owner_id': owner_id,
+            'confirmed_at': datetime.now(UTC).isoformat(),
+        })
+        owner = await hass.auth.async_get_owner()
+        if (reviews.get(entry.entry_id) is not state or owner is None
+                or not owner.is_active or owner.id != owner_id):
+            raise ValueError('fuelwatch_connection_changed')
+        state['status'] = 'personal_use_confirmed'
+
+
 async def confirmation_step(flow, user_input=None):
     import voluptuous as vol
     from .provider_options import LOCK

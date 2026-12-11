@@ -31,7 +31,8 @@
           "tenant_id": "{tenant_id_label}",
           "api_key": "{api_key_label}",
           "api_secret": "{api_secret_label}",
-          "consumer_id": "{consumer_id_label}"
+          "consumer_id": "{consumer_id_label}",
+          "initial_source_use": "I confirm the provider conditions above"
         },
         "submit": "Save"
       },
@@ -128,7 +129,7 @@
       },
       "consumer_defaults": {
         "title": "Fuel and Home preferences",
-        "description": "Choose your preferred fuel type, search radius and fixed Home location. Saving stores preferences; check the integration page for Loaded state afterward. It does not enable provider acquisition.\n\n**Current Home:** {home_summary}",
+        "description": "Choose your preferred fuel type, search radius and fixed Home location. Saving completes initial setup. If you confirmed source use for a new provider, its automatic updates will be enabled once the connection is ready.\n\n**Current Home:** {home_summary}",
         "data": {
           "fuel_type": "Fuel type",
           "search_radius_km": "Search radius",
@@ -182,6 +183,7 @@
       }
     },
     "error": {
+      "provider_use_confirmation_required": "Confirm the provider conditions to continue.",
       "choose_one_service": "Choose supported regions belonging to one service. Add other services separately.",
       "invalid_auth": "The connection details were not accepted. Check them and retry.",
       "cannot_connect": "Validation is temporarily unavailable. Your saved details have not been replaced.",
@@ -209,6 +211,8 @@
       "reconfigure_successful": "**{saved_heading}**\n\n**{provider}**\n\n{saved_message}\n\n{validation_note} {availability_note}\n\n{connection_help}",
       "unsupported_schema": "Saved configuration is incompatible and has been retained. Use a compatible version or restore a verified backup.",
       "offline_package_required": "Install the complete compatible offline beta package. No provider connection has been enabled.",
+      "initial_activation_admin_required": "Sign in as an active Home Assistant administrator to continue setup.",
+      "consumer_activation_finished": "FPA settings saved. {activation_summary}",
       "consumer_settings_saved": "FPA preferences saved. Existing source settings are retained; no provider requests were made.",
       "jurisdiction_unavailable": "This jurisdiction is not available for completion. Saved settings have not been changed.",
       "setup_failed": "FPA could not initialise safely. No new entry was created. Existing entries and request accounting are retained. Review the FPA Repair and safe startup-stage error, then retry after correcting the cause.",
@@ -217,6 +221,7 @@
       "duplicate_connections": "More than one saved connection exists for this provider. Existing settings and accounting are retained; review the connections before continuing."
     },
     "create_entry": {
+      "initial_activation": "Your preferences have been saved. {activation_summary}",
       "default": "Your settings have been saved. Saving settings does not verify provider credentials or enable fuel-price updates.",
       "onegov_credentials": "**{saved_heading}**\n\n**{provider}**\n\n{saved_message}\n\n{validation_note} {availability_note}\n\n{connection_help}",
       "qld_credentials": "**{saved_heading}**\n\n**{provider}**\n\n{saved_message}\n\n{validation_note} {availability_note}\n\n{connection_help}",
