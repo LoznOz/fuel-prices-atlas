@@ -321,3 +321,14 @@ async def test_required_receipt_precedes_accounting_prepare(monkeypatch, provide
     assert required
     await activation.activate(hass, owner, (('provider', 'new', (*revision, actor.id)),))
     assert events == (['receipt', 'accounting', 'options'] if receipt_saved else ['receipt'])
+
+def test_new_home_monitor_reuses_preferences_and_existing_identity():
+    from custom_components.fuel_prices_atlas.monitor_model import empty, mutate
+    from custom_components.fuel_prices_atlas.fuel_names import DEFAULTS
+
+    config = empty('premium_diesel', 35)
+    home, = config['monitors']
+    assert home == {'id': 'home-default', 'name': 'Home', 'origin': 'home',
+                    'fuel': 'premium_diesel', 'radius': 35}
+    removed = mutate(config, 'monitor_delete', {'id': 'home-default'}, DEFAULTS)
+    assert removed['monitors'] == []

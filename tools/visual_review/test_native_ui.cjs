@@ -154,6 +154,28 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null}){
     await waitFor(()=>last?.type==='create_entry','native preferences saved');
     await dialog().getByText(/Automatic fuel price updates are enabled for QLD/).waitFor();
     await finish();
+    // Disable the optional interface through the real native integration flow.
+    let ownerRow=await entryRow('FPA — Fuel Search');last=null;
+    await ownerRow.getByRole('button',{name:'Configure',exact:true}).click();await step('init');
+    await dialog().getByText('Dedicated FPA interface',{exact:true}).last().click();await step('interface');
+    const panelSwitch=dialog().getByRole('checkbox',{name:'Show the dedicated FPA interface'});
+    if(await panelSwitch.isChecked())await panelSwitch.press('Space');
+    await submit();await waitFor(()=>last?.type==='create_entry','native interface disabled');await finish();
+    const sensorStates=await waitFor(async()=>{
+     const states=await page.evaluate(()=>Object.values(document.querySelector('home-assistant').hass.states));
+     const matching=states.filter(state=>state.entity_id.startsWith('sensor.') &&
+      state.attributes.station_name==='Synthetic station' &&
+      state.attributes.canonical_fuel==='premium_diesel');
+     return matching.length>=2 ? matching : false;
+    },'Home monitoring price sensors from accounted synthetic acquisition',180000);
+    for(const sensor of sensorStates){
+     assert.equal(Number(sensor.state),1.599);
+     assert.equal(sensor.attributes.unit_of_measurement,'AUD/L');
+     assert.equal(sensor.attributes.provider,'QLD');
+     assert.equal(sensor.attributes.radius_km,35);
+    }
+    assert.equal(await page.getByRole('link',{name:'Fuel Prices Atlas',exact:true}).count(),0);
+    results.push({device,journey:'native first Home sensor prices with interface disabled',outcome:'PASS'});
     results.push({device,journey:'native provider and preference save with initial activation',outcome:'PASS'});
    }
    let row;

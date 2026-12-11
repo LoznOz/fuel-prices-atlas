@@ -16,12 +16,12 @@ def payloads(now):
     # Adapted from tools/provider_validation/test_identity_continuity.py.
     site = dict(S=1, A='1 Synthetic Street', N='Synthetic station', B=1,
                 P='4000', G1=1, G2=1, G3=1, G4=1, G5=1,
-                Lat=-27.47, Lng=153.02)
+                Lat=-28.86, Lng=153.56)
     return {
         'brands': {'Brands': [{'BrandId': 1, 'Name': 'Synthetic brand'}]},
-        'types': {'Fuels': [{'FuelId': 5, 'Name': 'Premium Unleaded 95'}]},
+        'types': {'Fuels': [{'FuelId': 14, 'Name': 'Premium Diesel'}]},
         'stations': {'S': [site]},
-        'prices': {'SitePrices': [{'SiteId': 1, 'FuelId': 5, 'Price': 1599,
+        'prices': {'SitePrices': [{'SiteId': 1, 'FuelId': 14, 'Price': 1599,
                                   'TransactionDateUtc': (now - timedelta(minutes=1)).isoformat(),
                                   'CollectionMethod': 'Q'}]},
     }

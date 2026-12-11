@@ -129,7 +129,7 @@
       },
       "consumer_defaults": {
         "title": "Fuel and Home preferences",
-        "description": "Choose your preferred fuel type, search radius and fixed Home location. Saving completes initial setup. If you confirmed source use for a new provider, its automatic updates will be enabled once the connection is ready.\n\n**Current Home:** {home_summary}",
+        "description": "Choose your preferred fuel type, search radius and fixed Home location. FPA will monitor fuel prices around Home using this fuel and radius. Saving completes initial setup and enables updates for new providers once they are ready.\n\n**Current Home:** {home_summary}",
         "data": {
           "fuel_type": "Fuel type",
           "search_radius_km": "Search radius",
