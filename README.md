@@ -120,3 +120,9 @@ entity or manual data migration is required for this update from b4.
 See the [release and update notes](docs/releases/v0.2.0b5.md) and
 [architectural boundary](docs/development/ARCHITECTURE.md#permanent-architectural-conformance--fpa-arch-01).
 Onboarding and further architectural requirements remain separate work.
+
+<!-- FPA-PUBLICATION-01: retained disposable protection witness, not release source. -->
+
+<!-- Required-check witness corrected; release source remains on its separate PR. -->
+
+<!-- New unassociated direct-update rejection witness. -->
