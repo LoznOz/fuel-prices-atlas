@@ -249,7 +249,8 @@
           "home_only": "Edit Home location",
           "interface": "Dedicated FPA interface",
           "backup_restore": "Backup & Restore",
-          "readiness": "Provider status and setup progress"
+          "readiness": "Provider status and setup progress",
+          "native_management": "Favourites and area monitors"
         }
       },
       "offline_source": {
@@ -470,6 +471,75 @@
           "refresh_readiness": "Refresh progress",
           "finish_setup": "Finish — keep these settings"
         }
+      },
+      "native_management": {
+        "title": "Favourites and area monitors",
+        "menu_options": {
+          "native_favourites": "Favourites",
+          "native_areas": "Area monitors",
+          "native_statistics": "Price statistics"
+        }
+      },
+      "native_favourites": {
+        "title": "Favourites",
+        "data": {
+          "favourite": "Favourite"
+        }
+      },
+      "native_favourite_search": {
+        "title": "Find a station",
+        "description": "Search the fuel prices already saved by FPA.",
+        "data": {
+          "text": "Station name or address",
+          "fuel": "Fuel type"
+        }
+      },
+      "native_favourite_choose": {
+        "title": "Add favourite",
+        "data": {
+          "station": "Station",
+          "name": "Name (optional)",
+          "retention_days": "History retention in days"
+        }
+      },
+      "native_favourite_edit": {
+        "title": "Edit favourite",
+        "data": {
+          "name": "Name",
+          "retention_days": "History retention in days",
+          "action": "Action"
+        }
+      },
+      "native_areas": {
+        "title": "Area monitors",
+        "data": {
+          "monitor": "Area monitor"
+        }
+      },
+      "native_area_edit": {
+        "title": "Area monitor",
+        "data": {
+          "name": "Name",
+          "origin": "Location",
+          "fuel": "Fuel type",
+          "radius": "Radius",
+          "action": "Action"
+        }
+      },
+      "native_statistics": {
+        "title": "Price statistics",
+        "data": {
+          "fuel": "Fuel type",
+          "jurisdiction": "Coverage",
+          "sensors": "Enable statistics sensors"
+        }
+      },
+      "native_delete": {
+        "title": "Remove this item?",
+        "description": "Confirm that you want to remove this item.",
+        "data": {
+          "confirm": "Confirm removal"
+        }
       }
     },
     "error": {
@@ -489,7 +559,8 @@
       "routine_identity_conflict": "The retained routine journal belongs to a different provider connection. Your settings were not applied. Existing accounting was kept. Keep Updates off while the original connection is reviewed.",
       "routine_configuration_rejected": "Settings could not be safely applied. Check provider intervals, existing authorisation limits, data-use review and storage. Existing accounting is retained and saving made no provider request.",
       "wa_enable_confirmation_required": "Open Access details and data-use review and confirm the FuelWatch conditions before enabling updates.",
-      "invalid_interface_setting": "Choose whether to show the FPA interface."
+      "invalid_interface_setting": "Choose whether to show the FPA interface.",
+      "native_no_matches": "No matching saved stations were found."
     },
     "abort": {
       "backup_restore_link": "[Open FPA Backup & Restore](/fpa-settings-backup). You can use this screen with the dedicated fuel price interface disabled.",
@@ -502,7 +573,10 @@
       "nsw_offline_source_unavailable": "No approved local retained-data source is registered.",
       "provider_settings_unchanged": "{provider}: connection settings retained. No provider request was made.",
       "provider_use_stop_hold": "A stop-use or owner-change hold needs review. This confirmation cannot remove it.",
-      "provider_use_owner_unavailable": "The active Home Assistant owner account could not be established. No settings were changed."
+      "provider_use_owner_unavailable": "The active Home Assistant owner account could not be established. No settings were changed.",
+      "native_admin_required": "An active administrator is required.",
+      "native_administration_unavailable": "FPA monitoring is not available yet. Try again when setup is complete.",
+      "native_settings_changed": "Settings changed or the operation could not be completed. Open the screen again and retry."
     }
   },
   "config_subentries": {

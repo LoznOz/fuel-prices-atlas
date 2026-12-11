@@ -12,6 +12,7 @@ from . import resource_schema as schema
 from .const import DEFAULT_RADIUS_KM, DOMAIN, LOCATION_TYPE, OWNER_UNIQUE_ID, SCHEMA_VERSION
 from .data import ValidationFailure, runtime
 from .resource_flow import SavedLocationFlow
+from .native_administration import NativeAdministrationMixin
 from .core_bridge import beta_available
 from .consumer_flow import ConsumerFlowMixin, begin as begin_consumer
 from .startup import async_ready
@@ -276,12 +277,12 @@ class FPAConfigFlow(ConsumerFlowMixin, ConfigFlow, domain=DOMAIN):
             description_placeholders=credential_copy(definition,entry.options.get('regions',())))
 
 
-class FPAOptionsFlow(ConsumerFlowMixin, OptionsFlow):
+class FPAOptionsFlow(NativeAdministrationMixin, ConsumerFlowMixin, OptionsFlow):
     async def async_step_init(self, user_input=None):
         if not await async_ready(self.hass):return self.async_abort(reason='setup_failed')
         if self.config_entry.data.get("kind") == "provider":
             return await self.async_step_provider_info(user_input)
-        menu=['preferences','home_only','add_jurisdiction','fuel_names','interface','readiness','backup_restore','help']
+        menu=['preferences','home_only','add_jurisdiction','fuel_names','interface','readiness','native_management','backup_restore','help']
         from .local_installation import KEY as LOCAL
         if LOCAL in self.hass.data:menu.remove('home_only')
         from .nsw_consumer import FACTORY

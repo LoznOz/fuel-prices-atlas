@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — native initial provider setup
+## Unreleased — native monitoring administration\n\n- Manage favourites, area monitors and statistics through Home Assistant integration settings.\n\n## Unreleased — native initial provider setup
 
 - Completing native setup enables routine updates for new connections with the
   recommended defaults after applicable source-use confirmation and accounting

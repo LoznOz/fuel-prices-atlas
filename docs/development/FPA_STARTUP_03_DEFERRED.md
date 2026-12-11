@@ -258,6 +258,15 @@ Exact baseline is above; subsequent recoverable commits and evidence belong here
 Next activity: implement native onboarding continuation against existing connection,
 review, routine scheduler and consumer preference boundaries; focused synthetic tests.
 
+### BETA-06 native monitoring administration
+
+The existing monitoring coordinator provides native options for favourites,
+area monitors and statistics. Actions recheck the authenticated administrator
+and active owner, use coordinator revision checks, and persist through the
+existing monitor authority. Backup and Restore remains the shared authorised
+screen. The obsolete server-only backup draft is excluded. Native browser and
+complete lifecycle verification remain pending.
+
 ### Initial provider activation decision
 
 The owner accepted Home Assistant's normal deferred Config Entry saving for
