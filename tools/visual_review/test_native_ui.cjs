@@ -15,14 +15,40 @@ function selection(journey){
  return journey==='all'?JOURNEYS:[journey];
 }
 
+function collectNativeResults(out, engine, journey, revision) {
+ const selected=selection(journey), results=[], blocked=[];
+ const output=path.join(out,'native-'+engine+'-results.json');
+ if(fs.existsSync(output))fs.unlinkSync(output);
+ for(const device of ['desktop','phone']){
+  const filename=path.join(out,device,'native-'+engine+'-results.json');
+  const child=JSON.parse(fs.readFileSync(filename,'utf8'));
+  assert.equal(child.source_commit,revision,'Native installation source mismatch');
+  assert.equal(child.synthetic,true,'Native installation must be synthetic');
+  assert.deepEqual([...child.selected].sort(),[...selected].sort(),'Native installation journey mismatch');
+  assert(Array.isArray(child.results)&&child.results.length>0,'Native installation produced no results');
+  assert(child.results.every(item=>item.device===device && item.outcome==='PASS'),
+   'Native installation did not pass every recorded journey');
+  results.push(...child.results);
+  blocked.push(...child.blocked_external_requests);
+ }
+ const combined={source_commit:revision,synthetic:true,selected,results,blocked_external_requests:blocked};
+ fs.writeFileSync(output,JSON.stringify(combined,null,2));
+ return results;
+}
+
 async function runNative({engine='chromium',out,journey='all',deviceOnly=null}){
  if(deviceOnly===null){
+  fs.mkdirSync(out,{recursive:true});
+  const resultPath=path.join(out,'native-'+engine+'-results.json');
+  if(fs.existsSync(resultPath))fs.unlinkSync(resultPath);
   const all=[];
   for(const device of ['desktop','phone']){
    const childOut=path.join(out,device);
    all.push(...await runNative({engine,out:childOut,journey,deviceOnly:device}));
   }
-  return all;
+  const revision=spawnSync('git',['-C',source,'rev-parse','HEAD'],{encoding:'utf8'});
+  assert.equal(revision.status,0,'Cannot determine native source revision');
+  return collectNativeResults(out,engine,journey,revision.stdout.trim());
  }
  assert(['desktop','phone'].includes(deviceOnly));
  const selected=selection(journey);
@@ -332,7 +358,7 @@ print(json.dumps(dict(euid=os.geteuid(),ancestors=rows)))`,parent],{encoding:'ut
   throw Error('Native '+engine+' '+stage+': '+safeText(error.message));}
  finally{if(browser)await browser.close();if(worker.exitCode===null&&worker.signalCode===null){await new Promise(resolve=>{const timer=setTimeout(resolve,10000);worker.once('exit',()=>{clearTimeout(timer);resolve();});worker.kill('SIGINT');});if(worker.exitCode===null&&worker.signalCode===null)worker.kill('SIGKILL');}fs.closeSync(log);fs.writeFileSync(path.join(out,'native-'+engine+'-results.json'),JSON.stringify({source_commit:revision,synthetic:true,selected,stage,results,blocked_external_requests:blocked,workspace},null,2));}
 }
-module.exports={runNative,selection};
+module.exports={runNative,selection,collectNativeResults};
 if(require.main===module){
  const [out,engine,journey,...extra]=process.argv.slice(2);
  if(extra.length||!journey||journey==='all'||!['chromium','webkit'].includes(engine)){

@@ -161,3 +161,62 @@ def test_receipt_rejects_wrong_source(monkeypatch, tmp_path):
     env = dict(GITHUB_SHA="a" * 40)
     with pytest.raises(ValueError, match="checkout"):
         ci_evidence.receipt("runtime", env)
+
+def test_independent_native_results_produce_receipt_input(tmp_path, monkeypatch):
+    import subprocess
+
+    root = Path(__file__).resolve().parents[2]
+    revision = 'b' * 40
+    output = tmp_path / 'ui-results'
+    selected = sorted(ci_evidence.JOURNEYS)
+    for device in ('desktop', 'phone'):
+        directory = output / device
+        directory.mkdir(parents=True)
+        value = {'source_commit': revision, 'synthetic': True, 'selected': selected,
+                 'results': [{'device': device, 'journey': 'setup', 'outcome': 'PASS'}],
+                 'blocked_external_requests': []}
+        (directory / 'native-chromium-results.json').write_text(json.dumps(value), encoding='utf-8')
+    script = """const driver=require(process.argv[1]);
+driver.collectNativeResults(process.argv[2],'chromium','all',process.argv[3]);"""
+    result = subprocess.run(['node', '-e', script, str(root / 'tools/visual_review/test_native_ui.cjs'),
+                             str(output), revision], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    combined = json.loads((output / 'native-chromium-results.json').read_text(encoding='utf-8'))
+    assert combined['source_commit'] == revision
+    assert set(combined['selected']) == ci_evidence.JOURNEYS
+    assert {entry['device'] for entry in combined['results']} == {'desktop', 'phone'}
+    assert all((output / device / 'native-chromium-results.json').exists()
+               for device in ('desktop', 'phone'))
+    monkeypatch.chdir(tmp_path)
+    for name in (*ci_evidence.INPUTS, '.github/workflows/targeted-native.yml'):
+        candidate = Path(name)
+        candidate.parent.mkdir(parents=True, exist_ok=True)
+        candidate.write_bytes(b'committed')
+    browser = Path('node_modules/playwright-core/browsers.json')
+    browser.parent.mkdir(parents=True)
+    browser.write_text('{"browsers":[{"name":"chromium","revision":"1"}]}', encoding='utf-8')
+    monkeypatch.setattr(ci_evidence.platform, 'system', lambda: 'Linux')
+    monkeypatch.setattr(ci_evidence.platform, 'machine', lambda: 'x86_64')
+    monkeypatch.setattr(ci_evidence, 'git', lambda *args: revision.encode())
+    monkeypatch.setattr(ci_evidence.importlib.metadata, 'version', lambda name: 'verified')
+    monkeypatch.setattr(ci_evidence.subprocess, 'check_output',
+                        lambda args, **kwargs: 'v22' if args[0] == 'node' else b'committed')
+    env = dict(GITHUB_SHA=revision, GITHUB_EVENT_NAME='workflow_dispatch', FPA_ENGINE='chromium',
+               FPA_JOURNEY='backup', GITHUB_RUN_ID='1', GITHUB_RUN_ATTEMPT='1', RUNNER_TEMP=str(tmp_path))
+    # Full-run receipt uses the same browser evidence path and requires all selected journeys.
+    monkeypatch.setattr(ci_evidence, 'merge_parents', lambda sha: ['a' * 40, 'c' * 40])
+    env.update(GITHUB_EVENT_NAME='pull_request', FPA_PR_BASE='a' * 40, FPA_PR_HEAD='c' * 40)
+    workflow = Path('.github/workflows/contribution.yml')
+    workflow.parent.mkdir(parents=True, exist_ok=True)
+    workflow.write_bytes(b'committed')
+    receipt = ci_evidence.receipt('chromium', env)
+    assert receipt['native']['passed_by_device'] == {'desktop': 1, 'phone': 1}
+    phone = output / 'phone' / 'native-chromium-results.json'
+    data = json.loads(phone.read_text(encoding='utf-8'))
+    data['source_commit'] = 'c' * 40
+    phone.write_text(json.dumps(data), encoding='utf-8')
+    assert subprocess.run(['node', '-e', script, str(root / 'tools/visual_review/test_native_ui.cjs'),
+                           str(output), revision], capture_output=True).returncode != 0
+    assert not (output / 'native-chromium-results.json').exists()
+    with pytest.raises(FileNotFoundError):
+        ci_evidence.receipt('chromium', env)
