@@ -1,7 +1,7 @@
 {
   "schema": "fpa.startup04.library-provenance.v2",
   "source_repository": "LoznOz/fuel-prices-atlas-lib",
-  "runtime_commit": "2d70ed1c83814a927799667eaff2964798487572",
+  "runtime_commit": "db55e8956d8a389c1331999c07e720eab5733a70",
   "metadata_version": "0.0.0",
   "direction": "library_to_atlas",
   "functional_evidence": [
@@ -19,7 +19,7 @@
     },
     {
       "path": "_validation_context.py",
-      "sha256": "78b13a028ac70a8ba157d2f640305b144c31ab0ee1e0d0b3aefa5ecad2f62919"
+      "sha256": "b8db3547261685dd65349eee342f7f48c0668b2b1d9b8ba54a9b441da26ade4e"
     },
     {
       "path": "accounting_store.py",
@@ -43,7 +43,7 @@
     },
     {
       "path": "adapters/fuelcheck_family.py",
-      "sha256": "f88e2cb17929e81199c7c34afde1cf7be764c0ee50ea5616766ca28cf60b4f71"
+      "sha256": "43f2ce9e4947efbb46351cceed3f7844d2a22e78a2c8ab7e4ac5cd5d2cce5575"
     },
     {
       "path": "adapters/fuelprices_qld.py",
@@ -55,7 +55,7 @@
     },
     {
       "path": "adapters/myfuel_nt.py",
-      "sha256": "1f8ec92dfac38dd3a9bc0b117fe196beead05559284dece21e4f7e01c547959a"
+      "sha256": "bf6e88e585d12ce88dfdd6c8106e32b0c925c44ac3229c333457a71d727cb6c7"
     },
     {
       "path": "adapters/native_batch.py",
@@ -91,7 +91,7 @@
     },
     {
       "path": "cached_ordering.py",
-      "sha256": "82e0fdcc264ea230d907fb40e42b7c9d0095e2342ec8db761444acaba03c7b01"
+      "sha256": "5c38c550c62030962c41bb30e21379313cf206f31197fa360b46e72400176819"
     },
     {
       "path": "capabilities.py",
@@ -190,6 +190,10 @@
       "sha256": "439c1777e931bc2c61e1e83179a2670336c9c23ac47fc4c4fb8c69a74c4a869f"
     },
     {
+      "path": "measurements.py",
+      "sha256": "185d43b73338cd6f0f622e3e83aa716799be27cd71e63cffdc8ca58f517b7adc"
+    },
+    {
       "path": "models.py",
       "sha256": "31531c863a90a1e194d4e233cb83deed8726cc7c73ce40500524442ada1aa966"
     },
@@ -204,6 +208,10 @@
     {
       "path": "observability.py",
       "sha256": "b67e6ac5375f236b217fc45c3c51bf9dff50579d6dfbb87c5d8f6b929741351d"
+    },
+    {
+      "path": "pretransport.py",
+      "sha256": "a07b8a6773b425be119c2447b86a2195b77661b3b2200ff79f4c91213fb7ea7d"
     },
     {
       "path": "product_mapping.py",
@@ -240,6 +248,10 @@
     {
       "path": "provider_relevance.py",
       "sha256": "0aea4e24c8a725a67974f50023428465f01bbafa410e52610e5b9c51ab53af4e"
+    },
+    {
+      "path": "provider_transport.py",
+      "sha256": "8bf6c0bf53e3181bc4c9ca0a4e998eff72996ca8c83faa4257f94e77dc1f4ce7"
     },
     {
       "path": "providers/__init__.py",

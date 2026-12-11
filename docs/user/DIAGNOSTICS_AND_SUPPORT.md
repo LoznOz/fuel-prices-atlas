@@ -38,6 +38,32 @@ not resolve a source fault. Administrators can configure native notifications an
 no repeat/hourly/daily reminders. Ordinary scheduled waits, disabled updates,
 initial catalogue discovery and routine name/brand changes are not faults.
 
+### Prepared correction — not yet a published beta
+
+The next consolidation distinguishes an update still running from an interrupted
+update whose outcome needs review. A pending reservation while the current owner
+is working does not itself need recovery. Genuine unfinished outcomes remain
+counted and require the recorded review; no allowance is refunded. Successful
+completion clears the issue and its notification. FuelCheck uses one connection
+notification for NSW/ACT/TAS, including cleanup of older regional notifications.
+
+FuelWatch diagnostic status distinguishes available saved prices, an update in
+progress, the normal daily-publication wait and conditions needing attention.
+An exact next download is shown only when established; a recorded request deadline
+is not a promise of the next daily update. Operational health does not establish
+complete geographical coverage. Published v0.2.0b5 does not yet contain these
+corrections; do not reinstall, resume recovery or change credentials to obtain them.
+
+The approved development candidate can also close a newly guarded NT or shared
+FuelCheck data reservation when verified evidence proves that transport never
+started. Its original charge and spacing remain, and the journal records the
+local closure. This does not publish prices or trigger an immediate request.
+Older unmarked reservations, authentication/compound transactions, unknown
+transport outcomes and unverifiable journals still require safe review. Never
+remove records, reset allowances or interpret a missing handoff alone as proof.
+The owner's 6 December evidence already shows no pending requests and requires
+no recovery; this change does not authorise action on that installation.
+
 **Stats → Provider API activity** is administrator-only and loaded on demand.
 It distinguishes reservations, recorded responses and successful publications.
 Refreshing this saved activity makes no provider request. Detailed accounting and

@@ -8,7 +8,8 @@ WINDOW=timedelta(days=31)
 POLICIES={
     'NT':{'service':'myfuel_nt','default_minutes':720,'minimum_minutes':360,
         'default_ceiling':4000,'maximum_ceiling':4000,
-        'operations':('token','reference','prices')},
+        'operations':('token','reference','prices'),'pretransport_operations':('reference','prices'),
+        'pretransport_source_deadline':True},
     # Local engineering defaults only; dormant until separate first-party
     # clearance. A scheduling declaration does not authorise dispatch.
     'WA':{'service':'wa_fuelwatch','default_minutes':1440,'minimum_minutes':1,
@@ -17,7 +18,8 @@ POLICIES={
     'VIC':{'service':'vic_fair_fuel','default_minutes':1440,'minimum_minutes':1440,
         'default_ceiling':64,'maximum_ceiling':100000,'operations':('brands','types','stations','prices')},
     'NSW':{'service':'fuelcheck_onegov','default_minutes':120,'minimum_minutes':60,
-        'default_ceiling':2000,'maximum_ceiling':2000,'operations':('oauth','full','reference')},
+        'default_ceiling':2000,'maximum_ceiling':2000,'operations':('oauth','full','reference'),
+        'pretransport_operations':('full','reference')},
     'QLD':{'service':'qld_direct','default_minutes':30,'minimum_minutes':1,
         'default_ceiling':4000,'maximum_ceiling':100000,'operations':('brands','types','stations','prices')},
 }

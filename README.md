@@ -48,21 +48,25 @@ is currently offered. [Providers and access](docs/user/PROVIDERS.md)
 
 ## Installation
 
-Requires **Home Assistant Core 2026.11.3 or later**. The built-in Marketplace is
-under **Settings → Marketplace**. FPA is being prepared for public distribution. The repository is currently private and cannot yet be
-installed by Marketplace. The following is the prepared installation route after
-publication is authorised; default catalogue inclusion is not required.
+Requires **Home Assistant Core 2026.11.3 or later**. The current public beta is
+**v0.2.0b5**.
 
 [![Open Fuel Prices Atlas in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=LoznOz&repository=fuel-prices-atlas&category=integration)
 
-Open **Settings → Marketplace → Add from link**, enter
-`https://github.com/LoznOz/fuel-prices-atlas`, choose **Integration** if asked,
-and follow the installation prompts. Connect GitHub when prompted. Install FPA,
-follow any restart repair, then add **Fuel Prices Atlas** in **Settings → Devices
-& services**. The link above opens Marketplace; it does not install or activate a
-provider automatically. While the repository is private it cannot complete.
+1. Back up Home Assistant, then open the **Marketplace link above** and add FPA.
+   Complete GitHub consent if prompted. Alternatively use **Settings → Marketplace
+   → Add from link** with `https://github.com/LoznOz/fuel-prices-atlas`.
+2. Open FPA's **full repository details page**, then **⋮ → Include pre-releases**
+   and confirm. If the menu says **Exclude pre-releases**, they are already included.
+3. Choose **⋮ → Install another version → v0.2.0b5**, install and restart when prompted.
+4. For a new setup, open **Settings → Devices & services → Add integration →
+   Fuel Prices Atlas**. If upgrading, keep your existing entries and data; do not
+   add FPA again. Confirm Marketplace shows the named beta as **Up-to-date**.
 
-[Full installation, first setup, updates and removal](docs/user/INSTALLATION.md)
+Keep **Include pre-releases** enabled to receive future beta updates.
+For v0.2.0b4, [update earlier extrema sensor references](docs/releases/v0.2.0b4.md);
+earlier entities and Recorder history are retained.
+[Full installation, preserving upgrades and troubleshooting](docs/user/INSTALLATION.md)
 
 The separate Python library is bundled with the integration. Users do not need
 access to its private repository or a separate library installation. Provider
@@ -78,12 +82,21 @@ does not validate access, enable updates or confirm prices are available.
 [Diagnostics and troubleshooting](docs/user/DIAGNOSTICS_AND_SUPPORT.md)
 
 Use **Settings → Diagnostics & support** for a sanitised local support snapshot.
-[GitHub Issues](https://github.com/LoznOz/fuel-prices-atlas/issues) is available to
-people with repository access while FPA is private. No response time or formal
+[GitHub Issues](https://github.com/LoznOz/fuel-prices-atlas/issues) is open for bug reports and feedback. No response time or formal
 support service is promised. Never post credentials, provider response bodies,
 private locations or backups.
 
 ## Development and licensing
+
+Unreleased engineering corrections address in-progress update notifications and
+FuelWatch diagnostic status. The approved development work also reduces repeated
+restoration processing, narrowly reconciles positively proven unsent requests
+with charges retained, and adds an isolated native HA review prototype. Full local native dialogs are
+blocked by Home Assistant native dependencies on Windows; existing FPA previews
+and screenshots remain available. These changes
+are prepared for subsequent consolidation;
+the published beta remains v0.2.0b5. See the [changelog](CHANGELOG.md) and
+[engineering record](docs/development/FPA_STARTUP_03_DEFERRED.md).
 
 [Contributing](CONTRIBUTING.md) · [Developer setup](MAINTAINING.md) ·
 [Architecture](docs/development/ARCHITECTURE.md) · [Changelog](CHANGELOG.md) ·
@@ -96,6 +109,20 @@ shared fuel-data service. **Live pump price & availability are not confirmed**
 for delayed, historical or stale data. Government attribution does not imply
 endorsement.
 
+
+### v0.2.0b5 — provider connection maintenance
+
+QLD/VIC/WA transport now lives in the separately maintained, reviewed Python
+library, making provider connections independently testable and easier to maintain.
+Home Assistant retains configuration, compliance wiring, storage and lifecycle.
+The owner completed all eleven physical acceptance checks. No configuration,
+entity or manual data migration is required for this update from b4.
+See the [release and update notes](docs/releases/v0.2.0b5.md) and
+[architectural boundary](docs/development/ARCHITECTURE.md#permanent-architectural-conformance--fpa-arch-01).
+Onboarding and further architectural requirements remain separate work.
+
 <!-- FPA-PUBLICATION-01: retained disposable protection witness, not release source. -->
 
 <!-- Required-check witness corrected; release source remains on its separate PR. -->
+
+<!-- New unassociated direct-update rejection witness. -->

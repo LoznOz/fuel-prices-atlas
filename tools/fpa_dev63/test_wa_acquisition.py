@@ -217,7 +217,7 @@ def test_partial_coverage_and_private_statistics_do_not_claim_statewide_or_write
     assert consumer_presentation.search_state(domains, 0) == 'partial_coverage'
     assert consumer_presentation.search_state(domains, 1) == 'prices_available'
     row = {'provider': 'WA', 'source_domain': 'fuelwatch-metro', 'canonical_fuel': 'premium_diesel',
-           'price_exact': '1.799', 'effective_from': '2028-02-29T06:00:00+08:00'}
+           'price_basis': 'AUD/L', 'price_exact': '1.799', 'effective_from': '2028-02-29T06:00:00+08:00'}
     cache = SimpleNamespace(eligible_projected_rows=lambda **kwargs: [row])
     monitor = SimpleNamespace(_closed=False, owner_id='owner')
     monitor.hass = SimpleNamespace(data={monitoring.DATA: cache, wa_support.REVIEW_KEY: {
@@ -244,7 +244,7 @@ def test_held_wa_history_does_not_prune_existing_points():
 
 def test_area_monitor_previews_current_price_only_for_owner_without_sensor_publication():
     now = datetime.now(UTC)
-    row = {'provider':'WA', 'source_domain':'fuelwatch-metro', 'price_exact':'1.799',
+    row = {'provider':'WA', 'source_domain':'fuelwatch-metro', 'price_basis':'AUD/L','price_exact':'1.799',
            'effective_from':(now-timedelta(hours=1)).isoformat(),
            'effective_until':(now+timedelta(hours=23)).isoformat(), 'acquired_utc':now.isoformat()}
     cache = SimpleNamespace(host=SimpleNamespace(snapshots={'WA':object()}),
@@ -317,6 +317,15 @@ async def test_operational_host_uses_fixed_rss_selector_and_restores_bounded_cac
     snapshot=host.snapshots['WA']
     assert snapshot.source_selections==('Prices supplied for this selection',)
     assert snapshot.rows[0].location.latitude==-17.96
+    from custom_components.fuel_prices_atlas import support
+    status=host.consumer_states()['WA']
+    assert status['status']=='acquired' and not status['requires_review']
+    activity,recovery=support.routine_facts(host,())
+    public=support.project({'WA':{'cache_state':'acquired_cache','fetch_status':status['status'],
+        'automatic_updates_configured':True}},versions={'fpa':'v0.2.0b5'},activity=activity,recovery=recovery)
+    assert public['cache_data_quality']['WA']['fetch_status']=='acquired'
+    assert not public['background_updates_recovery']['WA']['active_hold']
+    assert public['background_updates_recovery']['WA']['next_due'] is None
     assert host.stores['WA'].state()['cache']['type']==wa_cache.TYPE
     assert not any(name.startswith('body-') for name in host.stores['WA'].io.names())
     host.invalidate_provider('WA')
@@ -327,6 +336,7 @@ async def test_operational_host_uses_fixed_rss_selector_and_restores_bounded_cac
     restored.restore()
     await restored.tick_wa()
     assert restored.snapshots['WA'].rows==snapshot.rows
+    assert restored.consumer_states()['WA']['status']=='acquisition_disabled'
     assert len(feed.requests)==1 and len(restored.stores['WA'].charges())==1
     restored.close()
 

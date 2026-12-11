@@ -9,6 +9,29 @@ const out=process.argv[2],engine=process.argv[3]||'chromium';fs.mkdirSync(out,{r
   const ctx=await browser.newContext({viewport:{width,height},colorScheme:theme,locale:'en-AU',timezoneId:'Australia/Sydney',serviceWorkers:'block'});
   await ctx.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===origin&&u.pathname==='/fpa-fuelcheck-review')return r.fulfill({contentType:'text/html; charset=utf-8',body:captureHtml(tag,theme)});if(u.origin===origin&&u.pathname.endsWith('.png'))return r.fulfill({path:path.join(component,'brand/icon@2x.png')});return r.abort();});
   const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await mount(page);const root=page.locator(tag);
+  if(device==='desktop'&&theme==='dark'){
+   const measurement=await page.evaluate(()=>{
+    const original=panel._hass;
+    try{
+     const format=(price_exact,price_basis,locale)=>panel.price({price_exact,price_basis},locale);
+     const au=format('1.999','AUD/L','en-AU');
+     const us=format('4.199','USD/US gal','en-US');
+     const uk=format('1.459','GBP/L','en-GB');
+     const ambiguous=format('4.199','USD/gal','en-US');
+     const metric=panel.distance(1.609344);
+     panel._hass={...original,config:{...original.config,unit_system:{length:'mi'}}};
+     return {au,us,uk,ambiguous,metric,imperial:panel.distance(1.609344),radius:panel.distance(16.09344,1,0)};
+    }finally{panel._hass=original;}
+   });
+   assert.deepEqual([measurement.au.text,measurement.au.unit],['$1.999','/L']);
+   assert.deepEqual([measurement.us.text,measurement.us.unit],['US$4.199','/US gal']);
+   assert.deepEqual([measurement.uk.text,measurement.uk.unit],['145.9p','/L']);
+   assert.equal(measurement.ambiguous.text,'Price unavailable');
+   assert.equal(measurement.metric,'1.6 km');
+   assert.equal(measurement.imperial,'1.0 mi');
+   assert.equal(measurement.radius,'10 mi');
+  }
+  await require('../fpa_dev73/test_combined_ui.cjs')(page,root,{out,theme,device});
   await page.evaluate(()=>panel.showSection('home'));
   assert(await root.locator('header .ha-exit').isVisible());
   for(const name of ['Cheapest','Nearest','Favourites']){
@@ -79,4 +102,12 @@ const out=process.argv[2],engine=process.argv[3]||'chromium';fs.mkdirSync(out,{r
   assert.deepEqual(errors,[]);results.push({device,theme,outcome:'PASS'});await ctx.close();
  }
  }finally{await browser.close();fs.writeFileSync(path.join(out,'readiness-'+engine+'.json'),JSON.stringify(results,null,2));}
+ await require('./test_backup_ui.cjs').backupJourneys(engine);
+ if(process.platform==='linux'){
+  const native=await require('../visual_review/test_native_ui.cjs').runNative({engine,out});
+  console.log(JSON.stringify({scope:'genuine native HA dialogs',engine,status:'PASS',journeys:native}));
+ }else{
+  const blocked={scope:'genuine native HA dialogs',engine,status:'BLOCKED',reason:'Full native journeys require the verified Linux environment. Windows lacks compatible official audio dependency wheels; existing frontend journeys above are separate.'};
+  fs.writeFileSync(path.join(out,'native-'+engine+'-blocked.json'),JSON.stringify(blocked,null,2));console.log(JSON.stringify(blocked));
+ }
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -27,7 +27,7 @@ Dev65 uses `fuel_prices_atlas` as the registry platform. Sensor ID formulas, mea
 | --- | --- | --- | --- |
 | Area monitor / `MonitorPrice` | Two numeric entities per fixed location, fuel and radius; dashboard price and automation threshold | FPA Home Premium Diesel Cheapest Price / `sensor.fpa_home_premium_diesel_cheapest_price`; equivalent Nearest | `fpa-monitor:{owner_resource_id}:monitors:{monitor_id}:{cheapest\|nearest}` |
 | Favourite / `MonitorPrice` | One fixed station/fuel price per saved Favourite; at most five canonical combinations | FPA Mobil Ballina Premium Diesel Price / `sensor.fpa_mobil_ballina_premium_diesel_price` | `fpa-monitor:{owner_resource_id}:favourites:{favourite_id}:observed` |
-| State extrema / `MonitorPrice` | Explicit Settings → Manage Sources selection enables lowest/highest for one chosen fuel/area, separately for four temporal classes; at most eight active extrema | FPA NSW current Unleaded 91 Lowest Price / `sensor.fpa_extrema_v2_nsw_u91_current_lowest_price` | `fpa-monitor:{owner_resource_id}:statistics:v2:{jurisdiction}:{canonical_fuel}:{current\|daily_locked\|delayed_24h\|delayed}:{lowest\|highest}` |
+| State extrema / `MonitorPrice` | Explicit Settings → Manage Sources selection enables two combined lowest/highest sensors for one chosen fuel/area | FPA NSW combined Unleaded 91 Lowest Price / `sensor.fpa_nsw_u91_combined_lowest_price` | `fpa-monitor:{owner_resource_id}:statistics:v2:{jurisdiction}:{canonical_fuel}:combined:{lowest\|highest}` |
 | FuelCheck cache / `FuelCheckDomainStatus` | One NSW/ACT source-domain and one TAS source-domain status when the family runtime exists; actionable cache/connection status | FPA FuelCheck NSW cache / `sensor.fpa_fuelcheck_nsw_cache`; TAS equivalent | `fpa-fuelcheck-family:{NSW\|TAS}:cache:v1` |
 | Independent cache / `IndependentProviderStatus` | One per configured independent provider runtime option, including QLD, VIC, WA and MyFuel NT; shared schema, provider-specific evidence | FPA QLD cache / `sensor.fpa_qld_cache` (VIC, WA and NT equivalents) | `fpa-provider:{provider}:cache:v1` |
 | Saved location / `SavedLocationConfiguration` | Only when that saved-location subentry explicitly opts into `emit_status`; confirms saved configuration, not price coverage | {saved location title} configuration / `sensor.{slug}_configuration` | `saved-location:{resource_id}:configuration` |
@@ -110,7 +110,7 @@ HA also adds standard `friendly_name`, `icon`, `unit_of_measurement` and
 | --- | --- | --- |
 | `status` | string, `price_data_available` | Price-data status, not physical stock. Complete vocabulary: `price_data_available`, `no_eligible_price`, `fuel_reported_unavailable`, `source_use_not_cleared`, `evaluation_unavailable`. Last three apply to unavailable Favourite data. |
 | `scope` | string, `Configured eligible cache only; coverage incomplete` | Explicit coverage limit; never a whole-market assertion. |
-| `matches` | integer or null, `14` | Monitors: eligible matching station/fuel records in fixed radius; extrema: eligible records in that temporal group. Null means location/evaluation unavailable, not zero matches. Not supplied for fixed Favourites. |
+| `matches` | integer or null, `14` | Monitors: eligible matching station/fuel records in fixed radius; combined extrema: eligible records across selected coverage; earlier temporal extrema: records in that group. Null means location/evaluation unavailable, not zero matches. Not supplied for fixed Favourites. |
 | `canonical_fuel` | string, `premium_diesel` | Single canonical fuel identifier; available from monitor config or fixed extrema identity even without a winning row. No redundant display-label fuel attribute. |
 | `radius_km` | number or null, `30` | Fixed monitor radius in km; only Area monitors. |
 | `station_name` | string, `Mobil Ballina` | Winning/fixed station display name from the retained row; omitted without row. Can differ from the Favourite's editable saved label. |
@@ -123,7 +123,7 @@ HA also adds standard `friendly_name`, `icon`, `unit_of_measurement` and
 | `source_update_zone` | string, `unknown` | Source interpretation description; unknown or inferred source time is not presented as provider-confirmed UTC. |
 | `effective_from` | aware timestamp string | Explicit published daily period start, only where supported. Omitted otherwise. |
 | `effective_until` | aware timestamp string | Explicit published daily period end, only where supported. |
-| `temporal_class` | string: `current`, `daily_locked`, `delayed_24h`, `delayed` | Current provisional, published daily, or separately delayed observation. Extrema retain their fixed class even without a row; no mixed-class extrema. |
+| `temporal_class` | string: `current`, `daily_locked`, `delayed_24h`, `delayed` | Current provisional, published daily, or separately delayed observation. Combined extrema describe the winning observation; no winning class is asserted while unavailable. Earlier temporal extrema retain their historical fixed-class meaning. |
 | `source_attribution` | string | Connector-declared source attribution where compliance metadata applies. Omitted for legacy unimplemented compliance bindings; source identity still retained. |
 | `source_notices` | list of objects `{id: string, text: string}` | Exact required notices, including dynamic Queensland calendar year. Empty list means none declared, not clearance. |
 | `price_label` | `24h delayed` or `Delayed` | Concise delayed-data warning; omitted for other temporal classes. |
@@ -132,8 +132,8 @@ HA also adds standard `friendly_name`, `icon`, `unit_of_measurement` and
 
 A winning row's provenance can remain in attributes briefly while a deadline
 makes its numeric entity unavailable; it is evidence, not a usable current price.
-Each extrema series permanently binds canonical fuel, jurisdiction, temporal
-class and lowest/highest role. For example NSW U91 Lowest and NSW Premium Diesel
+Each new combined extrema series permanently binds canonical fuel, jurisdiction
+and lowest/highest role; earlier temporal series retain their original class. For example NSW U91 Lowest and NSW Premium Diesel
 Lowest have distinct unique IDs, entity IDs and Recorder statistic IDs. Returning
 to NSW U91 restores its retained registry identity, including a user-renamed ID.
 Settings changes activate the selected eight identities and remove prior ones
@@ -392,3 +392,32 @@ internal unique IDs and semantic temporal distinctions. The complete generated
 mapping, custom-ID/collision handling and rollback implications are recorded in
 [Dev73 entity naming](development/DEV73_ENTITY_NAMING.md). Historical examples
 above describe their original build checkpoints.
+
+
+## v0.2.0b4 combined extrema transition
+
+This section supersedes the historical temporal-extrema arrangement above.
+Only two combined extrema are activated. Unique IDs are
+`fpa-monitor:{resource}:statistics:v2:{area}:{fuel}:combined:{lowest|highest}`;
+entity IDs are `sensor.fpa_{area}_{fuel}_combined_{lowest|highest}_price`.
+All earlier current/daily/delayed entries retain exact IDs and historical samples
+and become disabled by integration unless already disabled by the user. They are
+not repurposed. No Recorder migration, data deletion or history merge occurs.
+A rollback to b3 requires owner review/re-enabling of earlier temporal entities;
+it does not convert combined observations into current-only observations.
+
+Combined `temporal_class` describes the winner, not a fixed class. When no winner
+exists, `measurement_scope: combined` identifies the measurement; status is
+`no_eligible_price`, `evaluation_unavailable` or `selection_inactive`. Winning
+station jurisdiction is separate from configured `jurisdiction`; address/suburb,
+source link, source/acquisition/effective times, display deadline and freshness
+metadata are exposed when provided. No suburb or timestamp is invented.
+`matches` is the eligible count at the existing evaluation; represented coverage
+remains qualified/incomplete. Prices use AUD/L, measurement and precision 3.
+WA daily and VIC 24h delayed prices participate with their original notices and
+labels. The scope includes only the owner's normal local HA measurement history,
+not a separate WA observation archive or dataset retention permission.
+
+
+See the [v0.2.0b4 release notes](releases/v0.2.0b4.md) for exact new/retired
+entity naming, automatic retirement, reference changes and rollback.

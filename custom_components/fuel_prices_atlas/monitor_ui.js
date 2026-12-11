@@ -225,13 +225,13 @@ function fpaInstallMonitorUx(Panel){
    const radius=new Intl.NumberFormat(this.presentation().locale).format(item.radius);
    const card=this.el('article','',this.statsMonitors);card.className='monitor-group';
    const heading=this.el('h4',origin+' · '+this.fuelLabel(item.fuel)+' · ',card);
-   this.el('span',radius+' km',heading).className='distance-colour';
+   this.el('span',this.distance(radius,3,0),heading).className='distance-colour';
    const value=data.values.monitors?.[item.id];
    this.savedPriceGrid(card,[{row:value?.cheapest,label:'Cheapest'},{row:value?.nearest,label:'Nearest'}],'monitor-'+item.id);
 
    const manage=this.el('div','',this.monitorSettingsList);this.el('h4',item.name,manage);
    const summary=this.el('p',origin+' · '+this.fuelLabel(item.fuel)+' · ',manage);
-   this.el('span',radius+' km',summary).className='distance-colour';
+   this.el('span',this.distance(radius,3,0),summary).className='distance-colour';
    if(admin){this.button('Edit monitor',manage,()=>this.editMonitor(item));this.button('Delete monitor',manage,()=>this.confirmMonitorDelete('monitor_delete',item));}
   }
   if(!data.monitors.length)this.el('p','No area price monitors configured.',this.statsMonitors);
@@ -375,7 +375,7 @@ function fpaInstallMonitorUx(Panel){
   });
  },
  renderStatistics(parent,configure=false){
-  const data=this.monitorData;this.el('p',configure?'Optional HA sensors retain separate temporal classes and stable historical identities for the selected fuel and area. The combined on-screen extrema do not merge those Recorder series.':'Lowest and highest eligible prices across current, daily and delayed observations in configured coverage. Delayed observations do not confirm the pump price now.',parent);
+  const data=this.monitorData;this.el('p',configure?'Create two combined HA price sensors for the selected fuel and area, using the same eligible saved observations as Stats. These may include daily prices and 24-hour delayed prices. Earlier temporal sensor IDs and their history are retained disabled; the new combined IDs start separate measurement histories.':'Lowest and highest eligible prices across current, daily and delayed observations in configured coverage. Delayed observations do not confirm the pump price now.',parent);
   const filters=this.el('div','',parent);filters.className='stats-filters';
   const fuel=this.el('select','',this.el('label','Fuel:',filters));for(const p of this.catalog.products)this.option(fuel,p.code,p.label);fuel.value=data.statistics?.fuel||this.fuel.value;
   const state=this.el('select','',this.el('label','Area:',filters));for(const code of ['AU','NSW','ACT','TAS','QLD','VIC','WA','SA','NT'])this.option(state,code,code==='AU'?'Australia · configured coverage':code);state.value=data.statistics?.jurisdiction||'AU';
@@ -402,8 +402,7 @@ function fpaInstallMonitorUx(Panel){
     // extrema when equivalent. A different preview still uses the cached API.
     snapshot??=await this.api('monitors');
     const existing=snapshot?.values?.statistics;
-    const waPreview=['AU','WA'].includes(selection.jurisdiction)&&snapshot?.preview_only_providers?.includes('WA');
-    const stats=!waPreview&&existing?.selection?.fuel===selection.fuel&&existing.selection.jurisdiction===selection.jurisdiction?
+    const stats=existing?.selection?.fuel===selection.fuel&&existing.selection.jurisdiction===selection.jurisdiction?
       existing:await this.api('statistics_preview',selection);
     if(token!==revision||!results.isConnected)return;
     status.textContent='';this.renderStatisticsGroups(results,stats);
@@ -424,10 +423,18 @@ function fpaInstallMonitorUx(Panel){
   if(stats.partial_sources?.includes('WA'))this.el('p',stats.scope,parent).className='detail';
   if(!Object.keys(stats.temporal_groups).length)this.el('p','No eligible saved prices for this selection.',parent);
   this.el('p','Most current available prices, including any published with a 24-hour delay. Keep that delay in mind when comparing prices.',parent).className='detail';
-  const groups=Object.values(stats.temporal_groups);
-  const eligible=role=>groups.map(group=>group[role]).filter(row=>row&&this.isDisplayEligible(row)&&Number.isFinite(Number(row.price_exact)));
-  const lows=eligible('lowest').sort((a,b)=>Number(a.price_exact)-Number(b.price_exact));
-  const highs=eligible('highest').sort((a,b)=>Number(b.price_exact)-Number(a.price_exact));
+  const cached=stats.combined&&(!stats.combined_until||Date.parse(stats.combined_until)>Date.now());
+  const groups=cached?[stats.combined]:Object.values(stats.temporal_groups);
+  const eligible=role=>groups.map(group=>group[role]).filter(row=>row?.price_basis==='AUD/L'&&this.isDisplayEligible(row)&&typeof row.price_exact==='string'&&/^\d+(?:\.\d+)?$/.test(row.price_exact));
+  const comparePrice=(a,b)=>{
+   const [left,lf='']=a.price_exact.split('.'),[right,rf='']=b.price_exact.split('.');
+   const x=BigInt(left),y=BigInt(right),width=Math.max(lf.length,rf.length);
+   if(x!==y)return x<y?-1:1;
+   const l=lf.padEnd(width,'0'),r=rf.padEnd(width,'0');
+   return l===r?0:l<r?-1:1;
+  };
+  const lows=eligible('lowest').sort(comparePrice);
+  const highs=eligible('highest').sort((a,b)=>comparePrice(b,a));
   if(lows.length||highs.length)this.savedPriceGrid(parent,[{row:lows[0],label:'Lowest'},{row:highs[0],label:'Highest'}],'stats-combined');
 
  },

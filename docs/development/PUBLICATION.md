@@ -1,40 +1,36 @@
 # Public distribution preparation
 
-Preparation checkpoint, 2 December 2026. The integration is private; publication,
-main promotion, remote protection and external installation remain unapproved.
-The separate shared library and private development resources remain private.
-This guide is an acceptance procedure, not evidence that Marketplace installation
-has passed. See [installation](../user/INSTALLATION.md) and [release management](MARKETPLACE_RELEASE.md).
+Owner-approved bounded publication, 3 December 2026. The official active integration
+is `LoznOz/fuel-prices-atlas` (ID 1481403530), beginning at clean root
+`68262c501dcfbd7d48187fadfa55370fe29bbd08`. The original integration repository
+is the private/read-only historical archive; the separately maintained Python
+library remains private. Existing provider decisions and notices are authoritative.
 
-## Distribution source and version
+## Beta source and acceptance scope
 
-The proposed identity is `LoznOz/fuel-prices-atlas`. Use one integration directory,
-`custom_components/fuel_prices_atlas`, and root `hacs.json`. The manifest and build
-record both identify `0.2.0b3.dev76`; the complete reviewed library/client is bundled.
-Home Assistant supplies aiohttp; the manifest separately requires tzdata 2026.5.
-No private package or Git repository is needed at installation. The declared Core
-floor is 2026.11.3; qualification does not automatically extend to future Core versions.
+The approved initial public pre-release is **v0.2.0b3**, based on accepted Dev76.
+The manifest, current build release record and frontend/cache stamps match the tag.
+All other component bytes are unchanged: no data migration, acquisition, credentials,
+identity, history or accounting change. The beta uses its immutable GitHub release
+source tree with one component and root `hacs.json`; no ZIP asset or new Dev build.
+Core minimum remains 2026.11.3. Preserve historical build and contributor provenance.
 
-The [official release guide](https://contributors.home-assistant.io/marketplace/guides/releases/)
-allows a repository without releases to install its default-branch commit, displayed
-as a commit hash. Dev76 can therefore be an explicitly approved initial Add from
-link trial without cosmetic renumbering or a new ZIP. Promote the verified source
-before public visibility; the older current main must never be the trial download.
-This path has weaker immutable-version/rollback discovery than published releases.
-The `homeassistant` floor is only enforced for repositories with releases, so check
-the trial Core version explicitly. Any source update changes the moving trial target.
+Public visibility is followed immediately by the agreed main protection, then the
+exact ongoing guard's visibility field changes to public. Demonstrate server controls
+using bounded disposable probes before the protected metadata/docs PR merge/release.
+Routine verified codex branches and PRs use standing authority; direct main pushes,
+force/deletion, tags/releases, security exceptions and protected operations keep gates.
 
-A versioned release is a separate decision. The existing release gate accepts exact
-`vX.Y.Z` or `vX.Y.ZaN/bN/rcN` parity across tag, manifest and build record, not `.dev`
-versions. Do not bypass it or tag Dev76. A later approved beta release needs justified
-version metadata changes, renewed source-bound acceptance and a published GitHub
-release, with opt-in pre-release discovery. No ZIP asset is required by this source
-layout. Keep prior compatible versions for rollback.
+Publication/source verification reuses accepted Dev76 native/physical evidence within
+its scope. The owner has accepted the observed commit-based Marketplace install/restart and
+existing data presence. The current targeted findings below distinguish manual named-version selection,
+beta discovery and default-disabled entity visibility. No broader state/device acceptance is inferred.
+No personal-browser automation, production HAOS modification or provider request is
+part of publication. See [installation/upgrade](../user/INSTALLATION.md).
 
-## Proposed GitHub Free protection
+## Approved GitHub main protection
 
-Use a classic branch protection rule for exact `main`, after public visibility and
-explicit approval. [GitHub documents public Free support](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
+Use a classic branch protection rule for exact `main`, immediately after the approved public visibility change. [GitHub documents public Free support](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
 
 | Setting | Proposed value |
 | --- | --- |
@@ -88,7 +84,7 @@ Do not auto-merge unreviewed fork changes. Release approval remains separate.
 
 ## Marketplace installation acceptance procedure
 
-After disclosure/rights clearance and the applicable publication/test approvals:
+After the approved clean-source publication and applicable installation authority:
 
 1. Confirm the exact public repository/default source and intended version before
    opening the README badge. Test its official `marketplace_repository` redirect
@@ -111,7 +107,7 @@ After disclosure/rights clearance and the applicable publication/test approvals:
    understood. Keep private backup/journals outside the component folder.
 6. Rehearse compatible complete-code rollback with current journals preserved. A
    no-release trial may need a retained verified ZIP/source; it cannot claim
-   released-version selection. A release path must test **Install another version**.
+   released-version selection. The first beta has no earlier public release; do not use version selection as a generic downgrade.
    Never restore old accounting to obtain a successful rollback. Test fresh setup
    again, record limits and obtain separate live/physical/external-trial approvals.
 
@@ -132,3 +128,75 @@ Official references: [Marketplace user guide](https://www.home-assistant.io/inte
 [metadata](https://contributors.home-assistant.io/marketplace/reference/hacs-json/),
 [branch rule setup](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule),
 [workflow security](https://docs.github.com/en/actions/reference/security/secure-use).
+
+## Core 2026.11.3 targeted Marketplace acceptance — 3 December 2026
+
+Owner environment: Core 2026.11.3, Supervisor 2026.11.0, OS 18.4, frontend
+20261028.8. Initial custom-link install offered 5da5e7a, matching the immutable
+v0.2.0b3 commit; upgrade/restart/header/existing data and Up-to-date commit versions
+passed. Owner subsequently selected the named pre-release via the repository menu's
+**Install another version**. With discovery still off, Marketplace offered the same
+5da5e7a commit as a misleading update from v0.2.0b3.
+
+Read-only registry evidence proves `switch.fuel_prices_atlas_pre_release` exists,
+unique_id 1481403530, disabled_by integration, hidden_by null, name null. The update
+entity is enabled with the same repository ID. Creation failure is disproven; no
+stable-release requirement suppresses switch creation. The exact reason a display
+name search did not list it is not inferred from this metadata; use the exact-ID
+supported link/enable controls documented in the installation guide.
+
+Pinned Core commit `92da9f154079459b9e547126f9bd9fce726de16a` and frontend commit
+`1ea5f1ab4f487eee3e4042099d3bc8806e0c68fa` were checked at blob identity. The release
+refresh knows prereleases (`data.releases=True`) but no normal publication populates
+`last_version`; beta opt-out therefore advertises main/last commit. Switch creation
+is unconditional for installed repos and its default enabled state follows show_beta.
+The manual release-list endpoint returns prereleases regardless of opt-in. The
+frontend chooser lists them without filtering, while its full repository menu also
+has **Include pre-releases**, which sets the same show_beta preference as switch On.
+
+Sources: [release refresh](https://github.com/home-assistant/core/blob/92da9f154079459b9e547126f9bd9fce726de16a/homeassistant/components/marketplace/repositories/base.py#L1592-L1627),
+[availability](https://github.com/home-assistant/core/blob/92da9f154079459b9e547126f9bd9fce726de16a/homeassistant/components/marketplace/repositories/base.py#L542-L556),
+[switch setup/default](https://github.com/home-assistant/core/blob/92da9f154079459b9e547126f9bd9fce726de16a/homeassistant/components/marketplace/switch.py#L19-L58),
+[manual releases endpoint](https://github.com/home-assistant/core/blob/92da9f154079459b9e547126f9bd9fce726de16a/homeassistant/components/marketplace/websocket/repository.py#L431-L484),
+[chooser](https://github.com/home-assistant/frontend/blob/1ea5f1ab4f487eee3e4042099d3bc8806e0c68fa/src/panels/marketplace/dialogs/dialog-marketplace-install.ts#L618-L681),
+[full-page opt-in menu](https://github.com/home-assistant/frontend/blob/1ea5f1ab4f487eee3e4042099d3bc8806e0c68fa/src/panels/marketplace/components/ha-marketplace-repository-overflow-menu.ts#L253-L286).
+
+Recommendation: **retain the existing immutable GitHub pre-release unchanged**.
+Use **Install another version → v0.2.0b3**, and **Include pre-releases** on the full
+repository page for future beta discovery. Optional entity controls: exact-ID search,
+Enabled/save, follow HA notice, then On. Enabling alone does not opt in. The earlier
+normal-publication flag proposal is withdrawn; no release, tag, runtime or build
+change is warranted. Source-method/scheduling reproduction passed 25 focused cases,
+including the same-commit false update and its correction through beta opt-in.
+**MP-ACCEPTANCE-01 closed within the verified scope — 3 December 2026.**
+After upgrading to Core **2026.12.0**, the owner confirmed in the actual Marketplace
+interface: FPA **v0.2.0b3 installed and set up**, **pre-releases included**, and the
+misleading same-commit update notification eliminated. This accepts the beta
+configuration/update-discovery journey; it does not establish broader Core/device,
+fresh-install, uninstall, rollback, history/accounting or provider acceptance.
+The exact-ID entity enable/delay flow remains optional source-backed troubleshooting,
+not a separately observed owner UI acceptance. No release, runtime or live HAOS
+change was made by Codex. Public README/installation now focus on the user journey;
+technical source identities and original observations remain in this record.
+
+
+## v0.2.0b4 - combined extrema, 4 December 2026
+
+The combined-extrema correction passed automated verification and owner testing
+on HAOS/Core 2026.12.0. This release uses matching version metadata and the tagged
+source tree; b3 stays available. Repository visibility/protection, the shared
+library and provider acquisition safeguards are unchanged. See the
+[user-facing release notes](../releases/v0.2.0b4.md).
+
+
+## v0.2.0b5 — FPA-ARCH-01 final acceptance, 6 December 2026
+
+The owner accepted all eleven bounded physical checks and authorised protected
+PR #5 promotion and this beta pre-release. It releases the exact accepted shared
+QLD/VIC/WA transport with only release-version/cache metadata changes. The reviewed
+library runtime remains fc37987; its independent native verification is complete.
+The library remains private and bundled; no standalone library publication occurs.
+Existing repository protections, provider controls and tagged-source Marketplace
+layout remain. No configuration, entity or manual data migration is required from
+b4/the accepted candidate. Broader acceptance and retained requirements stay open.
+See [user-facing release notes](../releases/v0.2.0b5.md).

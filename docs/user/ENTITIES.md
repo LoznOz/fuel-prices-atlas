@@ -25,13 +25,14 @@ Each monitor has two numeric sensors: **FPA Home Premium Diesel Cheapest Price**
 | Temporal meaning | `temporal_class`: current, daily_locked, delayed_24h or generic delayed when duration is unknown; known 24-hour delayed sensors include `price_label: 24h delayed` |
 | Source conditions | Applicable required source attribution/notices |
 
-Eligible VIC prices can be selected with explicit delayed classification. WA supplies its existing cache status entity. Future FuelWatch prices use their 6 am Perth effective boundary, and the confirmed HA owner can view eligible WA prices in Favourites, area monitors and non-persistent statistics. WA Recorder and persisted price history are gated. Expired source rows are excluded. Existing provider cache and configuration sensors retain registry identities.
+Eligible VIC prices can be selected with explicit delayed classification. WA supplies its existing cache status entity. Future FuelWatch prices use their 6 am Perth effective boundary, and the confirmed HA owner can view eligible WA prices in Favourites, area monitors and non-persistent statistics. WA combined extrema support normal HA Recorder history; separate WA Favourite/area-monitor persistence remains gated. Expired source rows are excluded. Existing provider cache and configuration sensors retain registry identities.
 
 The confirmed HA owner can read current WA Favourites, area-monitor values
 and on-screen price statistics for WA or configured Australian coverage.
 These views use eligible cached prices and
 create no additional sensors or observed history.
-Persisted WA monitor, statistics and favourite-history surfaces remain held.
+Persisted WA area-monitor and favourite-history surfaces remain held. The two
+combined extrema and their normal HA measurement history are supported.
 
 Monitor sensors refresh from eligible saved data after cache publication or
 relevant configuration changes. Several notifications can share one evaluation.
@@ -55,7 +56,7 @@ cannot supply a price to a monitor or Find Fuel.
 ## Optional statistics and favourites
 
 Use **Stats → State Price Overview** to preview one fuel and area from eligible
-saved observations. Current, daily locked and delayed prices remain separate.
+saved observations. One combined lowest/highest comparison includes eligible current, daily and delayed observations. The winning observation retains its publication label.
 Administrators configure an explicit selection and HA statistics sensors under
 **Settings → Manage Sources → State Price Overview sensors**. These figures describe configured coverage.
 
@@ -82,9 +83,18 @@ A normal HA automation can use a numeric-state trigger below a chosen threshold.
 
 These are shared native HA entities and follow HA's normal entity/dashboard permissions; they are not a per-device private search. Use HA's access controls when deciding who may see configured monitor results. The authenticated FPA API separately checks source use and administrator-only configuration changes.
 
-State Price Overview extrema have fixed fuel, geographic jurisdiction, temporal
-class and lowest/highest identities from Dev59+ux2. Only the selected fuel/area
-is active (up to eight sensors); returning to an earlier selection restores its
-registry identity. Inactive records and Recorder history are retained. Legacy
-mutable-slot entries are disabled and never reused as fixed-series history.
+Combined extrema have fixed fuel, geographic scope and lowest/highest identities.
+Enable the two HA sensors in Settings → Manage sources. For Australia Premium
+Diesel their IDs are `sensor.fpa_au_premium_diesel_combined_lowest_price` and
+`sensor.fpa_au_premium_diesel_combined_highest_price`. They reflect the eligible
+saved prices used by Stats, including approved WA daily and VIC 24h delayed
+observations. Winning station, source, timestamps and publication class remain
+attributes. Configured coverage is incomplete; these are not whole-market claims.
+
+Earlier current, daily and delayed extrema are retired and retained disabled.
+Their entity IDs, unique IDs and Recorder history remain untouched. The combined
+pair starts fresh measurement series; update automations/cards to the new IDs
+without renaming an old sensor or copying its historical statistics. Returning to
+a previous fuel/area restores its combined identity. Missing eligible observations
+make the combined sensor unavailable; failed evaluation has a separate status.
 See the [complete identity and cleanup rules](../HA_ENTITY_REFERENCE.md).

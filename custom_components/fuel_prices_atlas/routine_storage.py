@@ -81,14 +81,18 @@ class Store:
             finally:day.close()
         return events,previous
 
-    def _append(self,kind,at,**fields):
+    def _append(self,kind,at,*,verify_write=False,**fields):
         at=utc(at);events,previous=self.scan()
         if events and at<utc(datetime.fromisoformat(events[-1]['at'])):raise StorageError('routine_clock_conflict')
         directory=self.path/at.date().isoformat()
         day=PrivateDirectory(directory,create=not directory.exists())
         try:
             event=dict(kind=kind,at=at.isoformat(),**fields)
-            day.write_once(f'e-{len(events)+1:09d}.json',encode(dict(schema='fpa.routine.event.v1',previous=previous,payload=event)))
+            name=f'e-{len(events)+1:09d}.json'
+            raw=encode(dict(schema='fpa.routine.event.v1',previous=previous,payload=event))
+            day.write_once(name,raw)
+            if verify_write and day.read(name)!=raw:
+                raise StorageError('routine_pretransport_write_unverified')
         finally:day.close()
         return len(events)+1
 
@@ -142,9 +146,16 @@ class Store:
         state=self.state()
         return state,self._charges(state['events'])
 
-    def reserve(self,operation,now,minimum_gap):
+    def reserve(self,operation,now,minimum_gap,*,guarded_transport=False):
         now=utc(now)
         if operation not in POLICIES[self.provider]['operations']:raise StorageError('routine_operation_invalid')
+        if type(guarded_transport) is not bool:raise StorageError('routine_pretransport_guard_invalid')
+        attestation=None
+        if guarded_transport:
+            if operation not in POLICIES[self.provider].get('pretransport_operations',()):
+                raise StorageError('routine_pretransport_operation_invalid')
+            from .core_bridge import core_module
+            attestation=core_module('pretransport').reservation_guard(operation,now,minimum_gap)
         with self.io.locked():
             state=self.state()
             if state['hold']:raise BudgetHold('routine_review_hold')
@@ -166,14 +177,54 @@ class Store:
             # endpoint field identifies reference requests to this scheduler;
             # routine2 still counts every reservation on a binary rollback.
             if self.provider=='NSW' and operation=='reference':
-                return self._append('reserve',now,operation='full',endpoint_operation='reference',**({'recovery_reservation':scheduling} if scheduling else {}))
-            return self._append('reserve',now,operation=operation,**({'recovery_reservation':scheduling} if scheduling else {}))
+                identity=self._append('reserve',now,operation='full',endpoint_operation='reference',verify_write=attestation is not None,
+                    **({'recovery_reservation':scheduling} if scheduling else {}),
+                    **({'transport_guard':attestation} if attestation is not None else {}))
+            else:
+                identity=self._append('reserve',now,operation=operation,verify_write=attestation is not None,
+                    **({'recovery_reservation':scheduling} if scheduling else {}),
+                    **({'transport_guard':attestation} if attestation is not None else {}))
+            return identity
 
     def handoff(self,request,at):
         with self.io.locked():
             state=self.state()
             if request not in state['pending'] or request in state['handoffs']:raise StorageError('routine_handoff_conflict')
-            self._append('handoff',at,request=request)
+            self._append('handoff',at,request=request,
+                verify_write='transport_guard' in state['pending'][request])
+
+    def _pretransport_candidate(self,state,now,*,cohort_verified,owner_active):
+        """Adapt a complete private-journal replay to the shared pure predicate."""
+        allowed=POLICIES[self.provider].get('pretransport_operations',())
+        if not allowed or len(state['pending'])!=1:return None
+        identity,event=next(iter(state['pending'].items()))
+        if event.get('transport_guard') is None:return None
+        if decode(self.io.read('origin.json'))!=self.origin:
+            raise StorageError('routine_original_accounting_changed')
+        from .core_bridge import core_module
+        model=core_module('pretransport')
+        operation=event.get('endpoint_operation',event['operation'])
+        facts=model.Facts(identity,len(state['events']),tuple(state['pending']),operation,
+            datetime.fromisoformat(event['at']),event.get('transport_guard'),
+            identity in state['handoffs'],identity in state['responses'],bool(state['hold']),
+            owner_active,True,cohort_verified,not any(at>utc(now) for _,at in self._charges(state['events'])))
+        return model.candidate(facts,now,allowed)
+
+    def pretransport_candidate(self,now,*,cohort_verified,owner_active):
+        with self.io.locked():
+            return self._pretransport_candidate(self.state(),now,
+                cohort_verified=cohort_verified,owner_active=owner_active)
+
+    def pretransport_deadlines(self,state,proof):
+        """Retain operation and source deadlines without merging normal cadences."""
+        result=[proof.minimum_not_before]
+        if POLICIES[self.provider].get('pretransport_source_deadline') and state['cycles']:
+            result.append(datetime.fromisoformat(state['cycles'][-1]['next_due']))
+        elif proof.operation in state['next_due']:
+            result.append(state['next_due'][proof.operation])
+        result.extend(datetime.fromisoformat(e['server_not_before']) for e in state['events']
+            if e.get('server_not_before'))
+        return result
 
     def response(self,request,status,at,server_not_before=None):
         if type(status) is not int or not 100<=status<=599:raise StorageError('invalid_http_status')
@@ -250,8 +301,20 @@ class Store:
             else:self.io.write_once(name,raw)
         return meta
 
-    def complete(self,requests,operation,outcome,at,next_due,*,value=None,hold=None,oauth_lifecycle=None,processing_diagnostic=None,scheduling=None,unhanded_only=False,commit_guard=None):
+    def complete(self,requests,operation,outcome,at,next_due,*,value=None,hold=None,oauth_lifecycle=None,processing_diagnostic=None,scheduling=None,unhanded_only=False,commit_guard=None,pretransport=None):
         with self.io.locked():
+            if pretransport is not None:
+                current=self.state()
+                proof=self._pretransport_candidate(current,at,cohort_verified=True,owner_active=False)
+                if (proof is None or proof!=pretransport or list(requests)!=[proof.request_id]
+                        or operation!=proof.operation or value is not None or hold is not None
+                        or outcome!='interrupted_before_handoff' or type(processing_diagnostic) is not dict
+                        or processing_diagnostic.get('request_id')!=proof.request_id
+                        or processing_diagnostic.get('charge_retained') is not True
+                        or processing_diagnostic.get('reconciled') is not True):
+                    raise StorageError('routine_pretransport_evidence_changed')
+                deadlines=self.pretransport_deadlines(current,proof)
+                if utc(next_due)<max(deadlines):raise StorageError('routine_pretransport_deadline_changed')
             if unhanded_only:
                 state=self.state()
                 if (self.provider!='QLD' or state['hold'] or list(state['pending'])!=list(requests)

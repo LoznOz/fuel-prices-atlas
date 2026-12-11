@@ -98,8 +98,11 @@ Source: **FuelWatch, Government of Western Australia**. [FuelWatch](https://www.
 Personal-use correspondence does not establish blanket public redistribution,
 extended retention or derived-history rights. Each installation must establish its
 applicable source authority. Saving the private acknowledgement does not enable
-Routine updates. Long-term Recorder and observed WA history remain outside the
-verified use. Preserve an original response copyright notice when supplied;
+Routine updates. The FPA-BETA-01 owner decision permits eligible WA prices in the two locally
+calculated combined extrema and their normal HA measurement history, under the
+same personal non-commercial use applied to on-screen comparisons. This bounded
+exception does not authorise dataset archives, separate observed WA history,
+external redistribution or changes to request/access safeguards. Preserve an original response copyright notice when supplied;
 do not invent a substitute. FPA displays it with the source quote and panel.
 
 The [official explanation](https://www.consumerprotection.wa.gov.au/fuelwatch-and-fuel-prices)

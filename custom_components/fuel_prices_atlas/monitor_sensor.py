@@ -4,9 +4,11 @@ from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers import entity_registry as er
 from .const import DOMAIN
+from .price_measurement import AU_PRICE_UNIT, australian_row
 from .monitoring import KEY
 
 TEMPORAL_CLASSES=('current','daily_locked','delayed_24h','delayed')
+STATISTICS_CLASSES=('combined',)
 
 
 def statistics_unique_id(resource_id, item, rank):
@@ -18,7 +20,7 @@ def statistics_unique_id(resource_id, item, rank):
 class MonitorPrice(CoordinatorEntity,SensorEntity):
     _attr_should_poll=False
     _attr_has_entity_name=True
-    _attr_native_unit_of_measurement='AUD/L'
+    _attr_native_unit_of_measurement=AU_PRICE_UNIT
     _attr_suggested_display_precision=3
     _attr_state_class=SensorStateClass.MEASUREMENT
     _attr_icon='mdi:gas-station'
@@ -55,7 +57,7 @@ class MonitorPrice(CoordinatorEntity,SensorEntity):
         if name.casefold().endswith(' '+product.casefold()):name=name[:-len(product)].rstrip()
         if self.measurement:
             area=self.measurement[1]
-            period={'current':'','daily_locked':'daily','delayed_24h':'24h delayed','delayed':'delayed'}[self.item_id]
+            period={'current':'','daily_locked':'daily','delayed_24h':'24h delayed','delayed':'delayed','combined':'combined'}[self.item_id]
             name=' '.join(part for part in (area,period) if part)
         prefix=f"FPA {name} {product}"
         suffix='Price' if self.kind=='favourites' else self.rank.title()+' Price'
@@ -77,6 +79,7 @@ class MonitorPrice(CoordinatorEntity,SensorEntity):
     @property
     def statistics(self):
         """Reject stale results/configuration even before reconciliation runs."""
+        if self.item_id=='combined' and getattr(self.coordinator,'_closed',False):return {}
         config=self.coordinator.config['statistics']
         stats=(self.coordinator.data or {}).get('statistics') or {}
         selection=stats.get('selection') or {}
@@ -97,13 +100,16 @@ class MonitorPrice(CoordinatorEntity,SensorEntity):
         else:
             from .monitor_model import temporal
             stats=self.statistics
-            row=stats.get('temporal_groups',{}).get(self.item_id,{}).get(self.rank)
+            if self.item_id=='combined':
+                row=self.coordinator.statistics_extrema(stats)[0].get(self.rank)
+            else:row=stats.get('temporal_groups',{}).get(self.item_id,{}).get(self.rank)
             if row:
                 fuel,area=self.measurement
                 geography=row.get('geographical_jurisdiction') or row.get('source_state') or row['provider']
-                if (row['canonical_fuel']!=fuel or temporal(row)!=self.item_id or
+                if (row['canonical_fuel']!=fuel or (self.item_id!='combined' and temporal(row)!=self.item_id) or
                         area not in ('AU',geography)):row=None
-        return row if row is None or self.coordinator.permitted(row['provider']) else None
+        if not australian_row(row):return None
+        return row if self.coordinator.permitted(row['provider'],**({'surface':'statistics'} if self.kind=='statistics' and self.item_id=='combined' else {})) else None
 
     @property
     def available(self):
@@ -129,14 +135,23 @@ class MonitorPrice(CoordinatorEntity,SensorEntity):
         if self.kind=='statistics':
             stats=self.statistics
             result.update(canonical_fuel=self.measurement[0],jurisdiction=self.measurement[1],
-                          temporal_class=self.item_id,covered_jurisdictions=stats.get('jurisdictions',[]),
-                          matches=(stats.get('temporal_groups') or {}).get(self.item_id,{}).get('count',0) if stats else None)
+                          temporal_class=self.item_id if self.item_id!='combined' else None,covered_jurisdictions=stats.get('jurisdictions',[]),
+                          measurement_scope=self.item_id,
+                          matches=(stats.get('matches',0) if self.item_id=='combined' else (stats.get('temporal_groups') or {}).get(self.item_id,{}).get('count',0)) if stats else None)
+        if self.kind=='statistics' and self.item_id=='combined' and not self.available:
+            if not self.coordinator.last_update_success:result['status']='evaluation_unavailable'
+            elif not self.statistics:result['status']='selection_inactive'
         if self.kind=='favourites' and not self.available:
             state=(self.coordinator.data or {}).get('favourites',{}).get(self.item_id,{}).get('status')
             if state in ('fuel_reported_unavailable','source_use_not_cleared','evaluation_unavailable'):result['status']=state
         if row:
-            for key in ('station_name','station_code','provider','source_domain','canonical_fuel',
-                        'distance_km','acquired_utc','source_update_original','source_update_zone','effective_from','effective_until'):
+            keys=('station_name','station_code','provider','source_domain','canonical_fuel',
+                  'distance_km','acquired_utc','source_update_original','source_update_zone','effective_from','effective_until')
+            if self.kind=='statistics' and self.item_id=='combined':
+                keys+=('address','suburb','source_instant','freshness','temporal','display_until')
+                result['station_jurisdiction']=row.get('geographical_jurisdiction') or row.get('source_state') or row['provider']
+                if link:=(row.get('compliance') or {}).get('licence_url'):result['source_link']=link
+            for key in keys:
                 if row.get(key) is not None:result[key]=row[key]
             if type(result.get('distance_km')) in (int,float):result['distance_km']=round(result['distance_km'],1)
             result['temporal_class']=temporal(row)
@@ -146,7 +161,8 @@ class MonitorPrice(CoordinatorEntity,SensorEntity):
                 policy=binding(row['provider'])
                 fresh=notices(policy,{}) if row['provider']=='QLD' else row['compliance'].get('notices',[])
                 result['source_notices']=[{'id':n.get('id'),'text':n.get('text')} for n in fresh]
-            if temporal(row)=='delayed_24h':result['price_label']='24h delayed'
+            if temporal(row)=='daily_locked' and self.item_id=='combined':result['price_label']='Daily'
+            elif temporal(row)=='delayed_24h':result['price_label']='24h delayed'
             elif temporal(row)=='delayed':result['price_label']='Delayed'
         return result
 
@@ -160,9 +176,12 @@ async def setup(hass,entry,async_add_entities):
     legacy={f'fpa-monitor:{resource}:statistics:{temporal}:{rank}'
             for temporal in TEMPORAL_CLASSES for rank in ('lowest','highest')}
     for record in tuple(registry.entities.values()):
+        parts=record.unique_id.split(':')
+        retired=(len(parts)==8 and parts[:4]==['fpa-monitor',resource,'statistics','v2']
+                 and parts[6] in TEMPORAL_CLASSES and parts[7] in ('lowest','highest'))
         if (record.domain=='sensor' and record.platform==DOMAIN and
                 record.config_entry_id in (None,entry.entry_id) and
-                record.unique_id in legacy and record.disabled_by is None):
+                (record.unique_id in legacy or retired) and record.disabled_by is None):
             # Keep the old entity_id reserved and all historical samples intact.
             # Its past selections cannot safely be reconstructed or relabelled.
             registry.async_update_entity(record.entity_id,disabled_by=er.RegistryEntryDisabler.INTEGRATION)
@@ -184,7 +203,7 @@ async def setup(hass,entry,async_add_entities):
                 desired[('favourites', alias_id, 'observed')] = alias['item']
         stats=coordinator.config['statistics']
         if stats and stats['sensors']:
-            for temporal in TEMPORAL_CLASSES:
+            for temporal in STATISTICS_CLASSES:
                 for rank in ('lowest','highest'):
                     item={'id':temporal,'name':stats['jurisdiction']+' '+temporal.replace('_',' '),
                           'fuel':stats['fuel'],'jurisdiction':stats['jurisdiction']}

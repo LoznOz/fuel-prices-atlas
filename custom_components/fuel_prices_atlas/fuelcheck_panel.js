@@ -1,5 +1,5 @@
 /* One HA panel. Search preferences belong to this HA user/server and browser. Device fixes remain transient. */
-const FPA_FRONTEND_BUILD='0.2.0b3.dev76';
+const FPA_FRONTEND_BUILD='v0.2.0b5';
 const FPA_STATION_TERM_REQUIRED='Enter a station name, address or suburb';
 class FpaFuelCheckReview extends HTMLElement {
  constructor(){super();this.attachShadow({mode:'open'});this.sequence=0;this.lookupSequence=0;this.locationSequence=0;this.userId=null;this.deviceFix=null;}
@@ -334,7 +334,7 @@ class FpaFuelCheckReview extends HTMLElement {
   this.overviewRank='nearest';this.overviewSaved=false;this.overviewStorageAttempted=false;
   this.overviewKey='fpa.overview.order.v1.'+JSON.stringify([this.server,this.userId]);
   try{const rank=localStorage.getItem(this.overviewKey);if(['nearest','cheapest'].includes(rank)){this.overviewRank=rank;this.overviewSaved=true;}}catch{/* Session choice remains usable. */}
-  this.el('p',preset?preset.label+' · '+this.presentation().number(this.overviewContext.radius_km,0)+' km':'Set Home or a default location in FPA settings.',this.overview).className='overview-location';
+  this.el('p',preset?preset.label+' · '+this.distance(this.overviewContext.radius_km,0):'Set Home or a default location in FPA settings.',this.overview).className='overview-location';
   const choices=this.el('div','',this.overview);choices.className='rank overview-rank';choices.setAttribute('role','group');choices.setAttribute('aria-label','Overview station order');this.overviewButtons={};
   for(const [rank,label]of [['cheapest','Cheapest'],['nearest','Nearest']])this.overviewButtons[rank]=this.button(label,choices,()=>this.chooseOverviewRank(rank));
   this.overviewStorage=this.el('p','',this.overview);this.overviewStorage.className='detail';this.overviewStorage.setAttribute('role','status');this.overviewPreferenceMessage();
@@ -384,7 +384,7 @@ class FpaFuelCheckReview extends HTMLElement {
   for(const row of rows){
    const card=this.el('article','',this.overviewResults);card.className='overview-station';card.dataset.station=row.station_code;
    this.stationName('h2',row,card);const price=this.price(row),amount=this.el('p',price.text,card);amount.className='overview-price';amount.setAttribute('aria-label',price.label);if(price.unit)this.el('small',' '+price.unit,amount);
-   this.el('p',this.presentation().number(row.distance_km,1)+' km away',card).className='detail';if(this.isDelayed(row))this.delayedIndicator(card,row);this.directionsAction(card,row);
+   this.el('p',this.distance(row.distance_km)+' away',card).className='detail';if(this.isDelayed(row))this.delayedIndicator(card,row);this.directionsAction(card,row);
    const info=this.rowInformation(row),rule=this.collectionRule(info),source=this.catalog.notice_presentation?.sources?.[row.provider]?.short_source||info.source;
    if(rule){const key=JSON.stringify([rule.id,info]);if(!groups.has(key))groups.set(key,{info,rows:[],id:'overview-notice-'+groups.size});const group=groups.get(key);group.rows.push(row);const sourceLink=this.link('Source: '+source,'#'+group.id,card);sourceLink.className='detail';sourceLink.addEventListener('click',e=>{e.preventDefault();const target=this.shadowRoot.getElementById(group.id);target?.scrollIntoView({block:'start'});target?.focus({preventScroll:true});});}
    else{this.el('p','Source: '+source,card).className='detail';this.renderNotices(card,info);this.suppliedMetadata(card,row,'overview-metadata-'+rows.indexOf(row));}
@@ -609,7 +609,7 @@ class FpaFuelCheckReview extends HTMLElement {
   else if(o.kind==='coordinates')label='Manual point ('+this.lat.value+', '+this.lon.value+')';
   else if(o.kind==='lookup')label='Retained station point';
   else{const point=this.catalog.presets.find(p=>p.id===o.id);label=(o.id===this.defaultSearchHome()?.id?'Home · ':'')+(point?.label||o.id);}
-  this.el('span',label+' · ',this.resultContext);this.el('strong',this.catalog.products.find(p=>p.code===a.fuel)?.label||a.fuel,this.resultContext).className='fuel-chip';this.el('span',' · '+new Intl.NumberFormat(this.presentation().locale,{maximumFractionDigits:20}).format(a.radius_km)+' km'+(this.applied?'':' · Search not applied'),this.resultContext);
+  this.el('span',label+' · ',this.resultContext);this.el('strong',this.catalog.products.find(p=>p.code===a.fuel)?.label||a.fuel,this.resultContext).className='fuel-chip';this.el('span',' · '+this.distance(a.radius_km,20,0)+(this.applied?'':' · Search not applied'),this.resultContext);
  }
  updateUseHome(){if(this.useHomeButton)this.useHomeButton.hidden=!this.defaultSearchHome();}
  useSearchHome(){
@@ -849,17 +849,20 @@ class FpaFuelCheckReview extends HTMLElement {
   select.addEventListener('change',render);this.button('Refresh usage history',section,load);section.addEventListener('toggle',()=>{if(section.open&&!data)load();});
  }
  presentation(){return FpaDateTime.presentation(this._hass);}
- distance(km){
+ distance(km, maximumFractionDigits=1, minimumFractionDigits=maximumFractionDigits){
   if(typeof km!=='number'||!Number.isFinite(km)||km<0)return 'Distance unavailable';
-  // Search radii and station distances use kilometres; number punctuation
-  // follows the HA user's locale. Display units never change Core ranking.
-  return new Intl.NumberFormat(this.presentation().locale,{style:'unit',unit:'kilometer',unitDisplay:'short',minimumFractionDigits:1,maximumFractionDigits:1}).format(km);
+  const miles=this._hass?.config?.unit_system?.length==='mi';
+  return new Intl.NumberFormat(this.presentation().locale,{style:'unit',unit:miles?'mile':'kilometer',unitDisplay:'short',minimumFractionDigits,maximumFractionDigits}).format(miles?km/1.609344:km);
  }
- // Presentation only: retain exact fractional cents, without float rounding or ranking changes.
+ // Display the admitted basis without changing the amount used in comparisons.
  price(row,selectedLocale){
-  const raw=row.price_exact;
-  if(row.price_basis!=='AUD/L'||typeof raw!=='string'||!/^\d+(?:\.\d+)?$/.test(raw)||!/[1-9]/.test(raw))return {text:'Price unavailable',unit:'',label:'Price units or amount unavailable'};
-  const [whole,fraction='']=raw.split('.'),tail=fraction.replace(/0+$/,'').padEnd(2,'0'),locale=selectedLocale||this.presentation().locale;
+  const raw=row.price_exact, basis=/^([A-Z]{3})\/(L|mL|US gal|imp gal)$/.exec(row.price_basis??'');
+  if(!basis||typeof raw!=='string'||!/^\d+(?:\.\d+)?$/.test(raw)||!/[1-9]/.test(raw))return {text:'Price unavailable',unit:'',label:'Price units or amount unavailable'};
+  const [,currency,volume]=basis,locale=selectedLocale||this.presentation().locale;
+  const pence=currency==='GBP'&&volume==='L'&&/^en-GB(?:-|$)/i.test(locale);
+  let [whole,fraction='']=raw.split('.');
+  if(pence){whole+=fraction.padEnd(2,'0').slice(0,2);fraction=fraction.slice(2);}
+  const tail=fraction.replace(/0+$/,'').padEnd(pence?0:2,'0');
   if(!this.priceFormatters)this.priceFormatters=new Map();
   let format=this.priceFormatters.get(locale);
   if(!format){
@@ -869,8 +872,11 @@ class FpaFuelCheckReview extends HTMLElement {
    this.priceFormatters.set(locale,format);if(this.priceFormatters.size>32)this.priceFormatters.delete(this.priceFormatters.keys().next().value);
   }
   const digits=[...tail].map(d=>format.digits[Number(d)]).join('');
-  const text='$'+format.whole.format(BigInt(whole))+format.decimal+digits;
-  return {text,unit:'/L',label:text+' Australian dollars per litre'};
+  const amount=format.whole.format(BigInt(whole))+(tail?format.decimal+digits:'');
+  const text=pence?amount+'p':(currency==='AUD'?'$':currency==='USD'?'US$':currency+' ')+amount;
+  const quantity={L:'litre',mL:'millilitre','US gal':'US gallon','imp gal':'imperial gallon'}[volume];
+  const money=pence?'British pence':currency==='AUD'?'Australian dollars':currency==='USD'?'US dollars':currency;
+  return {text,unit:'/'+volume,label:text+' '+money+' per '+quantity};
  }
  // Keep provider-supplied metadata expanded with its result collection, separate
  // from FPA's optional technical evidence. Values are text nodes, never HTML.

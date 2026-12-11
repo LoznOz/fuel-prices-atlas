@@ -16,6 +16,7 @@ img{max-width:100%;height:auto}details{margin:12px 0}summary{cursor:pointer;min-
 @media(max-width:700px){.compare{grid-template-columns:1fr}body{padding:8px}article{padding:12px}}
 </style>
 <header><h1>FPA Help review</h1><a id="screens">Screen review</a><a id="export" download>Export complete feedback</a></header>
+<p id="review-identity" style="overflow-wrap:anywhere"></p>
 <p>Controlled Help review: prose comes from delivered frontend; native responses, maps, data and screenshots use synthetic conditions. Earlier feedback remains retained for owner re-comparison. No physical HAOS visual parity is claimed.</p><p id="build"></p><details><summary>Coverage and baseline limitations</summary><p id="limitations"></p></details><p id="progress"></p>
 <nav><label>Review status <select id="filter"><option>All</option><option>Unreviewed</option><option>Approved</option><option>Changes required</option><option>Rejected</option></select></label>
 <label>Screen or provider <input type="search" id="search"></label>
@@ -31,6 +32,8 @@ document.querySelector('#export').addEventListener('click',()=>{
  const url=new URL(endpoint('/help-feedback.json'),location.origin);url.searchParams.set('offset',new Date().getTimezoneOffset());document.querySelector('#export').href=url;
 });
 document.querySelector('#build').textContent='Build revision '+DATA.revision+' · Baseline '+(DATA.builds.before||'unavailable')+' · Current '+DATA.builds.after+' · Help decisions are independent from screen decisions.';
+const identity=DATA.presentation,statuses={published_release:'Published release',development_candidate:'Development candidate',historical:'Historical reference'};
+document.querySelector('#review-identity').textContent=statuses[identity.status]+' · FPA '+identity.version+(identity.status==='development_candidate'?' · Intended release '+identity.intended_version:'')+' · Source commit '+(identity.source_commit||'unverified')+' · Review generated '+(identity.generated_at?new Date(identity.generated_at).toLocaleString():'unrecorded');
 document.querySelector('#limitations').textContent=(DATA.manifest.limitations||[]).join(' ');
 let events=[],active=null,dirty=false;
 const node=(tag,text,parent)=>{const n=document.createElement(tag);if(text!==null)n.textContent=text;parent.append(n);return n;};
@@ -66,16 +69,18 @@ function draw(){
  const item=DATA.manifest.items[active];if(!item){node('p','No matching Help entries.',root);return;}
  const event=last(item.id),article=node('article',null,root);
  node('h2',item.title,article);node('p',item.id+' · '+(item.provider||'Shared FPA Help'),article);
- if(item.before===null)node('p','New Help entry. Previous baseline text is unavailable.',article);
+ if(item.before===null&&!DATA.single_source)node('p','New Help entry. Previous baseline text is unavailable.',article);
  if(item.after===null)node('p','Current Help is missing or this scenario could not be captured.',article);
  if(event&&event.digest!==item.digest)node('p','Help content changed. Renewed review is required. Previous comments and proposed wording are retained.',article).className='renew';
  const compare=node('div',null,article);compare.className='compare';
+ if(DATA.single_source)compare.style.gridTemplateColumns='minmax(0,1fr)';
  for(const [key,label] of [['before','Previous implementation'],['after','Current implementation']]){
+  if(DATA.single_source&&key==='before')continue;
   const section=node('section',null,compare);node('h3',label,section);
   node('pre',item[key]??'Unavailable',section);
   const button=node('button','Copy '+(key==='before'?'previous':'current')+' text',section);button.type='button';button.disabled=item[key]===null;button.onclick=()=>copy(item[key]||'');
  }
- const difference=node('details',null,article);node('summary','Wording changes',difference);node('pre',item.diff||'Unchanged wording.',difference);
+ if(!DATA.single_source){const difference=node('details',null,article);node('summary','Wording changes',difference);node('pre',item.diff||'Unchanged wording.',difference);}
  const rendered=node('details',null,article);node('summary','Rendered implementation previews',rendered);
  for(const [device,versions] of Object.entries(item.captures||{})){
   node('h3',device,rendered);

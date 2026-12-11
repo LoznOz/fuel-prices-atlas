@@ -171,6 +171,8 @@ def observe(value, favourite, row, now, *, allowed=True, unavailable=False):
         # Provider stop-use means hide retained evidence, not silently erase it.
         return False
     if row:
+        from .price_measurement import australian_row
+        if not australian_row(row):return False
         at=row.get('acquired_utc')
         if not at:return False
         stamp=instant(at)
@@ -207,3 +209,29 @@ def history_summary(points, now):
                 p['kind']=='gap' and instant(p['at'])>instant(prior['at']) for p in points):
             result[f'movement_{days}_days']=Decimal(current['price'])-Decimal(prior['price'])
     return {k:str(v) if isinstance(v,Decimal) else v for k,v in result.items()}
+
+
+def combined_extrema(groups, now):
+    """Reduce cached temporal extrema, not the source dataset; no acquisition.
+
+    The next candidate deadline bounds reuse. Expiry only needs another tiny
+    reduction of these groups; the existing coordinator cadence is unchanged.
+    """
+    from .price_measurement import australian_row
+    lows=[]; highs=[]; deadlines=[]
+    for group in groups.values():
+        for rank, candidates in (('lowest', lows), ('highest', highs)):
+            row=group.get(rank)
+            if not australian_row(row) or row.get('availability')=='reported_unavailable':continue
+            if row.get('effective_from') and instant(row['effective_from'])>now:continue
+            if row.get('effective_until') and instant(row['effective_until'])<=now:continue
+            limits=[instant(row[key]) for key in ('display_until','effective_until') if row.get(key)]
+            deadline=min(limits) if limits else None
+            if deadline:
+                if deadline<=now:continue
+                deadlines.append(deadline)
+            candidates.append(row)
+    price=lambda row:Decimal(row['price_exact'])
+    return ({'lowest':min(lows,key=price) if lows else None,
+             'highest':max(highs,key=price) if highs else None},
+            min(deadlines).isoformat() if deadlines else None)

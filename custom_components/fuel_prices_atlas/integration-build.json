@@ -31,7 +31,7 @@
     "purpose": "inherited compatibility marker for the sealed VIC branch, not the consolidated release version"
   },
   "default_acquisition": "disabled; separate confirmed private budget and operator grant required",
-  "release_version": "0.2.0b3.dev76",
+  "release_version": "v0.2.0b5",
   "dev62_verification": {
     "baseline_version": "0.2.0b3.dev61+cpuux1",
     "package_purpose": "owner-approved physical HAOS verification only",

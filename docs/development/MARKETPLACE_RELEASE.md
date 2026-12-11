@@ -1,6 +1,49 @@
 # Marketplace release management
 
-Current 2 December preparation: see [distribution source, version and native acceptance](PUBLICATION.md).
+## v0.2.0b5 — accepted transport separation
+
+The owner accepted all eleven FPA-ARCH-01 physical HAOS checks and authorised
+protected PR #5 promotion and this beta pre-release on 6 December 2026. Preserve
+the accepted b4-plus-three-file installation, apart from the four necessary
+release version/cache stamps. Reuse the exact library provenance and independent
+verification; mandatory final-head Contribution checks and protected merge remain.
+Tagged-source distribution continues with no ZIP asset or separate library
+publication. No configuration, entity or manual data migration is required from
+b4/the accepted candidate. See [release notes](../releases/v0.2.0b5.md).
+Earlier release/acceptance records below retain their historical scope.
+
+## v0.2.0b4 — combined extrema
+
+The combined-extrema correction passed automated verification and owner testing
+on HAOS/Core 2026.12.0. Release metadata aligns the manifest, build record, frontend
+and asset-cache version. The Core compatibility floor remains 2026.11.3.
+See the [transition and update notes](../releases/v0.2.0b4.md).
+
+Marketplace installs this release from its tagged source tree. A separate
+installation ZIP is unnecessary for this layout; the historical checklist's ZIP
+item applies only when distributing an installation archive. Preserve source
+integrity, applicable verification, protected-main checks and release authority.
+Reuse successful source-bound evidence for unchanged code. Existing provider
+permissions and decisions remain authoritative; routine release verification
+preserves safeguards without renewing those decisions.
+
+Initial retained beta: **v0.2.0b3**, promoting accepted Dev76 with four version-stamp
+changes and scoped documentation. Use the immutable GitHub pre-release source tree,
+no ZIP asset or new Dev build. See [publication and native acceptance](PUBLICATION.md)
+and [preserving upgrade](../user/INSTALLATION.md#upgrade-an-existing-installation).
+Owner acceptance confirms commit-based installation over Dev76, restart, the beta
+header and existing data, followed by manual named-pre-release selection through
+**Install another version**. The FPA switch exists but is disabled by default.
+Use **Include pre-releases** on the full repository page, or enable the exact switch
+entity and turn it On. Beta discovery off explains the same-commit update offer.
+Retain the current GitHub pre-release flag, immutable tag and runtime unchanged.
+See the targeted source findings in PUBLICATION.md. Original main enforcement was
+demonstrated before candidate merge. On 3 December 2026 the owner confirmed on
+Core 2026.12.0 that v0.2.0b3 is installed/set up, pre-releases are included and
+the misleading same-commit update is gone. MP-ACCEPTANCE-01 is closed within that
+configuration/update-discovery scope, without broader compatibility or recovery
+claims. No new release or channel change is needed for Chris.
+The archive/library remain private; no provider or live HAOS action is implied.
 The historical assessment below is limited to its recorded checkpoint; it does not establish public installation acceptance.
 
 
@@ -12,8 +55,8 @@ for the current evidence and compatibility floor.
 
 **FPA-GITHUB-02B — External distribution acceptance** covers actual native
 Marketplace installation, hosted validation acceptance, external provider-rights
-clearance, approved external releases and eventual catalog submission. Obtain
-separate owner approval before starting external distribution activities.
+clearance, approved external releases and eventual catalog submission. The FPA-PUBLICATION-01 owner approved the bounded initial beta execution; other
+external distribution, catalogue and release actions retain their own approval gates.
 Marketplace is the intended external distribution route. Atlas uses the source tree of
 the release tag with one custom_components/fuel_prices_atlas directory.
 Keep the root hacs.json at every release ref. No Marketplace ZIP asset or

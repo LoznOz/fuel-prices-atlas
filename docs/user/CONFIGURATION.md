@@ -2,7 +2,42 @@
 
 <a id="provider-setup-and-management-dev75"></a>
 
-## Provider setup and management
+## Guided native setup — unreleased candidate
+
+The candidate starts in **Settings → Devices & services → Add integration →
+Fuel Prices Atlas**. Choose Australia and the states or territories you need on
+one screen. FPA asks for each required provider connection once; NSW, ACT and
+Tasmania share one FuelCheck connection. Official access instructions accompany
+the provider's masked credential fields. FuelWatch requires no credentials.
+
+Continue directly to shared fuel and radius preferences, then review each
+connection's update controls and applicable source-use conditions. Saving access
+details makes no provider request and does not prove successful authentication.
+Updates require your explicit authority and the existing provider safeguards.
+Validation occurs through the same accounted acquisition used by normal updates;
+there is no separate unaccounted validation download.
+
+Each connection has its own **Automatic fuel-price updates** controls. Keep the
+provider defaults unless you need a supported adjustment. **Update fuel prices
+every** sets the price interval where supported. Expand **Advanced** for **Update
+fuel station information every**, **FPA request limit per 31 days**, or an existing
+reviewed recovery hold. FuelWatch retains its fixed daily schedule and has no
+interval fields. The FPA request limit is a local operational safeguard; it is not
+a measured provider account balance and cannot grant additional provider access.
+Pausing retains credentials, accounting and saved prices, which remain subject
+to their normal eligibility and expiry rules.
+
+**Provider status and setup progress** shows existing acquisition facts and the
+number of native fuel-price sensors with usable values. Refreshing it makes no
+provider request. Long initial acquisitions can continue in the background; a
+saved connection is not a claim that prices are already available. You can use
+native entities without opening the FPA panel. Source restrictions and expiry
+still apply to saved prices.
+
+The native desktop/independent-phone consolidation checks for this candidate
+remain in progress. Published v0.2.0b5 retains the following setup procedure.
+
+## Published v0.2.0b5 provider setup and management
 
 Open **Settings → Manage sources → API credentials & provider setup**.
 **Add a provider** selects the fuel-price country, then a registered provider and
@@ -59,6 +94,19 @@ These preferences are installation-wide private settings and do not authorise
 provider recovery. Station-change visibility preferences remain HA-user/browser
 scoped with a default 30 days and Off.
 
+## Optional dedicated interface — unreleased candidate
+
+The candidate adds **Settings → Devices & services → Fuel Prices Atlas →
+Fuel Search → Configure → Dedicated FPA interface**. Turn off **Show the dedicated
+FPA interface** to remove its sidebar destination. Enable it in the same place
+again at any time. The choice is saved in the existing Fuel Search entry and
+survives restart. Existing installations keep the interface enabled by default.
+
+This choice does not pause provider acquisition or remove native sensors,
+monitoring, dashboards, automations, settings or history. It does not change
+provider authorisation. Authenticated integration APIs remain available.
+Published v0.2.0b5 does not yet include this option.
+
 ## Main destinations
 
 Fuel overview links to **Find fuel**, **Locations**, **Stats** and **Settings**.
@@ -75,7 +123,7 @@ Help starts closed when entering a different screen or Settings category. Errors
 - **Favourites** shows the saved station and fuel combinations and their history retention settings.
 - **Appearance & display** saves optional search heading, station name/price/distance/border and grouped jurisdiction colours for this HA user and browser. Station distances and search radii share a single Distance setting, with theme-appropriate orange as the default. Tomorrow and delayed price labels have separate colour settings. The defaults are theme-adjusted purple and red. The Tomorrow period selector uses the same Tomorrow colour. Low-contrast selections use readable defaults. **Reset to defaults** clears saved appearance choices.
 - **Navigation preferences** sets the preferred directions app.
-- **Manage sources** contains status, attribution, update options and Area price monitors, temporal-class extrema sensors and **API request limits**. Read-only **Provider API activity** is under Stats, collapsed until opened (administrator only).
+- **Manage sources** contains status, attribution, update options and Area price monitors, combined extrema sensors and **API request limits**. Read-only **Provider API activity** is under Stats, collapsed until opened (administrator only).
 - **API credentials & provider setup** at the bottom of **Manage sources** opens Home Assistant's integration configuration and reauthentication for administrators.
 - **Diagnostics & support** contains support snapshots and technical accounting.
 - **Test locations** is available from **Locations** and **Find fuel → Change search**. Use the compact selector in Change search. Add, edit, delete or restore points under Locations in the current HA user’s browser. Selecting one creates a temporary search and leaves fixed Home and Saved places intact. Add and Edit use the established Home Assistant map with a movable marker and a name field. Save keeps the selected point. Cancel retains the previous point.
@@ -213,10 +261,12 @@ section colours. Insufficient-contrast selections are rejected. Preferences are
 scoped to this HA user, server and browser; they contain no GPS position.
 Area Price monitor and HA State Price Overview sensor configuration is under
 Manage sources. Stats viewing filters do not retarget native HA entities.
-State extrema permanently bind fuel, jurisdiction, temporal class and role.
+Combined extrema permanently bind fuel, jurisdiction and lowest/highest role.
 Changing the saved selection activates distinct identities; returning restores
-their retained registry IDs/history. At most eight extrema are active for the
-selected fuel/area. Inactive entries remain reserved rather than being reused.
+their retained registry IDs/history. Two combined extrema are active for the
+selected fuel/area, including eligible daily and delayed observations. Earlier
+temporal entries remain disabled with their original history; use the new
+combined IDs for dashboards and automations. Inactive entries remain reserved rather than being reused.
 
 ## API request limits
 

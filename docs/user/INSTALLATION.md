@@ -1,120 +1,144 @@
 # Install and maintain Fuel Prices Atlas
 
-Home Assistant Marketplace is the FPA distribution target. Its built-in
-Marketplace starts with Core 2026.11. This repository is currently private.
-Marketplace cannot read private GitHub repositories, even after connecting
-GitHub. The native steps below apply once the intended source is available through an
-approved public repository. Controlled owner installations currently use the verified ZIP procedure below.
-External trials are not currently authorised. The Python library and its maintained
-client are bundled within the integration; no private library access is needed.
-The supported distribution baseline is Core **2026.11.3**. Earlier Windows test
-environments do not establish support for installation on earlier Core versions.
+Use Home Assistant Core **2026.11.3 or later** and an administrator account.
+The current public beta is **v0.2.0b5**. The Python library is bundled; no separate
+library installation or development tools are needed.
 
 ## Marketplace installation
 
-Use the Core version listed with the release. Take a full Home Assistant backup
-before installing into an existing system. Open **Settings → Marketplace**.
-Use **Add from link**, enter `https://github.com/LoznOz/fuel-prices-atlas`,
-and select **Integration** if prompted. This does not require default catalogue
-inclusion. Alternatively open the [Fuel Prices Atlas Marketplace page](https://my.home-assistant.io/redirect/marketplace_repository/?owner=LoznOz&repository=fuel-prices-atlas&category=integration).
-Connect GitHub when prompted. Open the FPA page, read the Marketplace notice and select
-**Install**. Select **Add integration** when offered, or use the
-[Fuel Prices Atlas setup link](https://my.home-assistant.io/redirect/config_flow_start/?domain=fuel_prices_atlas).
-If an update or installation repair asks for a restart, follow it.
+**[Add Fuel Prices Atlas to Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=LoznOz&repository=fuel-prices-atlas&category=integration)**
 
-A separately approved initial trial may use the default branch without a GitHub
-release. Marketplace then shows a commit hash; verify both that hash and the FPA
-displayed version against the trial notes. Check Core 2026.11.3 or later manually:
-the Marketplace metadata minimum is only enforced for repositories with releases.
-Keep the supplied prior verified ZIP for rollback; release-version selection is
-unavailable until releases exist. This prepared route is not yet installation acceptance.
+1. Back up your Home Assistant instance, open the link above and add FPA. Complete
+   your own GitHub consent if prompted and read the Marketplace notice.
+   Alternatively open **Settings → Marketplace → Add from link**, enter
+   `https://github.com/LoznOz/fuel-prices-atlas`, then choose **Add** and
+   **Integration** if asked. FPA does not need to appear in catalogue search.
+2. Open FPA's **full repository details page**. Choose **⋮ → Include pre-releases**
+   and confirm. **Exclude pre-releases** means they are already included. If the
+   Installed-list card menu lacks this option, open the full details page.
+3. Choose **⋮ → Install another version → v0.2.0b5** and confirm installation.
+   Selecting a beta manually does not itself enable future beta discovery;
+   keep **Include pre-releases** enabled.
+4. Restart Home Assistant when prompted and reload the FPA page. For a new setup,
+   open **Settings → Devices & services → Add integration → Fuel Prices Atlas**,
+   or use the [setup link](https://my.home-assistant.io/redirect/config_flow_start/?domain=fuel_prices_atlas).
+   Existing users keep their entries and do not add FPA again.
+5. Confirm FPA displays **v0.2.0b5** without a frontend mismatch warning, and
+   Marketplace shows the named beta as installed and **Up-to-date**.
+
+## Upgrade an existing installation
+
+For v0.2.0b5, no configuration changes, entity changes or manual data migration
+are required from b4 or the accepted architecture candidate. See the
+[release notes](../releases/v0.2.0b5.md). If skipping b4, retain its earlier
+sensor-reference transition guidance below.
+
+Installing this beta over the preceding development installation preserves
+credentials, configuration, entity IDs, favourites, monitors, recorded prices,
+history and provider accounting. No data migration is required.
+
+1. Make a **full HA backup**, including FPA storage and Recorder/history. Note
+   existing sources, entities, favourites, monitors and update schedules. A portable
+   FPA settings export is optional; it omits credentials and provider journals and
+   cannot replace the full backup. Keep backups private.
+2. Pause routine provider updates and retain the previously authorised schedules.
+   No credential revalidation, new provider requests or accounting resets are
+   needed for this code upgrade.
+3. Follow the Marketplace steps above, keeping every existing FPA entry. Do not
+   uninstall, remove entries, reset FPA, delete storage or restore old settings over
+   current state. If prompted to delete an existing setup or resolve a conflicting
+   repository/domain, stop and report the prompt.
+4. Restart and reload FPA without adding it again. Check the version, existing
+   entities, favourites, monitors, saved prices/history and provider activity/safety
+   records. Check **Diagnostics & support** for unexpected errors.
+5. Restore only previously authorised schedules after those checks; leave disabled
+   sources off. If data or accounting appears missing, leave acquisition off and
+   contact the maintainer before recovery. Credentials should remain present.
 
 ## First setup
 
-1. Open **Settings → Devices & services → Add integration → Fuel Prices Atlas**.
-   Choose the country whose fuel prices you want, then the relevant registered provider. For a source that requires access,
-   connect it using your individual authorised account. Follow
-   [source-specific requirements](PROVIDERS.md) before entering details.
-2. Save your connection and configure Fuel Search with your default fuel and
-   radius. Open the **Fuel Prices Atlas** sidebar. Use
-   **Settings → Manage sources → Manage updates → Connection & source use**
-   to review provider access and confirmations.
-3. Leave **Routine updates** off until you have confirmed provider rights,
-   limits and the request plan. Saving a credential, validating access and
-   enabling acquisition are separate actions. Validation can make a provider
-   request. Start with [configuration](CONFIGURATION.md) and the
-   [provider controls](PROVIDERS.md).
-4. Once eligible prices are available, open **Find fuel**, choose a fuel and
-   radius, and search using Home or another location. Optionally save a station
-   and fuel as a Favourite to create a price sensor. [Find fuel](FIND_FUEL.md)
+1. Choose the country and registered provider in the FPA setup flow. Use your own
+   authorised account where required; follow [provider requirements](PROVIDERS.md).
+2. Save your connection and configure Fuel Search with your default fuel and radius.
+   Open the **Fuel Prices Atlas** sidebar, then **Settings → Manage sources →
+   Manage updates → Connection & source use** to review access and confirmations.
+3. Leave **Routine updates** off until you have confirmed provider rights, limits
+   and the request plan. Saving credentials, validating access and enabling updates
+   are separate actions. Validation can make a provider request. See
+   [configuration](CONFIGURATION.md) and [provider controls](PROVIDERS.md).
+4. Once eligible prices are available, open **Find fuel**, choose a fuel and radius,
+   and search near Home or another location. Optionally save a station and fuel as
+   a Favourite to create a price sensor. [Find fuel and directions](FIND_FUEL.md)
 
-## Update, restart and rollback
+## Beta updates and recovery
 
-1. Export [portable FPA settings](SETTINGS_BACKUP.md) and make a full Home
-   Assistant backup. Keep the prior version and availability records. The
-   portable export omits credentials and provider journals. Keep backups
-   private.
-2. In **Settings → Updates**, open the FPA update and read its notes before
-   installing. Restart using the Marketplace repair in **Settings → System →
-   Repairs**. Released versions may be selected from the repository menu.
-   Stable releases are the default. Pre-release participation requires enabling
-   the repository's Pre-release entity and switch in **Devices & services →
-   Marketplace**.
-3. Check the FPA entry, sidebar, saved locations, favourites and original
-   entity IDs after restart. Inspect the provider activity and authority state
-   before re-enabling acquisition. A Marketplace update replaces the component
-   folder. FPA settings, registries and accounting data are stored outside it.
-4. To roll back, stop routine acquisition, select the preceding compatible
-   release using **Install another version**, restart, and check the same
-   state again. Keep current provider journals and API accounting. Reusing an
-   older full backup can rewind identity or accounting state. If code rollback
-   does not recover service or a release has an incompatible migration, stop
-   acquisition and follow the release recovery plan before restoring any old
-   state.
+Keep **Include pre-releases** enabled. Future beta releases are offered through
+**Settings → Updates**. Read release notes, back up and restart as required.
+Routine documentation or main-branch commits are not newer beta releases when
+beta discovery is enabled. Link-based refresh uses your GitHub connection and
+can take up to 48 hours; provider requests cannot diagnose update discovery.
+
+If Marketplace offers a short commit identifier instead of the named beta,
+check **Include pre-releases** on the full FPA repository page first. Beta discovery
+off can cause a misleading update offer even when the source is identical.
+Do not install the commit as a newer beta; confirm the installed/latest beta labels.
+
+The preceding v0.2.0b4 and earlier v0.2.0b3 remain available. See the v0.2.0b4 release notes for
+combined-sensor transition and code rollback details. **Install another version** is not
+a general recovery procedure. If recovery is needed, stop routine updates and
+contact the maintainer for a compatible code/system recovery plan. Preserve current
+provider journals, grants and accounting: restoring an older complete backup can
+rewind them. Never reset accounting or restore old journals to resolve an upgrade.
+
+## Optional Marketplace troubleshooting
+
+The repository menu's **Include pre-releases** is the simplest beta control. The
+equivalent **Pre-release** switch may be disabled by default. To enable it:
+
+1. [Open the disabled FPA beta entity](https://my.home-assistant.io/redirect/entities/?search=switch.fuel_prices_atlas_pre_release&status=disabled&domain=marketplace),
+   or open **Settings → Devices & services → Entities**, clear retained filters,
+   include disabled entries and search the exact ID
+   `switch.fuel_prices_atlas_pre_release`.
+2. Open the row, set **Enabled**, save and follow Home Assistant's wait/restart
+   notice. It will disappear from a disabled-only result once enabled.
+3. Turn the enabled switch **On**. Enabling the entity alone does not include
+   pre-releases; turning it on sets the same preference as the repository menu.
+
+Marketplace's system integration can be hidden from the normal Integrations list.
+Use [Open Marketplace integration](https://my.home-assistant.io/redirect/integration?domain=marketplace)
+to reach its devices and configuration. This is different from adding FPA using
+the repository link. Do not delete entries, edit registry/storage files or
+revalidate provider credentials to resolve Marketplace display or discovery issues.
+
+## First-time beta checklist and reporting
+
+* Confirm the version, setup and sidebar navigation.
+* Check fuel/radius selection and manual-location fallback. Empty searches are
+  expected until eligible saved prices are available.
+* Check favourites and settings persist after a restart.
+* Use only your own permitted provider access. Victoria prices have a **24-hour
+  delay** and do not confirm live pump availability. South Australia is excluded.
+* Report issues through [GitHub Issues](https://github.com/LoznOz/fuel-prices-atlas/issues).
+  Include FPA/Core versions, installation type, browser/device, steps and expected
+  versus actual behaviour. Review support summaries and screenshots before posting.
+  Exclude credentials, exact locations, account identifiers, raw provider data,
+  journals and backups. No extra provider calls are needed for a report.
 
 ## Remove FPA
 
-Turn off routine acquisition. Make a backup and settings export if you want to
-retain the installation. Remove the FPA entries in **Devices & services**,
-then select **Uninstall** from the Marketplace repository menu. Home Assistant
-may offer **Delete and uninstall**, which also removes the setup and its
-devices and entities. Restart when prompted. For a manually installed trial,
-remove only the component folder after removing the entries and stopping
-Home Assistant, then restart. Keep backup and journal records separately.
-
-## Controlled owner ZIP installation
-
-When the maintainer supplies an individually authorised versioned ZIP,
-the SHA-256, Core version and release notes, verify its checksum. Back up the
-test instance. With Home Assistant stopped, place the complete verified
-fuel_prices_atlas component under the configuration's custom_components
-directory. For a same-domain update, replace the entire component directory
-and retain the existing entries, registries, settings and journals. Restart
-and follow first setup or post-update checks above. Keep the preceding ZIP
-for rollback. Install on an isolated instance first, and report redacted
-results covering the installation type, Core version, restart and prior state.
-Never send provider credentials, raw provider responses or private backups
-with feedback. Access and live provider activation remain separately gated.
+Use removal only when you intend to remove FPA and its setup. Pause acquisition,
+retain your private backup/settings/journals, remove the FPA entries in
+**Devices & services**, then use Marketplace **Uninstall** and restart when asked.
+**Delete and uninstall** also removes setup/devices/entities. Removal is not part
+of an upgrade.
 
 [Official Marketplace guidance](https://www.home-assistant.io/integrations/marketplace/)
 
-## Confirm the installation
 
-Check the displayed FPA version against the supplied release notes. Follow
-**Settings → Manage sources → API credentials & provider setup** to add or manage
-a connection. FuelCheck needs one connection for NSW, ACT and Tasmania; do not add
-an independent Tasmania connection. FuelWatch requires no credentials. Follow
-[provider onboarding](PROVIDERS.md) for the personal credentials and conditions
-of other providers. No provider activation is implied by installing the software.
+## v0.2.0b4 sensor transition
 
-After authorised acquisition, confirm the chosen source shows usable saved
-prices and search a supported location with a matching fuel and radius. A saved
-connection alone does not prove usable prices. Check Diagnostics & support when
-prices are unavailable; follow the action shown rather than repeatedly requesting
-data. Preserve journals and accounting when troubleshooting or rolling back.
-
-The [official Marketplace guide](https://www.home-assistant.io/integrations/marketplace/)
-explains GitHub connection, Add from link, version selection, restart repairs,
-updates and removal. Its GitHub connection reads public repositories only.
-Prepared instructions have been checked against official documentation; actual
-Marketplace installation acceptance remains outstanding while FPA is private.
+This update replaces the earlier eight temporal extrema with two combined sensors.
+Earlier entities are automatically disabled and retained with their history.
+Update affected dashboard/automation references to the new combined IDs; do not
+rename historical series or delete entities/data. Follow the
+[release notes and rollback guidance](../releases/v0.2.0b4.md).

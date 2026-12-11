@@ -1,5 +1,148 @@
 # Changelog
 
+## Unreleased — measurement conformance
+
+* Carry the admitted price basis into cached comparisons and reject missing or
+  incompatible bases before ranking, monitoring or recording a price. Australian
+  sensor values, `AUD/L` units, identities and kilometre attributes are preserved.
+* Respect the Home Assistant length unit for panel distance and radius summaries.
+  Kilometre entry fields, stored radii and geometry retain their existing meaning.
+  Panel price formatting uses the explicit basis and retains exact fractional digits.
+* Bundle the verified shared measurement library, including exact same-currency
+  volume conversion. Provider coverage remains Australian.
+
+## Unreleased — native onboarding and administration, 8 December 2026
+
+* Open the same portable YAML backup and restore workflow from Home Assistant
+  integration settings or the dedicated interface. The administrator backup
+  screen stays accessible with the fuel price panel disabled and creates no
+  sidebar item. Both paths preserve separate browser preferences and report
+  incomplete restores so the same file can be reviewed and safely retried.
+
+* Combine country and coverage selection, group NSW/ACT/TAS into one connection,
+  and continue through supported native provider, fuel-search and update-option
+  flows without repeating Add integration. Save access details without claiming
+  authentication or acquiring data; reuse existing explicit source-use review
+  and scheduler controls. Add native progress using existing issue classification
+  and actual HA price-entity readiness. Full native candidate verification pending.
+* Keep automatic update enablement prominent and place station-information
+  timing, the local 31-day request safeguard and reviewed recovery in a collapsed
+  native Advanced section. Preserve all existing provider defaults, schedules,
+  request limits and operational option schemas.
+* Add a reversible native owner option for the dedicated FPA sidebar interface.
+  Keep acquisition, native entities, monitors, settings and authenticated APIs
+  independent of panel visibility. Existing installations keep the panel enabled
+  unless explicitly disabled. Consolidated onboarding work remains in progress.
+
+## Unreleased — approved engineering improvements, 7 December 2026
+
+* Reduce repeated validation signatures, NT JSON decoding, FuelCheck timestamp
+  parsing and unchanged admission-record scans during restoration. Keep journal
+  verification, original acquisition/expiry, publication and accounting checks.
+* Add narrowly proven local reconciliation for new guarded NT/FuelCheck data
+  reservations interrupted before transport. Retain charges and original spacing;
+  durably record closure. Old, ambiguous, authentication/compound, handed-off and
+  unverifiable outcomes remain held. No startup deferral or broader recovery.
+* Extend developer UI Review with matching genuine HA frontend/Core and isolated
+  synthetic configuration dialogs. Keep published b5 and historical feedback;
+  candidates identify intended version and exact source. Windows native dialogs
+  remain explicitly blocked by official HA audio dependencies; backend/login
+  health is separate from complete journey verification. No runtime dependency,
+  provider request, operational storage access, version advance or release.
+
+## Unreleased — notification and diagnostic corrections, 6 December 2026
+
+* Distinguish a live, generation-owned acquisition from an unfinished request in
+  notifications, including the reservation and final-write stages. Preserve real
+  uncertainty, permission and integrity holds without new provider requests.
+* Use one FuelCheck notification for its shared NSW/ACT/TAS connection, clear
+  resolved and historical regional notifications, and describe impact/action in
+  plain language while retaining technical evidence in diagnostics.
+* Project healthy FuelWatch status and normal daily waits accurately; keep saved
+  prices, update progress, scheduling limits and geographic completeness separate.
+  Do not invent an exact next download time from a per-selection retry deadline.
+* Accept the current public version format in Support/admission diagnostics while
+  preserving bounded validation and earlier diagnostic records.
+* Retain startup, automatic-recovery and interactive-review assessments for owner
+  decisions. No new recovery policy, version advance, installation ZIP or release.
+
+## UI Review procedure maintenance — 6 December 2026
+
+* Review published releases directly from their verified immutable source archive;
+  identify reviews by public version, with exact source, generation date and status.
+* Identify development candidates by intended version and source revision. Keep
+  Dev76 and existing feedback/captures explicitly historical, without rewriting them.
+* Separate the maintained reviewer implementation from the reviewed source in the
+  local Startup procedure; retain provenance/default and export safeguards.
+* Developer tooling/documentation only: no FPA runtime, release or HAOS change.
+
+## v0.2.0b5 — provider transport maintenance, 6 December 2026
+
+* Release the owner-accepted FPA-ARCH-01 transport extraction: QLD/VIC/WA protocols
+  have one independently testable library implementation and a small HA adapter.
+* All eleven owner-controlled physical HAOS checks passed, including normal
+  scheduled QLD/VIC/WA updates. Record acceptance separately from automated tests.
+* No configuration, entity or manual data migration is required from b4/the
+  accepted candidate. Preserve storage, accounting, schedules and provider rules.
+* Reuse verified library runtime fc37987 and independent native evidence at
+  69d5fbe. Change only the four installation version/cache stamps for release.
+* Keep BETA-02–05, FPA-OVERVIEW-01 and remaining architectural requirements open;
+  no onboarding changes or further refactoring are included.
+
+## FPA-ARCH-01 local acceptance candidate — 5 December 2026
+
+* Move QLD/VIC/WA request construction, authentication mechanics and shared Client
+  into the separately maintained library; consume the exact reviewed bundle.
+* Retain HA compliance/documents, durable accounting, storage and lifecycle through
+  a small adapter. Preserve FuelCheck/NT, entities, settings and user behaviour.
+* Add independent wire/failure and architectural-boundary verification; adopt
+  permanent conformance in architecture and contribution guidance.
+* Candidate against v0.2.0b4 only; physical acceptance and release remain pending.
+* Complete independent native-library verification (827 tests, 87 imports) after
+  correcting stale collection enrolment without changing runtime or gates.
+  Clear the unchanged three-file overlay for owner-controlled local acceptance;
+  retain separate physical and release authority.
+
+## v0.2.0b4 — combined extrema, 4 December 2026
+
+* Publish two combined lowest/highest eligible-price sensors, including approved
+  WA daily and VIC 24h delayed observations, from the existing cached Stats result.
+* Use new combined IDs; retain and disable earlier temporal identities without
+  renaming, deleting or mixing their Recorder series.
+* Preserve source attribution, eligibility, provider safeguards and the existing
+  combined Stats comparison. No new polling or provider request is introduced.
+* Clarify Help, configuration and the bounded WA extrema/history decision.
+  Existing v0.2.0b3 remains unchanged and available for code rollback.
+* Owner accepted the eight-file correction on HAOS/Core 2026.12.0. Align the four
+  release/frontend/cache stamps and document the automatic entity transition.
+  See [upgrade actions](docs/releases/v0.2.0b4.md).
+
+## Marketplace acceptance documentation correction — 3 December 2026
+
+* Close MP-ACCEPTANCE-01 within owner-confirmed Core 2026.12.0 scope: named beta
+  installed/set up, pre-releases included and misleading same-commit update gone.
+* Simplify README/installation around the direct Marketplace link, Include
+  pre-releases, named beta and preserving upgrades. Keep optional exact-ID
+  troubleshooting and retain technical history in engineering records.
+* Record the owner’s successful commit 5da5e7a Marketplace install over Dev76,
+  restart, v0.2.0b3 header, existing data and Up-to-date update entity.
+* Correct first-install/custom-link and hidden system-integration instructions.
+* Distinguish normal-release filtering/default-branch updates from switch creation;
+  do not claim prerelease-only repositories suppress the switch in Core 2026.11.3.
+* Record the existing default-disabled switch and verified Install another version
+  route. Use full-page Include pre-releases or exact-ID Enabled then On for future
+  beta discovery and the same-commit update mismatch; keep the release unchanged.
+
+## v0.2.0b3 — initial public beta, 3 December 2026
+
+* Publish the accepted Dev76 runtime as an opt-in tagged-source Marketplace beta.
+* Align manifest, build record, frontend and cache-version stamps; no operational
+  logic, credentials, entities, storage, provider accounting or schema migration changes.
+* Document first installation, existing Dev76 data-preserving upgrade, beta updates
+  and sanitised issue reporting. Existing provider conditions and SA exclusion remain.
+* Native owner Marketplace acceptance and broader device/Core compatibility remain
+  separate from accepted Dev76 verification.
+
 ## Publication preparation follow-up — 3 December 2026
 
 * Remove build-specific wording from README screenshot descriptions and alternative

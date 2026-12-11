@@ -5,6 +5,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 import json
+from functools import partial
 from uuid import uuid4
 
 import aiohttp
@@ -81,7 +82,7 @@ async def attach(hass, installation, existing):
 
 
 async def options_step(flow, user_input=None):
-    from .routine_options import accounting_summary, routine_form
+    from .routine_options import accounting_summary, routine_form, native_input
 
     entry = flow.config_entry
     host = flow.hass.data.get(KEY)
@@ -92,6 +93,7 @@ async def options_step(flow, user_input=None):
     errors = {}
     if user_input is not None:
         try:
+            user_input = native_input('NT', user_input)
             if type(user_input) is not dict or set(user_input) != (set(current) - {'version'}) | {'resume_after_review'}:
                 raise ValueError('invalid_routine_options')
             resume = user_input['resume_after_review']
@@ -279,87 +281,89 @@ class Engine:
             ids = nt.batches(catalogue)[max(0, len(series) - 1)]
         if not self.active():
             return
-        # Refresh the durable charge projection before handoff. A cancelled
-        # reservation remains charged and holds the connector for review.
-        try:
-            request_id = await host.drained_io(self.store.reserve, operation, utc(host.clock()), SPACING)
-        except BudgetHold:
-            return
-        host.refreshing['NT'] = operation
-        outcome, hold, stage = 'success', None, 'reservation'
-        reason = None
-        value = candidate = token = None
-        try:
-            host.cached_states['NT'] = await host.drained_io(self.store.state)
-            if self.active():
-                try:
-                    received = await self.request(operation, ids)
-                    stage = 'download_completed'
-                    if operation == 'token':
-                        token = received
-                    else:
-                        value, candidate = await host.io(self.advance, operation, received, reference, catalogue, ids, series)
-                    stage = 'validation_completed'
-                except ResponseError as error:
-                    outcome, hold = error.code, error.hold
-                except (aiohttp.ClientConnectionError, aiohttp.ClientPayloadError, TimeoutError):
-                    outcome = 'transport_failure'
-                except ValueError as error:
-                    outcome, hold = 'validation_rejected', 'request_rejected'
-                    code = str(error)
-                    if code in nt.VALIDATION_REASONS:
-                        reason = code
-            if not self.active():
-                outcome, hold = 'owner_stopped', None
-                value = candidate = token = None
-            at = utc(host.clock())
-            state = await host.drained_io(self.store.state)
-            failures = 0
-            for cycle in reversed(state['cycles']):
-                if cycle['outcome'] in ('success', 'owner_stopped'):
-                    break
-                failures += 1
-            delay = SPACING
-            if candidate is not None:
-                delay = timedelta(minutes=options['price_minutes'])
-            elif outcome not in ('success', 'owner_stopped', 'access_token_rejected'):
-                delay = timedelta(minutes=min(60, 5 * 2 ** min(failures, 4)))
-            diagnostic = {'last_verified_stage': stage, 'lifecycle_outcome': outcome}
-            if reason is not None and outcome == 'validation_rejected':
-                diagnostic['reason_code'] = reason
-            def finish():
-                return self.store.complete((request_id,), operation, outcome, at, at + delay,
-                    value=value, hold=hold, processing_diagnostic=diagnostic,
-                    commit_guard=self.active if value is not None else None)
+        with host.acquiring('NT'):
+            # Refresh the durable charge projection before handoff. A cancelled
+            # reservation remains charged and holds the connector for review.
             try:
-                await host.drained_io(finish)
+                request_id = await host.drained_io(partial(self.store.reserve,operation,utc(host.clock()),SPACING,
+                    guarded_transport=operation in POLICIES['NT']['pretransport_operations']))
             except BudgetHold:
-                await host.drained_io(lambda: self.store.complete((request_id,), operation, 'owner_stopped',
-                    at, at + SPACING, processing_diagnostic=diagnostic))
-            host.cached_states['NT'] = await host.drained_io(self.store.state)
-            if not self.active():
-                if value is not None:
-                    # Options/unload must not expose a late generation. Restore
-                    # from the sealed cache on the next active owner.
-                    host.nt_reload = True
                 return
-            if outcome == 'invalid_auth':
-                self.token = None
-                host.validated.discard('NT')
-            elif outcome == 'access_token_rejected':
-                host.validated.discard('NT')
-            elif token is not None:
-                self.token = token
-                host.validated.add('NT')
-            elif value is not None:
-                self.token_rejected = False
-                host.nt_cache = value
+            host.refreshing['NT'] = operation
+            outcome, hold, stage = 'success', None, 'reservation'
+            reason = None
+            value = candidate = token = None
+            try:
+                host.cached_states['NT'] = await host.drained_io(self.store.state)
+                if self.active():
+                    try:
+                        received = await self.request(operation, ids)
+                        stage = 'download_completed'
+                        if operation == 'token':
+                            token = received
+                        else:
+                            value, candidate = await host.io(self.advance, operation, received, reference, catalogue, ids, series)
+                        stage = 'validation_completed'
+                    except ResponseError as error:
+                        outcome, hold = error.code, error.hold
+                    except (aiohttp.ClientConnectionError, aiohttp.ClientPayloadError, TimeoutError):
+                        outcome = 'transport_failure'
+                    except ValueError as error:
+                        outcome, hold = 'validation_rejected', 'request_rejected'
+                        code = str(error)
+                        if code in nt.VALIDATION_REASONS:
+                            reason = code
+                if not self.active():
+                    outcome, hold = 'owner_stopped', None
+                    value = candidate = token = None
+                at = utc(host.clock())
+                state = await host.drained_io(self.store.state)
+                failures = 0
+                for cycle in reversed(state['cycles']):
+                    if cycle['outcome'] in ('success', 'owner_stopped'):
+                        break
+                    failures += 1
+                delay = SPACING
                 if candidate is not None:
-                    host.snapshots['NT'] = candidate
-                    from homeassistant.helpers.dispatcher import async_dispatcher_send
-                    async_dispatcher_send(host.hass, 'fpa_fuelcheck_family_updated')
-        finally:
-            host.refreshing.pop('NT', None)
+                    delay = timedelta(minutes=options['price_minutes'])
+                elif outcome not in ('success', 'owner_stopped', 'access_token_rejected'):
+                    delay = timedelta(minutes=min(60, 5 * 2 ** min(failures, 4)))
+                diagnostic = {'last_verified_stage': stage, 'lifecycle_outcome': outcome}
+                if reason is not None and outcome == 'validation_rejected':
+                    diagnostic['reason_code'] = reason
+                def finish():
+                    return self.store.complete((request_id,), operation, outcome, at, at + delay,
+                        value=value, hold=hold, processing_diagnostic=diagnostic,
+                        commit_guard=self.active if value is not None else None)
+                try:
+                    await host.drained_io(finish)
+                except BudgetHold:
+                    await host.drained_io(lambda: self.store.complete((request_id,), operation, 'owner_stopped',
+                        at, at + SPACING, processing_diagnostic=diagnostic))
+                host.cached_states['NT'] = await host.drained_io(self.store.state)
+                if not self.active():
+                    if value is not None:
+                        # Options/unload must not expose a late generation. Restore
+                        # from the sealed cache on the next active owner.
+                        host.nt_reload = True
+                    return
+                if outcome == 'invalid_auth':
+                    self.token = None
+                    host.validated.discard('NT')
+                elif outcome == 'access_token_rejected':
+                    host.validated.discard('NT')
+                elif token is not None:
+                    self.token = token
+                    host.validated.add('NT')
+                elif value is not None:
+                    self.token_rejected = False
+                    host.nt_cache = value
+                    if candidate is not None:
+                        host.snapshots['NT'] = candidate
+                        from homeassistant.helpers.dispatcher import async_dispatcher_send
+                        async_dispatcher_send(host.hass, 'fpa_fuelcheck_family_updated')
+            finally:
+                host.refreshing.pop('NT', None)
 
 def bootstrap_progress(host, recovery):
     """Describe the first accepted catalogue using loaded, verified journal state."""
