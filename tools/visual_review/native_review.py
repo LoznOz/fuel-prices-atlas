@@ -489,6 +489,15 @@ async def boot(value):
             raise ValidationFailure('invalid_auth')
         return await saved_validator(service, values)
     state.validator = synthetic_validator
+    # Only the owned synthetic review worker uses this in-memory transport.
+    # Non-QLD providers remain blocked by the existing socket isolation.
+    from custom_components.fuel_prices_atlas.routine_policy import KEY as ROUTINE_KEY
+    from synthetic_qld import SyntheticQLDSession
+    synthetic_qld = SyntheticQLDSession()
+    routine = hass.data[ROUTINE_KEY]
+    from homeassistant.helpers.aiohttp_client import async_get_clientsession
+    routine.session_factory = lambda provider: (
+        synthetic_qld if provider == 'QLD' else async_get_clientsession(hass))
     # The real frontend requires Core's get_services bootstrap response. Do not
     # advertise a usable native installation when incomplete developer
     # dependencies make that genuine command fail after authentication.

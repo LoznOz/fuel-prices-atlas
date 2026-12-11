@@ -15,7 +15,16 @@ function selection(journey){
  return journey==='all'?JOURNEYS:[journey];
 }
 
-async function runNative({engine='chromium',out,journey='all'}){
+async function runNative({engine='chromium',out,journey='all',deviceOnly=null}){
+ if(deviceOnly===null){
+  const all=[];
+  for(const device of ['desktop','phone']){
+   const childOut=path.join(out,device);
+   all.push(...await runNative({engine,out:childOut,journey,deviceOnly:device}));
+  }
+  return all;
+ }
+ assert(['desktop','phone'].includes(deviceOnly));
  const selected=selection(journey);
  const includes=name=>selected.includes(name);
  assert(['chromium','webkit','firefox'].includes(engine),'Supported isolated browser engine required');
@@ -77,7 +86,7 @@ async function runNative({engine='chromium',out,journey='all'}){
   const ready=await waitFor(async()=>{const value=await pollStatus();return !value||value.native_dialogs?.status==='initializing'?false:value;},'genuine frontend bootstrap',180000);
   assert.equal(ready.native_dialogs.status,'ready','Genuine native frontend blocked: '+JSON.stringify(ready.native_dialogs));
   const playwright=require(process.env.FPA_PLAYWRIGHT||'playwright');browser=await playwright[engine].launch({headless:true});
-  for(const [device,width,height]of [['desktop',1440,960],['phone',390,844]]){
+  for(const [device,width,height]of (deviceOnly==='desktop'?[['desktop',1440,960]]:[['phone',390,844]])){
    stage=device+' login';const context=await browser.newContext({viewport:{width,height},locale:'en-US',timezoneId:'Australia/Sydney',serviceWorkers:'block'});
    await context.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin===origin)return route.continue();blocked.push({device,host:u.host,path:u.pathname});return route.abort();});
    page=await context.newPage();page.setDefaultTimeout(30000);let last=null;const observed=[];
@@ -123,8 +132,8 @@ async function runNative({engine='chromium',out,journey='all'}){
    // and Menu buttons. Target the actual titled header, not all descendants.
    async function entryRow(title){await page.goto(origin+'/config/integrations/integration/fuel_prices_atlas');const row=page.locator('ha-config-entry-row').filter({hasText:title}).locator('ha-row-item').filter({hasText:title}).first();await row.waitFor();return row;}
    await page.goto(origin+'/config/integrations/dashboard');await page.getByRole('textbox',{name:'Username',exact:true}).fill(credentials.username);await page.getByRole('textbox',{name:'Password',exact:true}).fill(credentials.password);await page.getByRole('button',{name:'Log in',exact:true}).click();await page.getByRole('button',{name:'Add integration',exact:true}).waitFor();
-   const before=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});assert.equal(before.length,device==='desktop'?0:2,'Each browser starts from the expected genuine saved state');
-   if(device==='desktop'){
+   const before=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});assert.equal(before.length,0,'Each device starts from an independent genuine HA installation');
+   {
     stage=device+' guided setup';await add();await chooseQueensland();await step('credentials');
     const token=nativeInput('subscriber_token');
     const acknowledgement=dialog().getByRole('checkbox',{name:'I confirm the provider conditions above'});
