@@ -611,6 +611,77 @@ workflow pins when necessary to pass history scanning, and never force-push.
 If the App option is approved, the separate publisher design and its activation
 and rollback requirements remain in force.
 
+## FPA-CI-EFFICIENCY-01 final activation approval record
+
+**Decision pending.** The owner accepted prepared commit
+`7e2be0b48cbaab75654a2c6cb1ca0f26fa238e16` for review and retained GitHub
+Actions app 15368 as publisher. Apply the exact revision and intended workflow
+review in [CONTRIBUTING.md](../../CONTRIBUTING.md#owner-verification-before-protected-merge).
+This owner procedure does not give GitHub independent enforcement of the
+intended workflow's identity.
+The alternative App design remains recorded at `7e88b59`.
+
+**Proposed authorization for owner signature.** Approve enrollment of only
+the workflow blobs below in the installed guard policy and one guarded
+development push for a protected canary, under the conditions in this record.
+This grant does not authorize a main merge, hosted dispatch activation on main,
+any branch-protection change, or release. Record the selected canary PR,
+target ref and exact head and base before starting.
+
+| Workflow path | Current approved blob | Proposed blob |
+| --- | --- | --- |
+| `.github/workflows/contribution.yml` | `94e00c0123034792975b6cda488f06fb5e18d4bf` | `ea1d28c0babb021d59c24732724eff22124e2e81` |
+| `.github/workflows/targeted-native.yml` | Absent | `975cbc9a1228a9ea2c5bacac311b68c1cf7a66b8` |
+
+**Exact policy delta.** In the local
+`FPA-GITHUB-01-local/startup04-development-guard-policy.json`, append only
+the proposed Contribution blob to its existing `approved_workflow_blobs`
+array and add the targeted path with only its proposed blob. Retain old pins,
+all STARTUP-04 pins, the guard script and hook, and every other setting.
+The candidate also changes `tools/visual_review/test_native_ui.cjs`,
+`tools/readiness/ci_evidence.py` and `tools/readiness/test_ci_preparation.py`.
+The review record and contribution procedure are documentation changes.
+
+**Protected canary and hosted Linux.** Bind approval to the actual canary
+head, base, resulting merge object and both workflow blobs. Read back current
+strict protection and publisher and confirm guarded push availability. Before
+enrolling, verify on an isolated policy copy that only the exact proposed
+blobs become eligible and that changed or additional workflow blobs remain
+denied. Use an existing suitable protected development target with the same
+required check, or stop for a separate target-protection decision. Preserve
+PR #7 and the BETA-06 verification branch. Run the approved PR workflow on
+GitHub-hosted Linux. Verify independent Chromium and WebKit job conclusions
+even when one fails, source receipts for successful lanes, and a failed
+aggregate for any failed or unexpectedly absent required lane. Use the
+known onboarding continuation failure as a negative witness if it is still
+present. That failure blocks promotion. Confirm a positive aggregate on
+applicable all-pass evidence before requesting default-branch promotion.
+Use the retained 17 successful focused tests for the local preparation
+witnesses. Hosted execution and live guard behavior are pending.
+
+**Default-branch and dispatch steps.** The manual workflow must exist on
+the default branch before real dispatch can be verified. Request separate
+approval for protected promotion of the exact reviewed candidate only after
+mandatory Contribution passes and applicable holds, including the onboarding
+continuation blocker, are resolved. Then request bounded dispatch authority
+for an enrolled `codex/*` ref containing the same approved workflow and its
+full event SHA. Test the selected native Backup & Restore journey in Chromium
+and WebKit, confirm the genuine HA sources and receipts, and confirm the
+development result never supplies the mandatory check. The dispatch design
+does not allow running the targeted job directly on `main`.
+
+**Rollback and risks.** Stop promotion on a source mismatch, unexpected skip,
+wrong publisher or GitHub/guard failure. Disable targeted dispatch if activated.
+If the workflow was promoted, restore the exact previous Contribution bytes
+and remove the targeted workflow through an approved, protected revert PR.
+Keep approved pins needed to scan retained history. Restore the pre-change
+policy only if no reachable reviewed history needs the new pins. Verify the
+restored protection and required check before resuming merges. No force-push,
+guard bypass, protection exception or alternate check. The Actions publisher
+does not distinguish lookalike workflow names, GitHub availability still
+constrains hosted verification, and a known onboarding failure can keep the
+full gate red while independent browser results are available.
+
 ## FPA-PARALLEL-ENGINEERING-02 — approved implementation, 7 December 2026
 
 This supersedes the implementation holds in the historical assessment below only
