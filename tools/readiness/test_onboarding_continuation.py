@@ -143,6 +143,33 @@ async def test_shared_coverage_creates_one_connection_for_all_selected_regions()
 
 
 @pytest.mark.asyncio
+async def test_multiple_providers_are_planned_independently_and_shared_coverage_once(monkeypatch):
+    qld = next(definition for definition in DEFINITIONS if 'QLD' in definition.regions)
+    entries = []
+    hass = NS(data={}, config_entries=NS(async_entries=lambda domain: entries))
+    runtime(hass).definitions = (FAMILY, qld)
+    step = AsyncMock(return_value={'type': 'form', 'step_id': 'credentials'})
+    flow = NS(hass=hass, _onboarding_coverage=('NSW', 'ACT', 'TAS', 'QLD'),
+              _consumer_previous=None, async_step_provider=step,
+              async_abort=lambda **kw: dict(type='abort', **kw))
+    assert (await consumer_flow.plan_connections(flow))['step_id'] == 'credentials'
+    step.assert_awaited_once_with({'regions': ['NSW', 'ACT', 'TAS']})
+    entries.append(NS(data={'kind': 'provider', 'service': FAMILY.service, 'schema_version': 1,
+        'connection_id': 'a' * 32, 'account_id': 'synthetic-account', 'credentials': {}}))
+    step.reset_mock()
+    assert (await consumer_flow.plan_connections(flow))['step_id'] == 'credentials'
+    step.assert_awaited_once_with({'regions': ['QLD']})
+    entries.append(NS(data={'kind': 'provider', 'service': qld.service, 'schema_version': 1,
+        'connection_id': 'b' * 32, 'account_id': 'synthetic-account-2', 'credentials': {}}))
+    step.reset_mock()
+    defaults = AsyncMock(return_value={'type': 'form', 'step_id': 'consumer_defaults'})
+    monkeypatch.setattr(consumer_flow, 'defaults_step', defaults)
+    assert (await consumer_flow.plan_connections(flow))['step_id'] == 'consumer_defaults'
+    step.assert_not_awaited()
+    defaults.assert_awaited_once_with(flow)
+
+
+@pytest.mark.asyncio
 async def test_configured_shared_connection_is_not_created_again(monkeypatch):
     entry = NS(data={'kind': 'provider', 'service': FAMILY.service, 'schema_version': 1,
         'connection_id': 'a' * 32, 'account_id': 'synthetic-account', 'credentials': {}})

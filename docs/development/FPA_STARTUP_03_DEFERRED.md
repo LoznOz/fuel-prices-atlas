@@ -1,5 +1,20 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## BETA onboarding acceptance — 12 December 2026
+
+Owner independently verified run 48791368234 for head `3b33c70a02ac5927a3c7d80001c5ce0c49b24e04`
+and merge `70a84e8347b091e22443cf19d51f0fd85841a893`: 1,315 runtime tests,
+21 subtests, 32 native browser journeys, all three source receipts and mandatory
+Contribution passed. Subsequent verification adds an offline multi-provider
+planning check and non-administrator backup operation checks. It extends genuine
+HA journeys to cover native administration, changes in both interfaces, provider
+pause/resume and browser preference isolation; these additions require hosted
+execution and are not yet accepted. Corrected update-help wording that incorrectly
+required separate approval after automatic initial setup. Existing offline tests
+cover interrupted server restore and recovery; the earlier hosted journeys cover
+both backup entry points and browser-write failure with retry. Genuine multi-provider
+acquisition and physical HA acceptance are not established by this evidence.
+
 ## FPA-BETA-ONBOARDING-01 — approved consolidated candidate, 8 December 2026
 
 Baseline is verified Draft PR #6 at `4aefb4e260adce6f3f0b426ddb2a95aff7b41333`.

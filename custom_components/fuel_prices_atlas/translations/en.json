@@ -422,7 +422,7 @@
       },
       "routine_help": {
         "title": "{options_provider} — Routine updates Help",
-        "description": "Prices update from this provider on the schedule below. Searches always use the local cache. Keep updates off until separately approved for this installation. The original test grants and journals are preserved; routine requests have their own durable history tied to the same connection.\n\n{estimate}\n\nNSW / ACT / TAS share OneGov full snapshots and reference refresh; unverified incrementals remain disabled. Reference refresh applies to providers with separate catalogues. A local ceiling does not override provider restrictions.\n\nResume only after reviewing an authentication or interrupted-operation hold. Uncertain requests stay charged and no original history is reset.",
+        "description": "Prices update from this provider on the schedule below. Searches always use the local cache. Updates start after initial setup when the provider requirements have been met. You can pause them at any time. The original test grants and journals are preserved; routine requests have their own durable history tied to the same connection.\n\n{estimate}\n\nNSW / ACT / TAS share OneGov full snapshots and reference refresh; unverified incrementals remain disabled. Reference refresh applies to providers with separate catalogues. A local ceiling does not override provider restrictions.\n\nResume only after reviewing an authentication or interrupted-operation hold. Uncertain requests stay charged and no original history is reset.",
         "submit": "Back to settings"
       },
       "home_only": {

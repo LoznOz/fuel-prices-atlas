@@ -2,6 +2,8 @@
 
 ## Unreleased — native monitoring administration\n\n- Manage favourites, area monitors and statistics through Home Assistant integration settings.\n\n## Unreleased — native initial provider setup
 
+- Correct update-settings guidance to explain automatic initial activation and
+  the option to pause updates later.
 - Completing native setup enables routine updates for new connections with the
   recommended defaults after applicable source-use confirmation and accounting
   preparation. Existing provider settings are retained. Home Assistant saves

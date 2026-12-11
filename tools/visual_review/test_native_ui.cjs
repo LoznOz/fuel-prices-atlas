@@ -229,12 +229,17 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null}){
    await page.waitForURL(origin+'/fpa-settings-backup');
    const backup=page.locator('fpa-settings-backup');
    // Only seed a browser-local preference. Native API writes still come from the real UI.
-   const browserKey=await page.evaluate(()=>{
+   const browserKeys=await page.evaluate(()=>{
     const hass=document.querySelector('home-assistant').hass;
     const key='fpa.navigation.v2.'+JSON.stringify([hass.hassUrl('/'),hass.user.id]);
+    const otherUser='fpa.navigation.v2.'+JSON.stringify([hass.hassUrl('/'),'synthetic-other-user']);
+    const otherInstallation='fpa.navigation.v2.'+JSON.stringify(['https://synthetic.invalid/','synthetic-other-user']);
     localStorage.setItem(key,JSON.stringify({preferred:'waze'}));
-    return key;
+    localStorage.setItem(otherUser,JSON.stringify({preferred:'apple'}));
+    localStorage.setItem(otherInstallation,JSON.stringify({preferred:'google'}));
+    return {key,otherUser,otherInstallation};
    });
+   const browserKey=browserKeys.key;
    const download=page.waitForEvent('download');
    await backup.getByRole('button',{name:'Save FPA settings (YAML)'}).click();
    const exported=await download;
@@ -249,6 +254,14 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null}){
    await backup.getByRole('button',{name:'Apply restore'}).click();
    await backup.getByText('Home Assistant settings and browser preferences restored.').waitFor();
    assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).preferred,browserKey),'waze');
+   assert.deepEqual(await page.evaluate(keys=>[JSON.parse(localStorage.getItem(keys.otherUser)).preferred,
+    JSON.parse(localStorage.getItem(keys.otherInstallation)).preferred],browserKeys),['apple','google']);
+   const separateBrowser=await browser.newContext({serviceWorkers:'block'});
+   try{
+    await separateBrowser.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    const otherPage=await separateBrowser.newPage();await otherPage.goto(origin+'/auth/authorize');
+    assert.equal(await otherPage.evaluate(key=>localStorage.getItem(key),browserKey),null);
+   }finally{await separateBrowser.close();}
    await backup.getByRole('link',{name:'Back to FPA integration settings'}).click();
    await page.waitForURL(origin+'/config/integrations/integration/fuel_prices_atlas');
    await enableInterface(true);
@@ -353,7 +366,38 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null}){
      && element.monitorData?.monitors?.some(item=>item.id==='home-default' && item.radius===36)
      && element.monitorData?.statistics?.jurisdiction==='QLD' && element.monitorData.statistics.sensors===true),
      'dedicated interface reads native monitor changes');
-    results.push({device,journey:'native favourites, Home monitor and statistics visible in dedicated interface',outcome:'PASS'});
+    await panel.locator('a[href="#fpa-settings"]').click();
+    await panel.locator('.manage-sources > summary').click();
+    await panel.getByText('Area price monitors',{exact:true}).click();
+    await panel.getByRole('button',{name:'Edit monitor',exact:true}).first().click();
+    const editor=panel.locator('dialog[open]');
+    await editor.getByLabel('Radius (km)').fill('37');
+    await editor.getByRole('button',{name:'Save monitor'}).click();
+    await waitFor(async()=>!await editor.count(),'dedicated monitor saved');
+    row=await entryRow('FPA — Fuel Search');last=null;
+    await row.getByRole('button',{name:'Configure',exact:true}).click();await step('init');
+    await dialog().getByText('Favourites and area monitors',{exact:true}).click();await step('native_management');
+    await dialog().getByText('Area monitors',{exact:true}).click();await step('native_areas');
+    await select('Area monitor','Home');await submit();await step('native_area_edit');
+    assert.equal(await dialog().locator('ha-selector-number input[type=number]').inputValue(),'37');
+    await cancel();
+    results.push({device,journey:'native and dedicated monitor, favourite and statistics consistency',outcome:'PASS'});
+    stage=device+' provider pause and resume';
+    async function updateProvider(enabled){
+     row=await entryRow('QLD — Fuel Price Reporting');last=null;
+     await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
+     await dialog().getByText('Automatic fuel-price updates',{exact:true}).click();await step('routine_updates');
+     const toggle=dialog().getByRole('checkbox',{name:'Enable automatic fuel-price updates'});
+     if(await toggle.isChecked()!==enabled)await toggle.press('Space');
+     await submit();await waitFor(()=>last?.type==='create_entry','provider update setting saved');await finish();
+    }
+    await updateProvider(false);
+    row=await entryRow('QLD — Fuel Price Reporting');last=null;
+    await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
+    await dialog().getByText('Automatic fuel-price updates',{exact:true}).click();await step('routine_updates');
+    assert.equal(await dialog().getByRole('checkbox',{name:'Enable automatic fuel-price updates'}).isChecked(),false);
+    await cancel();await updateProvider(true);
+    results.push({device,journey:'provider pause persists on reopen and can resume',outcome:'PASS'});
    }
    if(includes('saved-place')){
     stage=device+' saved map place';row=await entryRow('FPA — Fuel Search');await row.getByRole('button',{name:'Menu',exact:true}).click();await row.locator('ha-dropdown-item[value="subentry_saved_location"]').click();await step('user');await dialog().getByText('Choose a point and radius on the map',{exact:true}).click();await step('map');await nativeInput('name').fill('SYNTHETIC '+device+' place');const map=dialog().getByRole('region',{name:'Map',exact:true});const point=dialog().locator('ha-selector-location input[type=number]');const previousPoint=await point.evaluateAll(nodes=>nodes.map(n=>n.value));await map.click({position:{x:120,y:100}});await waitFor(async()=>JSON.stringify(await point.evaluateAll(nodes=>nodes.map(n=>n.value)))!==JSON.stringify(previousPoint),'native map click updated selected point');await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-location.png')});await submit();await waitFor(()=>last?.type==='create_entry','actual saved place');await finish();results.push({device,journey:'native map selector and saved place',outcome:'PASS'});
