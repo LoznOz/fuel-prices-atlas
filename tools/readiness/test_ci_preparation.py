@@ -220,3 +220,13 @@ driver.collectNativeResults(process.argv[2],'chromium','all',process.argv[3]);""
     assert not (output / 'native-chromium-results.json').exists()
     with pytest.raises(FileNotFoundError):
         ci_evidence.receipt('chromium', env)
+    data['source_commit'] = revision
+    data['results'][0]['outcome'] = 'BLOCKED'
+    phone.write_text(json.dumps(data), encoding='utf-8')
+    assert subprocess.run(['node', '-e', script, str(root / 'tools/visual_review/test_native_ui.cjs'),
+                           str(output), revision], capture_output=True).returncode != 0
+    assert not (output / 'native-chromium-results.json').exists()
+    phone.unlink()
+    assert subprocess.run(['node', '-e', script, str(root / 'tools/visual_review/test_native_ui.cjs'),
+                           str(output), revision], capture_output=True).returncode != 0
+    assert not (output / 'native-chromium-results.json').exists()
