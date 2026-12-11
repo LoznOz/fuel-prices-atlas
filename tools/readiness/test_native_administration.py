@@ -88,3 +88,51 @@ async def test_native_monitor_rejects_stale_revision():
         assert coordinator.config['monitors'][0]['radius'] == 30
     finally:
         current_request.reset(token)
+
+@pytest.mark.asyncio
+async def test_favourite_search_uses_only_eligible_cache_and_persists_identity():
+    from custom_components.fuel_prices_atlas.fuelcheck_consumer import DATA
+
+    flow, coordinator, user = flow_setup()
+    row = {'provider': 'QLD', 'source_domain': 'synthetic', 'station_code': '1',
+           'native_fuel': '14', 'canonical_fuel': 'premium_diesel',
+           'station_name': 'Synthetic station', 'address': '1 Synthetic Street'}
+    calls = []
+    def rows(*, viewer_id, required):
+        calls.append((viewer_id, required(NS(canonical='premium_diesel'))))
+        return [row]
+    flow.hass.data[DATA] = NS(eligible_projected_rows=rows)
+    async def executor(fn, *args):
+        return fn(*args)
+    flow.hass.async_add_executor_job = executor
+    token = current_request.set({'hass_user': user})
+    try:
+        result = await flow.async_step_native_favourite_search(
+            {'text': 'synthetic station', 'fuel': 'premium_diesel'})
+        assert result['step_id'] == 'native_favourite_choose'
+        assert calls == [(user.id, True)]
+        result = await flow.async_step_native_favourite_choose(
+            {'station': '0', 'name': '', 'retention_days': 28})
+        assert result['step_id'] == 'native_management'
+        operation, payload = coordinator.mutate.await_args.args
+        assert operation == 'favourite_save'
+        assert payload['value']['identity'] == ['QLD', 'synthetic', '1', '14', 'premium_diesel']
+    finally:
+        current_request.reset(token)
+
+
+@pytest.mark.asyncio
+async def test_native_statistics_uses_existing_revision():
+    flow, coordinator, user = flow_setup()
+    token = current_request.set({'hass_user': user})
+    try:
+        await flow.async_step_native_statistics()
+        result = await flow.async_step_native_statistics(
+            {'fuel': 'premium_diesel', 'jurisdiction': 'QLD', 'sensors': True})
+        assert result['step_id'] == 'native_management'
+        operation, payload = coordinator.mutate.await_args.args
+        assert operation == 'statistics_save'
+        assert payload == {'revision': 0, 'value': {
+            'fuel': 'premium_diesel', 'jurisdiction': 'QLD', 'sensors': True}}
+    finally:
+        current_request.reset(token)
