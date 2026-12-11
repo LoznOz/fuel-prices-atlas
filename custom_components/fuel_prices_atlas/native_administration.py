@@ -122,11 +122,13 @@ class NativeAdministrationMixin:
         try:
             coordinator, _ = await self._native_context()
             if user_input is not None:
-                if set(user_input) != {'station', 'name', 'retention_days'}:
+                if (not {'station', 'retention_days'} <= set(user_input)
+                        or set(user_input) - {'station', 'name', 'retention_days'}
+                        or type(user_input.get('name', '')) is not str):
                     raise ValueError('invalid_favourite')
                 item = self._native_candidates[user_input['station']]
                 await coordinator.mutate('favourite_save', {'revision': self._native_revision,
-                    'value': {**item, 'name': user_input['name'].strip() or item['name'],
+                    'value': {**item, 'name': user_input.get('name', '').strip() or item['name'],
                               'retention_days': user_input['retention_days']}})
                 self._native_candidates = {}
                 return await self.async_step_native_management()
@@ -134,7 +136,7 @@ class NativeAdministrationMixin:
             return self._native_failure(error)
         return self.async_show_form(step_id='native_favourite_choose', data_schema=vol.Schema({
             vol.Required('station'): select(self._native_choices),
-            vol.Required('name', default=''): str,
+            vol.Optional('name'): str,
             vol.Required('retention_days', default=28): vol.In([28, 90])}))
 
     async def async_step_native_favourite_edit(self, user_input=None):

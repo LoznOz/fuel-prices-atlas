@@ -392,12 +392,23 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null}){
      await submit();await waitFor(()=>last?.type==='create_entry','provider update setting saved');await finish();
     }
     await updateProvider(false);
+    const providerEntry=(await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'}))
+     .find(entry=>entry.title==='QLD — Fuel Price Reporting');
+    assert(providerEntry);
+    // Exercise HA's supported reload service while paused; the entry must not
+    // silently reactivate after the integration lifecycle transition.
+    await page.evaluate(entryId=>document.querySelector('home-assistant').hass.callService(
+     'homeassistant','reload_config_entry',{entry_id:entryId}),providerEntry.entry_id);
+    await waitFor(async()=>{
+     const entries=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});
+     return entries.some(entry=>entry.entry_id===providerEntry.entry_id&&entry.state==='loaded');
+    },'paused provider reloaded');
     row=await entryRow('QLD — Fuel Price Reporting');last=null;
     await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
     await dialog().getByText('Automatic fuel-price updates',{exact:true}).click();await step('routine_updates');
     assert.equal(await dialog().getByRole('checkbox',{name:'Enable automatic fuel-price updates'}).isChecked(),false);
     await cancel();await updateProvider(true);
-    results.push({device,journey:'provider pause persists on reopen and can resume',outcome:'PASS'});
+    results.push({device,journey:'provider pause persists across reload and can resume',outcome:'PASS'});
    }
    if(includes('saved-place')){
     stage=device+' saved map place';row=await entryRow('FPA — Fuel Search');await row.getByRole('button',{name:'Menu',exact:true}).click();await row.locator('ha-dropdown-item[value="subentry_saved_location"]').click();await step('user');await dialog().getByText('Choose a point and radius on the map',{exact:true}).click();await step('map');await nativeInput('name').fill('SYNTHETIC '+device+' place');const map=dialog().getByRole('region',{name:'Map',exact:true});const point=dialog().locator('ha-selector-location input[type=number]');const previousPoint=await point.evaluateAll(nodes=>nodes.map(n=>n.value));await map.click({position:{x:120,y:100}});await waitFor(async()=>JSON.stringify(await point.evaluateAll(nodes=>nodes.map(n=>n.value)))!==JSON.stringify(previousPoint),'native map click updated selected point');await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-location.png')});await submit();await waitFor(()=>last?.type==='create_entry','actual saved place');await finish();results.push({device,journey:'native map selector and saved place',outcome:'PASS'});

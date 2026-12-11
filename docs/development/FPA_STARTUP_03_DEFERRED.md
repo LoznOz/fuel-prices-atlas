@@ -2,6 +2,15 @@
 
 ## BETA onboarding acceptance — 12 December 2026
 
+Owner independently reviewed run 48894712281: runtime passed 1,319 tests and
+21 subtests, impact and metadata passed; Chromium could not install dependencies
+because Microsoft's Ubuntu repository returned HTTP 403. WebKit exposed a real
+native favourite defect: an optional name was required by both form and handler.
+The form and handler now accept an omitted or blank name and use the station
+name; explicit names remain supported. Adjacent native administration forms were
+reviewed for equivalent optional-label inconsistencies. Mandatory Contribution
+failed correctly; the corrected candidate requires hosted browser verification.
+
 Owner independently verified run 48791368234 for head `3b33c70a02ac5927a3c7d80001c5ce0c49b24e04`
 and merge `70a84e8347b091e22443cf19d51f0fd85841a893`: 1,315 runtime tests,
 21 subtests, 32 native browser journeys, all three source receipts and mandatory

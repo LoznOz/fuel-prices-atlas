@@ -136,3 +136,48 @@ async def test_native_statistics_uses_existing_revision():
             'fuel': 'premium_diesel', 'jurisdiction': 'QLD', 'sensors': True}}
     finally:
         current_request.reset(token)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(('name', 'expected'), [
+    (None, 'Station name'), ('', 'Station name'), ('   ', 'Station name'),
+    ('  My favourite  ', 'My favourite'),
+])
+async def test_native_favourite_name_is_optional(name, expected):
+    flow, coordinator, user = flow_setup()
+    flow._native_candidates = {'0': {'identity': ['QLD', 'source', '1', '14', 'premium_diesel'],
+                                      'name': 'Station name'}}
+    flow._native_choices = {'0': 'Station name'}
+    flow._native_revision = 0
+    token = current_request.set({'hass_user': user})
+    try:
+        form = await flow.async_step_native_favourite_choose()
+        marker = next(key for key in form['data_schema'].schema if str(key) == 'name')
+        # Current HA converts voluptuous schemas to probatio markers.
+        assert type(marker).__name__ == 'Optional'
+        payload = {'station': '0', 'retention_days': 28}
+        if name is not None:
+            payload['name'] = name
+        assert (await flow.async_step_native_favourite_choose(payload))['step_id'] == 'native_management'
+        assert coordinator.mutate.await_args.args[1]['value']['name'] == expected
+    finally:
+        current_request.reset(token)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('payload', [
+    {'station': '0', 'retention_days': 28, 'name': None},
+    {'station': '0', 'retention_days': 28, 'unexpected': 'value'},
+    {'station': '0'},
+])
+async def test_native_favourite_rejects_invalid_optional_name_payload(payload):
+    flow, coordinator, user = flow_setup()
+    flow._native_candidates = {'0': {'identity': [], 'name': 'Station name'}}
+    flow._native_revision = 0
+    token = current_request.set({'hass_user': user})
+    try:
+        result = await flow.async_step_native_favourite_choose(payload)
+        assert result['type'] == 'abort'
+        coordinator.mutate.assert_not_awaited()
+    finally:
+        current_request.reset(token)
