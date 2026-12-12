@@ -2,6 +2,23 @@
 
 ## BETA onboarding acceptance — 12 December 2026
 
+Run 48908027783 passed Contribution for head
+`5161e539d750f89d79328449b4cb54a409fdc650` and tested merge
+`1924d831896279539d958f2398af391e8352f842`: 1,346 runtime tests, 21
+subtests, 36 native browser journeys, and three source receipts. Native
+favourites, statistics, bidirectional monitor changes, backup interchange and
+browser-write retry, and provider pause/reload/resume passed across both engines
+and independently initialised desktop and phone. A subsequent local offline
+test uses synthetic QLD and WA responses through one real routine host and
+separate accounting journals, then restores both caches while disabled without
+new requests. A full synthetic Core restart journey is prepared and requires
+hosted execution. Physical HA acceptance remains separate.
+
+FPA-DEV-EFFICIENCY-02: continue authorised development through hosted results,
+inspect job logs, distinguish product, test and external failures, correct
+routine defects and repeat affected verification. Use bounded waiting and
+preserve all repository, provider, security and owner approval boundaries.
+
 Run 48899720879 passed 1,326 runtime tests and 21 subtests, while both browser
 lanes reached the new native favourite and statistics paths then failed because
 the test attempted to use a hidden Settings link from Stats. Run 48906229970

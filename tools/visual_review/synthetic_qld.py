@@ -45,8 +45,9 @@ class Response:
 
 class SyntheticQLDSession:
     """Implement the aiohttp middleware contract without a network request."""
-    def __init__(self):
+    def __init__(self, clock=lambda: datetime.now(UTC)):
         self.operations = []
+        self.clock = clock
 
     @asynccontextmanager
     async def request(self, method, url, *, middlewares, **kwargs):
@@ -60,7 +61,7 @@ class SyntheticQLDSession:
 
         async def send(_request):
             self.operations.append(operation)
-            body = json.dumps(payloads(datetime.now(UTC))[operation]).encode()
+            body = json.dumps(payloads(self.clock())[operation]).encode()
             return Response(body)
 
         handler = send
