@@ -10,6 +10,8 @@ import re
 from .fuelcheck_storage import PrivateDirectory,encode,decode,digest,StorageError
 from . import provider_snapshots as sources,provider_compliance as compliance
 from .routine_sequence import CheckpointAnchor,EventView,checkpoint_bytes,numbered_events,read_checkpoint,sequence_tip
+from .routine_journal import ACTIVE,FENCE,HEAD,RETIREMENT,TAIL_LIMIT,Journal
+from .routine_retirement import publication,seed_retirement,cache_roots
 from .routine_policy import POLICIES,WINDOW,utc
 
 _LOGGER = logging.getLogger(__name__)
@@ -51,11 +53,13 @@ class Store:
                 # token or trusted memo survives the callback. Later reads scan
                 # again, including after mutation, cancellation or replacement.
                 self.ceiling=ceiling
-                events,_=self.scan()
-                _initial_load(self,self._state(events))
+                _initial_load(self,self.state())
                 return
         self.ceiling=ceiling
-        self.scan()
+        if self._has_fence() or (self._journal_path()/ACTIVE).exists():
+            self.state()
+        else:
+            self.scan()
 
     def close(self):self.io.close()
 
@@ -83,7 +87,23 @@ class Store:
         return events,previous
 
     def _append(self,kind,at,*,verify_write=False,**fields):
-        at=utc(at);events,previous=self.scan()
+        at=utc(at)
+        journal=self._open_journal()
+        if journal is not None:
+            try:
+                anchor,projection,tail,_,head=journal.load()
+                state=self._state(tail,base=self._restore_projection(anchor,projection))
+                if kind=='reserve' and len(tail)>=TAIL_LIMIT-16:
+                    raise BudgetHold('routine_v2_maintenance_required')
+                if state['events'] and at<utc(datetime.fromisoformat(state['events'][-1]['at'])):
+                    raise StorageError('routine_clock_conflict')
+                event=dict(kind=kind,at=at.isoformat(),**fields)
+                self._state(EventView(sequence_tip(state)+1,((sequence_tip(state)+1,event),)),base=state)
+                self._confirm_active(journal)
+                return journal.append(head,event)
+            finally:
+                journal.close()
+        events,previous=self.scan()
         if events and at<utc(datetime.fromisoformat(events[-1]['at'])):raise StorageError('routine_clock_conflict')
         directory=self.path/at.date().isoformat()
         day=PrivateDirectory(directory,create=not directory.exists())
@@ -97,14 +117,243 @@ class Store:
         finally:day.close()
         return len(events)+1
 
+    def _journal_path(self):
+        return self.path.with_name(self.provider+'-journal-v2')
+
+    def _has_fence(self):
+        exists=getattr(getattr(self.io,'directory',None),'exists',None)
+        return exists(FENCE) if exists is not None else FENCE in self.io.names()
+
+    def _open_journal(self):
+        if not self._has_fence():
+            if (self._journal_path()/ACTIVE).exists():
+                raise StorageError('routine_v2_legacy_fence_missing')
+            return None
+        if decode(self.io.read(FENCE))!=self._fence():
+            raise StorageError('routine_v2_fence_invalid')
+        if decode(self.io.read('origin.json'))!=self.origin:
+            raise StorageError('routine_original_accounting_changed')
+        return Journal(self._journal_path(),self.origin)
+
+    def _fence(self):
+        return dict(schema='fpa.routine.authority.v2',origin=digest(encode(self.origin)))
+
+    def activate_checkpoint(self):
+        """Explicit migration entry point. Never invoked by HA setup or reload."""
+        with self.io.locked():
+            active=self._open_journal()
+            if active is not None:
+                try:
+                    anchor=active.load()[0]
+                    self._confirm_active(active)
+                    return anchor
+                finally:
+                    active.close()
+            events,tip=self.scan()
+            state=self._state(events)
+            anchor=CheckpointAnchor(len(events),tip)
+            # Encode an immutable range per legacy day, never a directory scan
+            # cursor. Each range is bound to the verified migration anchor.
+            ranges={}
+            for sequence,event in numbered_events(state):
+                stamp=utc(datetime.fromisoformat(event['at'])).date().isoformat()
+                bounds=ranges.setdefault(stamp,[sequence,sequence])
+                bounds[1]=sequence
+            state['legacy_retirement']={day:bounds for day,bounds in ranges.items()}
+            plan=seed_retirement(self.provider,state)
+            if plan is not None:
+                state['retirement']=plan
+            projection=self._checkpoint_projection(state)
+            path=self._journal_path()
+            journal=Journal(path,self.origin,create=not path.exists())
+            try:
+                if HEAD not in journal.io.names():
+                    journal.checkpoint(anchor,projection)
+                verified_anchor,verified_projection,tail,_,head=journal.load()
+                if verified_anchor!=anchor or verified_projection!=projection:
+                    journal.checkpoint(anchor,projection,previous=head,refresh_prepared=True)
+                    verified_anchor,verified_projection,tail,_,_=journal.load()
+                if verified_anchor!=anchor or verified_projection!=projection or tail:
+                    raise StorageError('routine_v2_migration_stale')
+                self.io.write_once(FENCE,encode(self._fence()))
+                if decode(self.io.read(FENCE))!=self._fence():
+                    raise StorageError('routine_v2_fence_unverified')
+                self._confirm_active(journal)
+                return anchor
+            finally:
+                journal.close()
+
+    def _confirm_active(self,journal):
+        raw=encode(self._fence())
+        if ACTIVE not in journal.io.names():
+            journal.io.write_once(ACTIVE,raw)
+        if journal.io.read(ACTIVE)!=raw:
+            raise StorageError('routine_v2_active_unverified')
+
+    def maintain_checkpoint(self,now):
+        """Run a single pass after readiness under the provider writer lock."""
+        from .routine_compaction import compact_prefix
+        with self.io.locked():
+            journal=self._open_journal()
+            if journal is None:
+                return False
+            try:
+                anchor,projection,tail,_,head=journal.load()
+                retire=journal.retirement_enabled()
+                if len(tail)<32 and not retire:
+                    return False
+                state=self._state(tail,base=self._restore_projection(anchor,projection))
+                if state['pending'] or state['hold']:
+                    return False
+                if retire:
+                    state,retired=self._retire_bodies(state)
+                    state,legacy_retired=self._retire_legacy_events(state)
+                    retired=retired or legacy_retired
+                else:
+                    retired=False
+                if len(tail)<32 and not retired:
+                    return False
+                compacted=compact_prefix(self,state,utc(now))
+                journal.checkpoint(CheckpointAnchor(head['tip'],head['digest']),
+                                   self._checkpoint_projection(compacted),previous=head)
+                return True
+            finally:
+                journal.close()
+
+    def _retire_bodies(self,state):
+        plan=state.get('retirement')
+        if plan is None or not plan['queue']:
+            return state,False
+        protected=cache_roots(state['cache']) | set(plan['protected'])
+        # Queue entries stay committed until the head switches. An interruption
+        # after unlink is safe, and a retry treats missing bodies as completed.
+        batch=plan['queue'][:8]
+        for root in batch:
+            if root not in protected:
+                self._remove_superseded_body(root)
+        return dict(state,retirement=dict(plan,queue=plan['queue'][len(batch):])),True
+
+    def _retire_legacy_events(self,state):
+        ranges=state.get('legacy_retirement')
+        if not ranges:
+            return state,False
+        day=min(ranges)
+        first,last=ranges[day]
+        if re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}',day) is None or not 0<first<=last:
+            raise StorageError('routine_legacy_retirement_range_invalid')
+        end=min(first+7,last)
+        directory=PrivateDirectory(self.path/day)
+        try:
+            for sequence in range(first,end+1):
+                self._unlink_private_artifact(directory,'e-%09d.json'%sequence)
+        finally:
+            directory.close()
+        remaining=ranges.copy()
+        if end==last:
+            del remaining[day]
+        else:
+            remaining[day]=[end+1,last]
+        return dict(state,legacy_retirement=remaining),True
+
+    def _remove_superseded_body(self,root):
+        if re.fullmatch('[0-9a-f]{64}',root) is None:
+            raise StorageError('routine_body_retirement_root_invalid')
+        self._unlink_private_artifact(self.io,'body-'+root+'.bin')
+
+    @staticmethod
+    def _unlink_private_artifact(io,name):
+        import os
+        if os.name!='posix':
+            raise StorageError('routine_body_retirement_unsupported')
+        directory=io.directory
+        if not directory.exists(name):
+            return
+        fd=directory._open_read(name)
+        try:
+            directory.check()
+            directory._regular(fd,name)
+            os.unlink(name,dir_fd=directory.fd)
+            os.fsync(directory.fd)
+        finally:
+            os.close(fd)
+
+    def authorise_retirement(self):
+        """Explicit separate activation. The runtime never creates this authority."""
+        with self.io.locked():
+            journal=self._open_journal()
+            if journal is None:
+                raise StorageError('routine_v2_authority_missing')
+            try:
+                if not journal.retirement_enabled():
+                    journal.io.write_once(RETIREMENT,encode(journal.retirement_authority()))
+                if not journal.retirement_enabled():
+                    raise StorageError('routine_v2_retirement_authority_unverified')
+            finally:
+                journal.close()
+
     def state(self):
+        journal=self._open_journal()
+        if journal is not None:
+            try:
+                anchor,projection,tail,_,_=journal.load()
+                return self._state(tail,base=self._restore_projection(anchor,projection))
+            finally:
+                journal.close()
         events,_=self.scan()
         return self._state(events)
+
+    def _checkpoint_projection(self,state):
+        projection={key:state[key] for key in ('cache','hold','cycles')}
+        projection['events']=[[i,event] for i,event in numbered_events(state)]
+        projection['last_at']=state['events'][-1]['at'] if state['events'] else None
+        projection['pending']={str(i):v for i,v in state['pending'].items()}
+        projection['responses']={str(i):v for i,v in state['responses'].items()}
+        projection['handoffs']=sorted(state['handoffs'])
+        for key in ('last','last_success','next_due'):
+            projection[key]={op:at.isoformat() for op,at in state[key].items()}
+        for key in ('archived_usage','retirement','identity_documents','legacy_retirement'):
+            if key in state:
+                projection[key]=state[key]
+        return projection
+
+    def _restore_projection(self,anchor,projection):
+        required={'cache','hold','cycles','events','last_at','pending','responses',
+                  'handoffs','last','last_success','next_due'}
+        optional={'archived_usage','retirement','identity_documents','legacy_retirement'}
+        if not required<=projection.keys() or projection.keys()-required-optional:
+            raise StorageError('routine_v2_projection_invalid')
+        try:
+            state=dict(projection)
+            last_at=state.pop('last_at')
+            events=EventView(anchor.tip,tuple((i,v) for i,v in state['events']))
+            if (anchor.tip and (not events or events.numbered[-1][0]!=anchor.tip or events[-1]['at']!=last_at)
+                    or not anchor.tip and last_at is not None):
+                raise StorageError('routine_v2_projection_tip_invalid')
+            state['events']=events
+            for key in ('pending','responses'):
+                original=state[key]
+                restored={int(i):v for i,v in original.items()}
+                if set(original)!={str(i) for i in restored} or any(not 0<i<=anchor.tip for i in restored):
+                    raise StorageError('routine_v2_projection_request_invalid')
+                state[key]=restored
+            state['handoffs']=set(state['handoffs'])
+            if any(type(i) is not int or not 0<i<=anchor.tip for i in state['handoffs']):
+                raise StorageError('routine_v2_projection_handoff_invalid')
+            if not state['responses'].keys()<=state['handoffs']:
+                raise StorageError('routine_v2_projection_response_invalid')
+            if any(events.at(i)!=event or event['kind']!='reserve' for i,event in state['pending'].items()):
+                raise StorageError('routine_v2_projection_pending_invalid')
+            for key in ('last','last_success','next_due'):
+                state[key]={op:utc(datetime.fromisoformat(at)) for op,at in state[key].items()}
+            return state
+        except (AttributeError,KeyError,TypeError,ValueError) as error:
+            raise StorageError('routine_v2_projection_invalid') from error
 
     def _state(self,events,*,base=None):
         pending={};last={};last_success={};cache=None;hold=None;next_due={}
         responses={};handoffs=set();cycles=[]
         start=0
+        retirement=None
         if base is not None:
             pending=base['pending'].copy()
             last=base['last'].copy()
@@ -115,6 +364,7 @@ class Store:
             responses=base['responses'].copy()
             handoffs=base['handoffs'].copy()
             cycles=list(base['cycles'])
+            retirement=base.get('retirement')
             start=sequence_tip(base)
             if not isinstance(events,EventView) or events.tip != start+len(events):
                 raise StorageError('routine_checkpoint_tail_invalid')
@@ -141,20 +391,28 @@ class Store:
             elif kind=='finish':
                 if not event['requests'] or any(r not in pending for r in event['requests']):raise StorageError('routine_completion_conflict')
                 for r in event['requests']:pending.pop(r)
+                if retirement is not None:
+                    retirement=publication(self.provider,retirement,cache,event)
                 cycles.append(event);hold=event['hold'];next_due[event['operation']]=utc(datetime.fromisoformat(event['next_due']))
                 if event.get('cache') is not None:cache=event['cache'];last_success[event['operation']]=utc(datetime.fromisoformat(event['at']))
             elif kind=='seed_cache':
                 if cache is not None:raise StorageError('routine_seed_cannot_replace_cache')
                 cache=event['cache']
-            else:
+            elif kind=='resume':
                 if pending:raise StorageError('uncertain_dispatch_requires_review')
                 hold=None
+            else:
+                raise StorageError('routine_event_invalid')
         if base is not None:
             events=EventView(previous,tuple(numbered_events(base))+events.numbered)
         state=dict(events=events,pending=pending,last=last,last_success=last_success,cache=cache,
             hold=hold,next_due=next_due,handoffs=handoffs,responses=responses,cycles=cycles)
-        if base is not None and 'archived_usage' in base:
-            state['archived_usage']=base['archived_usage']
+        if retirement is not None:
+            state['retirement']=retirement
+        if base is not None:
+            for key in ('archived_usage','identity_documents','legacy_retirement'):
+                if key in base:
+                    state[key]=base[key]
         return state
 
     def prepare_migration_checkpoint(self, destination):
@@ -191,6 +449,8 @@ class Store:
             return retirement_preview(self.provider,self.state(),protected=protected)
 
     def charges(self):
+        if self._has_fence() or (self._journal_path()/ACTIVE).exists():
+            return self._charges(self.state()['events'])
         events,_=self.scan()
         return self._charges(events)
 
@@ -216,6 +476,9 @@ class Store:
         with self.io.locked():
             state=self.state()
             if state['hold']:raise BudgetHold('routine_review_hold')
+            archive=state.get('archived_usage')
+            if archive is not None and datetime.fromisoformat(archive['through'])>=now-timedelta(days=92):
+                raise BudgetHold('routine_compacted_clock_untrusted')
             guard=getattr(self,'dispatch_guard',None)
             scheduling=guard(operation,now) if guard is not None else None
             charges=self.charges()

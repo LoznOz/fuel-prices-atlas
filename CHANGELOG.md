@@ -2,10 +2,17 @@
 
 ## Unreleased — ED-32 storage development
 
-- Use absolute request addresses in routine recovery, reporting and diagnostics.
-- Add an offline checkpoint envelope and bounded tail verification, plus a read-only
-  NSW and Queensland retirement preview. Runtime persistence still uses the existing
-  journal format. Migration, compaction and automatic retirement are pending.
+- Add a development-only migration entry point for the routine journal. It preserves
+  legacy records, verifies the new state before switching authority and fences old
+  readers after cutover.
+- Verify a bounded journal tail on reopen. Background maintenance consolidates the
+  tail and folds eligible closed accounting into lifetime counters while preserving
+  the recent timestamps used for rolling limits and daily reports.
+- Prepare bounded retirement of superseded NSW and Queensland bodies and migrated
+  legacy event files. Retirement requires separate activation. Existing live cache
+  roots, open recovery evidence and retained identity references are protected.
+- Native HA lifecycle and existing VIC replay and unresolved identity retirement
+  cases remain outstanding. Keep operational installations on their current storage.
 
 ## Unreleased — native monitoring administration\n\n- Manage favourites, area monitors and statistics through Home Assistant integration settings.\n\n## Unreleased — native initial provider setup
 

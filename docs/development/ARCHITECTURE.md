@@ -29,6 +29,21 @@ external distribution are distinct stages. Apply [MAINTAINING](../../MAINTAINING
 | Scratch cleanup | Registered, classified, reproducible, stopped consumers and matching dry-run digest |
 | Historical worktree/environment/recovery retirement | Separate exact-scope approval; unresolved holds remain |
 
+## Routine journal storage (ED-32 development)
+
+The Home Assistant integration owns private journal files, authority and lifecycle.
+The v2 journal stores a checked checkpoint and a bounded tail. An independent
+legacy-root fence is created only after the v2 state is verified. An old reader
+rejects that artifact, which prevents it from using the frozen v1 accounting.
+Restoring v1 files after cutover requires a verified accounting reconciliation.
+
+Migration and retirement have separate explicit entry points. Normal setup and
+reload do not migrate stores or retire files. The existing post-startup timer
+runs one provider's maintenance pass off the event loop and drains it on
+cancellation. The legacy journal remains intact until retirement is authorised.
+VIC replay receipts and historical identity dependencies still hold their source
+evidence. Physical Home Assistant acceptance remains separate.
+
 ## Provider-neutral boundaries
 
 ### Permanent architectural conformance — FPA-ARCH-01

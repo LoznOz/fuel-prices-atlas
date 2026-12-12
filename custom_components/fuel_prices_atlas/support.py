@@ -240,7 +240,9 @@ def routine_facts(routine,configuration_failures):
             responses=[e for e in s['events'] if e.get('kind')=='response'] if s else []
             cycles=s['cycles'] if s else ();store=routine.stores.get(p) if s else None
             allowance=routine.routine_request_allowance(p,now) or {}
-            activity[p]={'attempts':len(reserve) if s else None,'last_request_at':reserve[-1][1]['at'] if reserve else None,
+            archived=(s or {}).get('archived_usage',{})
+            prior=sum(value['charged'] for value in archived.get('per_operation',{}).values())
+            activity[p]={'attempts':len(reserve)+prior if s else None,'last_request_at':reserve[-1][1]['at'] if reserve else None,
                 'last_http_status':responses[-1].get('status') if responses else None,
                 'server_not_before':max((e['server_not_before'] for e in responses if e.get('server_not_before')),default=None),
                 'next_due':cycles[-1].get('next_due') if cycles else None,'pending_reservations':len(s['pending']) if s else None,

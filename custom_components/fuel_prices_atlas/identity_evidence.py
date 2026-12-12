@@ -21,6 +21,7 @@ def retained(cache, identities):
         if store is not None:
             state=routine.cached_states.get(provider) or store.state()
             evidence.extend((store,event.get('cache') or {}) for event in reversed(state['events']))
+            evidence.append((store,{'documents':list(reversed(state.get('identity_documents',())))}))
         finite=getattr(cache.host,'stores',{}).get(provider)
         if finite is not None:
             with finite.io.locked():

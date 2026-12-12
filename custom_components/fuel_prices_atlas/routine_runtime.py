@@ -1153,12 +1153,36 @@ class Host:
             self.vic_publication_pending=False
             self.vic_publication_failures=0
 
+    @serialized
+    def maintain_storage(self,entry):
+        if not self.running or self.owner is not entry or self.refreshing:
+            return
+        # Rotate one provider per existing timer cycle. No startup task,
+        # extra provider call or independently scheduled maintenance loop.
+        stores=tuple(self.stores.values())
+        if not stores:
+            return
+        index=getattr(self,'_maintenance_index',0)%len(stores)
+        self._maintenance_index=index+1
+        store=stores[index]
+        if store.maintain_checkpoint(self.clock()):
+            self.cached_states[store.provider]=store.state()
+
     def attach_owner(self,entry):
         from homeassistant.helpers.event import async_track_time_interval
         if self.cancel:self.cancel()
         self.owner=entry;self.running=True
         async def tick(_):
-            if self.owner is entry:await self.tick()
+            if self.owner is not entry or self.lock.locked():
+                return
+            await self.tick()
+            if self.owner is entry and not self.lock.locked():
+                async with lock_wait(self.hass,'routine_async_lock',self.lock):
+                    try:
+                        await self.drained_io(self.maintain_storage,entry)
+                    except (OSError,ValueError):
+                        import logging
+                        logging.getLogger(__name__).warning('FPA storage checkpoint maintenance could not complete')
         self.cancel=async_track_time_interval(self.hass,tick,timedelta(minutes=1))
         acquisition(self.hass,kind='routine_timer_registered')
         entry.async_on_unload(lambda: self.stop_owner(entry))
@@ -1315,15 +1339,22 @@ class Host:
                 result[p]={'status':'storage_unavailable','requires_review':True};continue
             used=sum(now-timedelta(days=31)<at<=now for op,at in charges)
             clock_conflict=any(at>now for op,at in charges)
+            archived=state.get('archived_usage') or {}
+            historical_operations=archived.get('per_operation',{})
+            historical_charged=sum(value['charged'] for value in historical_operations.values())
+            statuses={str(status):list(state['responses'].values()).count(status)
+                      for status in set(state['responses'].values())}
+            for status,count in archived.get('http_status_counts',{}).items():
+                statuses[status]=statuses.get(status,0)+count
             result[p]=dict(enabled=self.options(p)['enabled'],requires_review=bool(p in self.errors or state['pending'] or state['hold'] or clock_conflict),
-                hold=state['hold'],charged_reservations=sum(v['kind']=='reserve' for v in state['events']),
+                hold=state['hold'],charged_reservations=historical_charged+sum(v['kind']=='reserve' for v in state['events']),
                 carried_original_reservations=len(store.origin['seed']),
                 rolling_31_day_charges=used,rolling_remaining=max(0,store.ceiling-used),
                 budget_blocked=used+(2 if p=='NSW' else 1)>self.effective_ceiling(p),clock_conflict=clock_conflict,
                 rolling_limit=store.ceiling,personal_effective_limit=self.effective_ceiling(p),
-                personal_remaining=max(0,self.effective_ceiling(p)-used),transport_handoffs=len(state['handoffs']),
-                observed_http_responses=len(state['responses']),http_status_counts={str(s):list(state['responses'].values()).count(s) for s in set(state['responses'].values())},
-                pending_reservations=len(state['pending']),processing_outcomes=[v['outcome'] for v in state['cycles'][-10:]],
+                personal_remaining=max(0,self.effective_ceiling(p)-used),transport_handoffs=len(state['handoffs'])+archived.get('transport_handoffs_recorded',0),
+                observed_http_responses=sum(statuses.values()),http_status_counts=statuses,
+                pending_reservations=len(state['pending']),processing_outcomes=(archived.get('processing_outcomes',[])+[v['outcome'] for v in state['cycles'][-10:]])[-10:],
                 next_due={op:at.isoformat() for op,at in state['next_due'].items()},government_remaining='unknown',
                 original_test_grants_unchanged=True,incrementals_enabled=False)
             result[p]['recovery']=self.recovery_status(p)
@@ -1360,7 +1391,7 @@ class Host:
             result[p]['last_processing_diagnostic']=next((v['processing_diagnostic'] for v in reversed(state['cycles']) if 'processing_diagnostic' in v),None)
             if p=='NSW':
                 result[p]['request_states']='NSW|TAS'
-                result[p]['operation_reservations']={op:sum(e['kind']=='reserve' and e.get('endpoint_operation',e.get('operation'))==op for e in state['events']) for op in POLICIES[p]['operations']}
+                result[p]['operation_reservations']={op:historical_operations.get(op,{}).get('charged',0)+sum(e['kind']=='reserve' and e.get('endpoint_operation',e.get('operation'))==op for e in state['events']) for op in POLICIES[p]['operations']}
                 client=self.clients.get(p)
                 latest=next((c['oauth_lifecycle'] for c in reversed(state['cycles']) if 'oauth_lifecycle' in c),None)
                 result[p]['oauth_lifecycle']=dict(current_process=client.token_lifecycle if client is not None else None,

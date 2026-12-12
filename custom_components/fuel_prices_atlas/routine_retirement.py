@@ -47,3 +47,35 @@ def retirement_preview(provider, state, *, protected=()):
         candidates.clear()
     return {'current':len(roots),'candidate':len(candidates),
             'held':len((closed | held) - roots - candidates)}
+
+
+def seed_retirement(provider, state):
+    """Build a durable queue from verified migration metadata once."""
+    if provider not in ('NSW','QLD'):
+        return None
+    plan={'queue':[], 'protected':[]}
+    prior=None
+    for cycle in state['cycles']:
+        if cycle.get('cache') is not None:
+            plan=publication(provider,plan,prior,cycle)
+            prior=cycle['cache']
+    return plan
+
+
+def publication(provider, plan, previous, outcome):
+    """Record reference changes. Current roots always win at deletion time."""
+    cache=outcome.get('cache')
+    if cache is None:
+        return plan
+    active=cache_roots(cache)
+    old=cache_roots(previous)
+    protected=set(plan['protected'])
+    if outcome.get('hold') or outcome['outcome'] not in ('success','partial_jurisdiction_retained'):
+        protected.update(active | old)
+    if provider=='QLD':
+        for generation in (previous,cache):
+            if generation:
+                protected.update(doc['body_sha256'] for doc in generation['documents']
+                                 if doc.get('operation')=='stations')
+    queue=(set(plan['queue']) | (old-active))-protected-active
+    return dict(queue=sorted(queue),protected=sorted(protected))
