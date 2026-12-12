@@ -1,4 +1,5 @@
 """Routine timer composition over existing native clients and typed adapters."""
+from .routine_sequence import reversed_events,sequence_tip
 from .startup_observer import observed, phase, note, lock_wait, run_executor, sync_lock, acquisition
 import asyncio,time,threading
 from homeassistant.config_entries import ConfigEntryState
@@ -536,7 +537,7 @@ class Host:
             operation=event.get('endpoint_operation',event['operation'])
             # Cheap rejection only; no proof or trust is minted before the
             # retained cohort and complete journal are actually verified.
-            if (event.get('transport_guard') is None or identity!=len(fresh['events'])
+            if (event.get('transport_guard') is None or identity!=sequence_tip(fresh)
                     or identity in fresh['handoffs'] or identity in fresh['responses']
                     or operation not in POLICIES[p]['pretransport_operations']):
                 return fresh
@@ -606,7 +607,7 @@ class Host:
         pending=state['pending']
         if len(pending)!=1 or state['hold'] or not self.enabled('QLD',restoring=restoring):return state
         request,event=next(iter(pending.items()))
-        if request!=len(state['events']) or request in state['handoffs'] or request in state['responses']:return state
+        if request!=sequence_tip(state) or request in state['handoffs'] or request in state['responses']:return state
         if any(at>now for _,at in charges):return state
         try:
             self.verify_seed('QLD')
@@ -1350,8 +1351,8 @@ class Host:
                     result[p]['expired_validation']=validation_status(store.expired_validation)
             if p in ('QLD','WA','NT'):
                 from .support import acquisition_evidence
-                latest=next(((i,state['events'][i-1]) for i in range(len(state['events']),0,-1)
-                             if state['events'][i-1]['kind']=='reserve'),None)
+                latest=next(((i,event) for i,event in reversed_events(state)
+                             if event['kind']=='reserve'),None)
                 result[p]['acquisition_lifecycle']=acquisition_evidence(state,latest,provider=p)
             if p=='NT':result[p]['nt_batch_progress']=self.nt_batch_progress(result[p]['recovery'])
             result[p]['credentials_validated_in_process']=p in self.validated

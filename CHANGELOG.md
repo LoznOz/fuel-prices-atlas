@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — ED-32 storage development
+
+- Use absolute request addresses in routine recovery, reporting and diagnostics.
+- Add an offline checkpoint envelope and bounded tail verification, plus a read-only
+  NSW and Queensland retirement preview. Runtime persistence still uses the existing
+  journal format. Migration, compaction and automatic retirement are pending.
+
 ## Unreleased — native monitoring administration\n\n- Manage favourites, area monitors and statistics through Home Assistant integration settings.\n\n## Unreleased — native initial provider setup
 
 - Preserve saved advanced update settings when the Advanced section stays closed.

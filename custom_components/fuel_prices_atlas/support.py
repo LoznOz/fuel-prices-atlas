@@ -1,4 +1,5 @@
 """GitHub-ready support data built from an allowlist, never generic redaction."""
+from .routine_sequence import numbered_events
 from datetime import UTC, datetime
 import platform
 import re
@@ -204,7 +205,7 @@ def acquisition_evidence(state,request,*,provider=None):
             phase='price_batch_staged'
         else:
             phase='snapshot_committed'
-    response=next((e for e in state['events'][request_id:] if e['kind']=='response' and e['request']==request_id),None)
+    response=next((e for sequence,e in numbered_events(state) if sequence > request_id and e['kind']=='response' and e['request']==request_id),None)
     reason={}
     if provider=='NT' and processing.get('lifecycle_outcome')=='validation_rejected':
         from .nt_snapshots import VALIDATION_REASONS
@@ -235,8 +236,8 @@ def routine_facts(routine,configuration_failures):
         for p in ('NSW','QLD','VIC','WA','NT'):
             s=routine.cached_states.get(p);error=routine.errors.get(p)
             if s is None and error is None:continue
-            events=s['events'] if s else ();reserve=[(i,e) for i,e in enumerate(events,1) if e.get('kind')=='reserve']
-            responses=[e for e in events if e.get('kind')=='response']
+            reserve=[(i,e) for i,e in numbered_events(s) if e.get('kind')=='reserve'] if s else []
+            responses=[e for e in s['events'] if e.get('kind')=='response'] if s else []
             cycles=s['cycles'] if s else ();store=routine.stores.get(p) if s else None
             allowance=routine.routine_request_allowance(p,now) or {}
             activity[p]={'attempts':len(reserve) if s else None,'last_request_at':reserve[-1][1]['at'] if reserve else None,

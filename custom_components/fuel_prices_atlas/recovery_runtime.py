@@ -3,6 +3,7 @@
 Only validated source-wide cache evidence is considered. Search requests, origins,
 fuel choices and radius never enter this module. Projection is memory-only.
 """
+from .routine_sequence import numbered_events
 from dataclasses import replace
 from datetime import datetime,timedelta
 from . import recovery_policy as m,provider_snapshots as s
@@ -52,7 +53,7 @@ def domains(host,p,now):
     return (m.Domain(p,health,coverage),)
 
 def response_status(state,requests,operation,reserved=None):
-    if reserved is None:reserved={i:e for i,e in enumerate(state['events'],1) if e['kind']=='reserve'}
+    if reserved is None:reserved={i:e for i,e in numbered_events(state) if e['kind']=='reserve'}
     statuses=[state['responses'][r] for r in requests if r in state['responses'] and
         reserved[r].get('endpoint_operation',reserved[r]['operation'])==operation]
     if statuses:return statuses[-1]
@@ -65,7 +66,7 @@ def attempts(state,p):
     result=[]
     # Index once for the whole projection, rather than replaying every event
     # once per completed cycle. Preserve reservation IDs and endpoint semantics.
-    reserved={i:e for i,e in enumerate(state['events'],1) if e['kind']=='reserve'}
+    reserved={i:e for i,e in numbered_events(state) if e['kind']=='reserve'}
     for cycle in state['cycles']:
         info=cycle.get('scheduling',{});op=cycle['operation']
         status=response_status(state,cycle['requests'],op,reserved)

@@ -9,6 +9,7 @@ import logging
 import re
 from .fuelcheck_storage import PrivateDirectory,encode,decode,digest,StorageError
 from . import provider_snapshots as sources,provider_compliance as compliance
+from .routine_sequence import EventView,numbered_events,sequence_tip
 from .routine_policy import POLICIES,WINDOW,utc
 
 _LOGGER = logging.getLogger(__name__)
@@ -100,10 +101,28 @@ class Store:
         events,_=self.scan()
         return self._state(events)
 
-    def _state(self,events):
+    def _state(self,events,*,base=None):
         pending={};last={};last_success={};cache=None;hold=None;next_due={}
         responses={};handoffs=set();cycles=[]
-        for index,event in enumerate(events,1):
+        start=0
+        if base is not None:
+            pending=base['pending'].copy()
+            last=base['last'].copy()
+            last_success=base['last_success'].copy()
+            cache=base['cache']
+            hold=base['hold']
+            next_due=base['next_due'].copy()
+            responses=base['responses'].copy()
+            handoffs=base['handoffs'].copy()
+            cycles=list(base['cycles'])
+            start=sequence_tip(base)
+            if not isinstance(events,EventView) or events.tip != start+len(events):
+                raise StorageError('routine_checkpoint_tail_invalid')
+        previous=start
+        for index,event in numbered_events({'events':events}):
+            if index != previous+1:
+                raise StorageError('routine_chain_gap')
+            previous=index
             kind=event['kind']
             if kind=='reserve':
                 if event['operation'] not in POLICIES[self.provider]['operations']:raise StorageError('routine_operation_invalid')
@@ -130,8 +149,18 @@ class Store:
             else:
                 if pending:raise StorageError('uncertain_dispatch_requires_review')
                 hold=None
-        return dict(events=events,pending=pending,last=last,last_success=last_success,cache=cache,
+        if base is not None:
+            events=EventView(previous,tuple(numbered_events(base))+events.numbered)
+        state=dict(events=events,pending=pending,last=last,last_success=last_success,cache=cache,
             hold=hold,next_due=next_due,handoffs=handoffs,responses=responses,cycles=cycles)
+        if base is not None and 'archived_usage' in base:
+            state['archived_usage']=base['archived_usage']
+        return state
+
+    def retirement_preview(self,*,protected=()):
+        from .routine_retirement import retirement_preview
+        with self.io.locked():
+            return retirement_preview(self.provider,self.state(),protected=protected)
 
     def charges(self):
         events,_=self.scan()
@@ -204,7 +233,7 @@ class Store:
         from .core_bridge import core_module
         model=core_module('pretransport')
         operation=event.get('endpoint_operation',event['operation'])
-        facts=model.Facts(identity,len(state['events']),tuple(state['pending']),operation,
+        facts=model.Facts(identity,sequence_tip(state),tuple(state['pending']),operation,
             datetime.fromisoformat(event['at']),event.get('transport_guard'),
             identity in state['handoffs'],identity in state['responses'],bool(state['hold']),
             owner_active,True,cohort_verified,not any(at>utc(now) for _,at in self._charges(state['events'])))
@@ -318,7 +347,7 @@ class Store:
             if unhanded_only:
                 state=self.state()
                 if (self.provider!='QLD' or state['hold'] or list(state['pending'])!=list(requests)
-                        or len(requests)!=1 or requests[0]!=len(state['events'])
+                        or len(requests)!=1 or requests[0]!=sequence_tip(state)
                         or requests[0] in state['handoffs'] or requests[0] in state['responses']
                         or state['pending'][requests[0]]['operation']!=operation or value is not None):
                     raise StorageError('qld_pre_handoff_evidence_changed')
