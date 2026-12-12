@@ -88,7 +88,7 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null}){
  const credentials=JSON.parse(fs.readFileSync(descriptor,'utf8'));
  assert.equal(typeof credentials.username,'string');assert.equal(typeof credentials.password,'string');assert(credentials.password.length>0,'Owned descriptor requires its per-instance synthetic password');
  const logPath=path.join(out,'native-'+engine+'-backend.log'),log=fs.openSync(logPath,'wx');
- const worker=spawn(python,['-X','utf8','-B',helper,'serve',descriptor],{cwd:source,stdio:['ignore',log,log]});
+ let worker=spawn(python,['-X','utf8','-B',helper,'serve',descriptor],{cwd:source,stdio:['ignore',log,log]});
  const results=[],blocked=[];let browser,page,stage='Core availability',lastObserved=null,lastTransportError=null,workerError=null;
  worker.once('error',error=>{workerError=error;});
  const safeText=text=>String(text).split(credentials.password).join('[synthetic password redacted]').replace(/SYNTHETIC-[A-Z-]+/g,'[synthetic input redacted]')
@@ -408,8 +408,35 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null}){
     await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
     await dialog().getByText('Automatic fuel-price updates',{exact:true}).click();await step('routine_updates');
     assert.equal(await dialog().getByRole('checkbox',{name:'Enable automatic fuel-price updates'}).isChecked(),false);
+    await cancel();
+    const homeSensors=await page.evaluate(()=>Object.values(document.querySelector('home-assistant').hass.states)
+     .filter(state=>state.entity_id.startsWith('sensor.fpa_home_')&&state.attributes.station_name==='Synthetic station')
+     .map(state=>({id:state.entity_id,state:state.state,unit:state.attributes.unit_of_measurement})).sort((a,b)=>a.id.localeCompare(b.id)));
+    assert.equal(homeSensors.length,2);
+    // Restart the actual isolated Core process with the same owned config and
+    // journal, rather than creating a new installation or seeding its outcome.
+    await new Promise((resolve,reject)=>{
+     const timer=setTimeout(()=>reject(Error('Synthetic Core did not stop')),30000);
+     worker.once('exit',()=>{clearTimeout(timer);resolve();});worker.kill('SIGINT');
+    });
+    workerError=null;
+    worker=spawn(python,['-X','utf8','-B',helper,'serve',descriptor],{cwd:source,stdio:['ignore',log,log]});
+    worker.once('error',error=>{workerError=error;});
+    await waitFor(async()=>{const state=await pollStatus();return state?.native_dialogs?.status==='ready'&&state;},
+     'synthetic Core restarted',180000);
+    await page.reload();
+    await waitFor(async()=>{
+     const actual=await page.evaluate(()=>Object.values(document.querySelector('home-assistant')?.hass?.states||{})
+      .filter(state=>state.entity_id.startsWith('sensor.fpa_home_')&&state.attributes.station_name==='Synthetic station')
+      .map(state=>({id:state.entity_id,state:state.state,unit:state.attributes.unit_of_measurement})).sort((a,b)=>a.id.localeCompare(b.id)));
+     return JSON.stringify(actual)===JSON.stringify(homeSensors);
+    },'Home sensor values and identities restored after Core restart',120000);
+    row=await entryRow('QLD — Fuel Price Reporting');last=null;
+    await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
+    await dialog().getByText('Automatic fuel-price updates',{exact:true}).click();await step('routine_updates');
+    assert.equal(await dialog().getByRole('checkbox',{name:'Enable automatic fuel-price updates'}).isChecked(),false);
     await cancel();await updateProvider(true);
-    results.push({device,journey:'provider pause persists across reload and can resume',outcome:'PASS'});
+    results.push({device,journey:'provider pause persists across reload and Core restart and can resume',outcome:'PASS'});
    }
    if(includes('saved-place')){
     stage=device+' saved map place';row=await entryRow('FPA — Fuel Search');await row.getByRole('button',{name:'Menu',exact:true}).click();await row.locator('ha-dropdown-item[value="subentry_saved_location"]').click();await step('user');await dialog().getByText('Choose a point and radius on the map',{exact:true}).click();await step('map');await nativeInput('name').fill('SYNTHETIC '+device+' place');const map=dialog().getByRole('region',{name:'Map',exact:true});const point=dialog().locator('ha-selector-location input[type=number]');const previousPoint=await point.evaluateAll(nodes=>nodes.map(n=>n.value));await map.click({position:{x:120,y:100}});await waitFor(async()=>JSON.stringify(await point.evaluateAll(nodes=>nodes.map(n=>n.value)))!==JSON.stringify(previousPoint),'native map click updated selected point');await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-location.png')});await submit();await waitFor(()=>last?.type==='create_entry','actual saved place');await finish();results.push({device,journey:'native map selector and saved place',outcome:'PASS'});
