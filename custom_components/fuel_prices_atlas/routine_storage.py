@@ -9,7 +9,7 @@ import logging
 import re
 from .fuelcheck_storage import PrivateDirectory,encode,decode,digest,StorageError
 from . import provider_snapshots as sources,provider_compliance as compliance
-from .routine_sequence import EventView,numbered_events,sequence_tip
+from .routine_sequence import CheckpointAnchor,EventView,checkpoint_bytes,numbered_events,read_checkpoint,sequence_tip
 from .routine_policy import POLICIES,WINDOW,utc
 
 _LOGGER = logging.getLogger(__name__)
@@ -156,6 +156,34 @@ class Store:
         if base is not None and 'archived_usage' in base:
             state['archived_usage']=base['archived_usage']
         return state
+
+    def prepare_migration_checkpoint(self, destination):
+        """Stage a verified snapshot in an already-open independent private store.
+
+        The legacy directory stays authoritative. The caller must quiesce the
+        connection and verify the anchor again before a future cutover.
+        """
+        source=self.path.resolve()
+        target=destination.path.resolve()
+        if source==target or source in target.parents or target in source.parents:
+            raise StorageError('routine_migration_destination_conflict')
+        name='routine-shadow-v2.json'
+        with self.io.locked():
+            events,tip=self.scan()
+            # Validate request associations too, not only the physical chain.
+            self._state(events)
+            anchor=CheckpointAnchor(len(events),tip)
+            projection={'events':events}
+            raw=checkpoint_bytes(self.origin,anchor,projection,encode=encode)
+        if len(raw)>32*1024*1024:
+            raise StorageError('routine_migration_shadow_limit')
+        with destination.locked():
+            if name not in destination.names():
+                destination.write_once(name,raw)
+            stored=destination.read(name)
+            if stored!=raw or read_checkpoint(stored,self.origin,encode=encode,decode=decode)!=(anchor,projection):
+                raise StorageError('routine_migration_shadow_conflict')
+        return anchor
 
     def retirement_preview(self,*,protected=()):
         from .routine_retirement import retirement_preview

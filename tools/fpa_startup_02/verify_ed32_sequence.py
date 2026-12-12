@@ -1,11 +1,13 @@
 """Offline contract checks. No HA dependency or provider access."""
 import ast
 from datetime import datetime, timedelta, timezone
+from contextlib import nullcontext
 import hashlib
 import importlib.util
 import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 
@@ -110,6 +112,40 @@ class SequenceTests(unittest.TestCase):
         self.assertEqual(sequence.sequence_tip(state), 2)
         self.assertEqual(list(sequence.reversed_events(state)), list(reversed(list(sequence.numbered_events(state)))))
         self.assertIs(sequence.event_at(state, 2), state['events'][1])
+
+    def test_migration_shadow_accepts_exact_retry_only(self):
+        store_file = source.with_name('routine_storage.py')
+        tree = ast.parse(store_file.read_text(encoding='utf8'))
+        store = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'Store')
+        method = next(node for node in store.body if isinstance(node, ast.FunctionDef)
+                      and node.name == 'prepare_migration_checkpoint')
+        symbols = dict(vars(sequence), StorageError=ValueError,
+                       encode=lambda value: json.dumps(value,sort_keys=True).encode(), decode=json.loads)
+        exec(compile(ast.Module(body=[method],type_ignores=[]),str(store_file),'exec'),symbols)
+        stage=symbols[method.name]
+        with TemporaryDirectory() as directory:
+            root=Path(directory)
+            source_dir=root/'legacy'
+            target_dir=root/'shadow'
+            source_dir.mkdir()
+            target_dir.mkdir()
+            (source_dir/'origin.json').write_bytes(b'legacy fixture')
+            new=SimpleNamespace(path=target_dir,locked=nullcontext,
+                                names=lambda:[p.name for p in target_dir.iterdir()],
+                                write_once=lambda name,raw:(target_dir/name).write_bytes(raw),
+                                read=lambda name:(target_dir/name).read_bytes())
+            legacy=SimpleNamespace(path=source_dir,io=SimpleNamespace(locked=nullcontext),
+                                   origin={'connection':'test'}, scan=lambda:([],None), _state=lambda _:None)
+            self.assertEqual(stage(legacy,new), sequence.CheckpointAnchor(0,None))
+            saved=(target_dir/'routine-shadow-v2.json').read_bytes()
+            self.assertEqual(stage(legacy,new), sequence.CheckpointAnchor(0,None))
+            legacy.scan=lambda:([{'kind':'resume'}],'a'*64)
+            with self.assertRaisesRegex(ValueError,'shadow_conflict'):
+                stage(legacy,new)
+            self.assertEqual((target_dir/'routine-shadow-v2.json').read_bytes(),saved)
+            self.assertEqual((source_dir/'origin.json').read_bytes(),b'legacy fixture')
+            with self.assertRaisesRegex(ValueError,'destination_conflict'):
+                stage(legacy,SimpleNamespace(path=source_dir))
 
     def test_checkpoint_rejects_other_origin_and_tampering(self):
         def encode(value):
