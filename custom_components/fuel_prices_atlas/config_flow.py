@@ -12,6 +12,7 @@ from . import resource_schema as schema
 from .const import DEFAULT_RADIUS_KM, DOMAIN, LOCATION_TYPE, OWNER_UNIQUE_ID, SCHEMA_VERSION
 from .data import ValidationFailure, runtime
 from .resource_flow import SavedLocationFlow
+from .native_administration import NativeAdministrationMixin
 from .core_bridge import beta_available
 from .consumer_flow import ConsumerFlowMixin, begin as begin_consumer
 from .startup import async_ready
@@ -60,50 +61,35 @@ class FPAConfigFlow(ConsumerFlowMixin, ConfigFlow, domain=DOMAIN):
 
         Only entry identities and selected geography cross this boundary.
         Credentials stay solely in the independently created provider entry.
-        No callback validates, grants or dispatches a provider request.
+        Completion enables only the consented new connections via the scheduler.
         """
         entry = result['result']
-        coverage = getattr(self, '_onboarding_coverage', ())
-        if entry.data.get('kind') == 'owner' and coverage:
-            following = await self._onboarding_options(entry)
-            if following is not None and 'flow_id' in following:
-                result['next_flow'] = (FlowType.OPTIONS_FLOW, following['flow_id'])
-        elif (entry.data.get('kind') == 'provider'
+        from .initial_activation import activate, PENDING
+
+        entry_kind = entry.data.get('kind')
+        pending = getattr(self, 'context', {}).get(PENDING, ())
+        if entry_kind == 'owner' and pending:
+            result['description_placeholders'] = {
+                'activation_summary': await activate(self.hass, entry, pending)}
+        elif (entry_kind == 'provider'
                 and getattr(self, '_consumer_country', None)
                 and getattr(self, '_consumer_jurisdiction', None)):
+            consent = getattr(self, '_initial_consent', None)
+            if consent is not None:
+                pending = (*pending, (entry.entry_id, entry.data['connection_id'], consent))
             following = await self.hass.config_entries.flow.async_init(DOMAIN,
-                context={'source': SOURCE_USER}, data={
+                context={'source': SOURCE_USER, PENDING: pending}, data={
                     'connection_entry_id': entry.entry_id,
                     'country': self._consumer_country,
                     'jurisdiction': self._consumer_jurisdiction,
                     'coverage': list(getattr(self, '_onboarding_coverage',
                                              (self._consumer_jurisdiction,)))})
-            if 'flow_id' in following:
+            if following['type'] not in ('abort', 'create_entry'):
                 result['next_flow'] = (FlowType.CONFIG_FLOW, following['flow_id'])
-            elif following.get('reason') == 'consumer_settings_saved':
-                from .consumer_flow import owner
-                current = owner(self)
-                following = await self._onboarding_options(current) if current else None
-                if following is not None and 'flow_id' in following:
-                    result['next_flow'] = (FlowType.OPTIONS_FLOW, following['flow_id'])
+            elif following.get('reason') == 'consumer_activation_finished':
+                result['description'] = 'initial_activation'
+                result['description_placeholders'] = following['description_placeholders']
         return result
-
-    async def _onboarding_options(self, owner):
-        selected = []
-        entries = self.hass.config_entries.async_entries(DOMAIN)
-        for code in getattr(self, '_onboarding_coverage', ()):
-            definitions = [d for d in runtime(self.hass).definitions if code in d.regions]
-            if len(definitions) != 1:
-                continue
-            matching = [e for e in entries if e.data.get('kind') == 'provider'
-                        and e.data.get('service') == definitions[0].service]
-            if len(matching) == 1 and matching[0].entry_id not in selected:
-                selected.append(matching[0].entry_id)
-        if not selected:
-            return None
-        return await self.hass.config_entries.options.async_init(selected[0], context={
-            'source': SOURCE_USER, 'fpa_onboarding': True,
-            'fpa_onboarding_remaining': selected[1:], 'fpa_onboarding_owner': owner.entry_id})
 
     async def async_step_development(self, user_input=None):
         if not developer_tools(self.hass):return self.async_abort(reason='development_only')
@@ -178,15 +164,29 @@ class FPAConfigFlow(ConsumerFlowMixin, ConfigFlow, domain=DOMAIN):
 
     async def async_step_credentials(self, user_input=None):
         if not await async_ready(self.hass):return self.async_abort(reason='setup_failed')
+        from .initial_activation import current_actor, disclosure
+        from .local_installation import KEY
         errors = {}
+        fields = self._credential_schema(self._service)
+        consent = disclosure(self._service) if (
+            KEY in self.hass.data and getattr(self, '_onboarding_credentials', False)) else None
         if user_input is not None:
-            result, error = await self._validate(self._service, user_input)
+            values = dict(user_input)
+            accepted = values.pop('initial_source_use', None) if consent and consent[1] else None
+            actor = await current_actor(self.hass) if consent else None
+            if consent and actor is None:
+                return self.async_abort(reason='initial_activation_admin_required')
+            if consent and consent[1] and accepted is not True:
+                result, error = None, 'provider_use_confirmation_required'
+            else:
+                result, error = await self._validate(self._service, values)
             if not self._active():
                 return self.async_abort(reason="cancelled")
             if error:
                 errors["base"] = error
             else:
                 self._abort_if_unique_id_configured()
+                self._initial_consent = (*consent[0], actor.id) if consent else None
                 connection_id = uuid4().hex
                 runtime(self.hass).accepted[connection_id] = result
                 definition=runtime(self.hass).definition(self._service)
@@ -195,11 +195,16 @@ class FPAConfigFlow(ConsumerFlowMixin, ConfigFlow, domain=DOMAIN):
                     description_placeholders=completion_copy(self.hass,definition,self._regions),
                     data={"kind": "provider", "schema_version": SCHEMA_VERSION,
                           "connection_id": connection_id, "service": self._service,
-                          "account_id": result.account_id, "credentials": dict(user_input)},
+                          "account_id": result.account_id, "credentials": values},
                     options={"regions": self._regions})
         definition=runtime(self.hass).definition(self._service)
-        return self.async_show_form(step_id="credentials", data_schema=self._credential_schema(self._service), errors=errors,
-            description_placeholders=credential_copy(definition,self._regions))
+        copy = credential_copy(definition, self._regions)
+        if consent:
+            copy['credential_instruction'] += '\n\n' + consent[2]
+            if consent[1]:
+                fields = fields.extend({vol.Required('initial_source_use', default=False): bool})
+        return self.async_show_form(step_id="credentials", data_schema=fields,
+            errors=errors, description_placeholders=copy)
 
     async def async_step_owner(self, user_input=None):
         await self.async_set_unique_id(OWNER_UNIQUE_ID)
@@ -272,16 +277,12 @@ class FPAConfigFlow(ConsumerFlowMixin, ConfigFlow, domain=DOMAIN):
             description_placeholders=credential_copy(definition,entry.options.get('regions',())))
 
 
-class FPAOptionsFlow(ConsumerFlowMixin, OptionsFlow):
+class FPAOptionsFlow(NativeAdministrationMixin, ConsumerFlowMixin, OptionsFlow):
     async def async_step_init(self, user_input=None):
         if not await async_ready(self.hass):return self.async_abort(reason='setup_failed')
         if self.config_entry.data.get("kind") == "provider":
-            if self.context.get('fpa_onboarding'):
-                return await self.async_step_routine_updates(user_input)
             return await self.async_step_provider_info(user_input)
-        if self.context.get('fpa_onboarding_status'):
-            return await self.async_step_readiness()
-        menu=['preferences','home_only','add_jurisdiction','fuel_names','interface','readiness','backup_restore','help']
+        menu=['preferences','home_only','add_jurisdiction','fuel_names','interface','readiness','native_management','backup_restore','help']
         from .local_installation import KEY as LOCAL
         if LOCAL in self.hass.data:menu.remove('home_only')
         from .nsw_consumer import FACTORY
@@ -302,30 +303,6 @@ class FPAOptionsFlow(ConsumerFlowMixin, OptionsFlow):
 
     async def async_step_finish_setup(self, user_input=None):
         return self.async_create_entry(title='', data=dict(self.config_entry.options))
-
-    async def _continue_onboarding(self, result):
-        if result['type'] != 'create_entry' or not self.context.get('fpa_onboarding'):
-            return result
-        remaining = list(self.context.get('fpa_onboarding_remaining', ()))
-        owner_id = self.context.get('fpa_onboarding_owner')
-        following = None
-        while remaining:
-            identity = remaining.pop(0)
-            entry = self.hass.config_entries.async_get_entry(identity)
-            if entry is not None and entry.data.get('kind') == 'provider':
-                following = await self.hass.config_entries.options.async_init(identity,
-                    context={'source': SOURCE_USER, 'fpa_onboarding': True,
-                        'fpa_onboarding_remaining': remaining,
-                        'fpa_onboarding_owner': owner_id})
-                break
-        if following is None and owner_id:
-            entry = self.hass.config_entries.async_get_entry(owner_id)
-            if entry is not None and entry.data.get('kind') == 'owner':
-                following = await self.hass.config_entries.options.async_init(owner_id,
-                    context={'source': SOURCE_USER, 'fpa_onboarding_status': True})
-        if following is not None and 'flow_id' in following:
-            result['next_flow'] = (FlowType.OPTIONS_FLOW, following['flow_id'])
-        return result
 
     async def async_step_backup_restore(self, user_input=None):
         from .fuelcheck_view import BACKUP_PANEL_REGISTERED
@@ -428,11 +405,11 @@ class FPAOptionsFlow(ConsumerFlowMixin, OptionsFlow):
 
     async def async_step_routine_updates(self,user_input=None):
         from .routine_options import step
-        return await self._continue_onboarding(await step(self,user_input))
+        return await step(self,user_input)
 
     async def async_step_wa_dormant(self,user_input=None):
         from .wa_support import options_step
-        return await self._continue_onboarding(await options_step(self,user_input))
+        return await options_step(self,user_input)
 
     async def async_step_provider_details(self,user_input=None):
         from .wa_support import SERVICE as WA_SERVICE

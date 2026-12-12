@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — native monitoring administration\n\n- Manage favourites, area monitors and statistics through Home Assistant integration settings.\n\n## Unreleased — native initial provider setup
+
+- Preserve saved advanced update settings when the Advanced section stays closed.
+
+- Allow an optional favourite name to be omitted; use the station name by default.
+
+- Correct update-settings guidance to explain automatic initial activation and
+  the option to pause updates later.
+- Completing native setup enables routine updates for new connections with the
+  recommended defaults after applicable source-use confirmation and accounting
+  preparation. Existing provider settings are retained. Home Assistant saves
+  configuration on its normal schedule. An interruption retains FPA accounting
+  evidence and an unmatched journal holds the connection for review.
+
+
 ## Unreleased — measurement conformance
 
 * Carry the admitted price basis into cached comparisons and reject missing or

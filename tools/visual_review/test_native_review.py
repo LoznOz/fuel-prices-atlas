@@ -213,3 +213,54 @@ print(json.dumps(stats))
     assert stats['nonloopback_network_blocked'] >= 6
     assert stats['operational_path_blocked'] >= 2
     assert (other/'dummy').read_text(encoding='utf-8') == 'synthetic witness'
+
+from custom_components.fuel_prices_atlas import provider_snapshots
+
+@pytest.mark.asyncio
+async def test_synthetic_qld_runs_client_middleware_and_real_validation():
+    from datetime import UTC, datetime
+    from custom_components.fuel_prices_atlas.provider_transport import Client
+    from synthetic_qld import SyntheticQLDSession
+
+    now = datetime.now(UTC)
+    requests = []
+    class Store:
+        provider = 'QLD'
+        def reserve(self, operation, at, minimum_gap):
+            requests.append((operation, at))
+            return len(requests)
+        def restore(self):
+            return {'status': 'ready'}
+    async def io(fn, *args):
+        return fn(*args)
+    session = SyntheticQLDSession()
+    client = Client('QLD', session, Store(), {'subscriber_token': 'SYNTHETIC-VALID'},
+                    io, clock=lambda: now, enabled=True)
+    client.check_compliance = lambda: None
+    documents = [await client.acquire(operation) for operation in ('brands', 'types', 'stations', 'prices')]
+    snapshot = provider_snapshots.build_qld(documents)
+    assert len(snapshot.rows) == 1
+    assert snapshot.rows[0].station_name == 'Synthetic station'
+    assert session.operations == ['brands', 'types', 'stations', 'prices']
+    assert [operation for operation, _ in requests] == session.operations
+
+
+@pytest.mark.asyncio
+async def test_synthetic_wa_fixture_uses_guarded_middleware_and_rejects_other_origins():
+    from synthetic_wa import SyntheticWAFeed
+    from custom_components.fuel_prices_atlas.provider_transport import ORIGINS
+    seen = []
+    async def middleware(request, handler):
+        seen.append(str(request.url.origin()))
+        return await handler(request)
+    session = SyntheticWAFeed()
+    async with session.get(ORIGINS['WA'] + '/fuelwatch/fuelWatchRSS',
+                           params={'Product': '4', 'Day': 'today'},
+                           middlewares=(middleware,), allow_redirects=False) as response:
+        body = b''.join([part async for part in response.content.iter_chunked(4096)])
+    assert b'Example Fuel' in body and seen == [ORIGINS['WA']]
+    assert session.requests == [{'Product': '4', 'Day': 'today'}]
+    with pytest.raises(ValueError):
+        session.get('https://example.invalid/fuelwatch/fuelWatchRSS',
+                    params={'Product': '4', 'Day': 'today'},
+                    middlewares=(middleware,), allow_redirects=False)

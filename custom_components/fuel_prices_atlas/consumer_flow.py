@@ -402,13 +402,20 @@ async def finish(flow,value):
     from .local_installation import KEY
     if KEY in flow.hass.data:options['fuelcheck_family_review']={'version':1,'enabled':True}
     if isinstance(flow,OptionsFlow):return flow.async_create_entry(title='',data=options)
+    from .initial_activation import PENDING, activate
+    pending = getattr(flow, 'context', {}).get(PENDING, ())
     if current:
         flow.hass.config_entries.async_update_entry(current,options=options)
+        if pending:
+            return flow.async_abort(reason='consumer_activation_finished',
+                description_placeholders={'activation_summary': await activate(flow.hass, current, pending)})
         return flow.async_abort(reason='consumer_settings_saved')
     await flow.async_set_unique_id(OWNER_UNIQUE_ID)
     flow._abort_if_unique_id_configured()
+    presentation = {'description': 'initial_activation'} if pending else {}
     return flow.async_create_entry(title=OWNER_TITLE,data={'kind':'owner',
-        'schema_version':SCHEMA_VERSION,'resource_id':uuid4().hex},options=options)
+        'schema_version':SCHEMA_VERSION,'resource_id':uuid4().hex},options=options, **presentation)
+
 
 
 class ConsumerFlowMixin:

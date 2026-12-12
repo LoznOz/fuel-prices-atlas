@@ -31,7 +31,8 @@
           "tenant_id": "{tenant_id_label}",
           "api_key": "{api_key_label}",
           "api_secret": "{api_secret_label}",
-          "consumer_id": "{consumer_id_label}"
+          "consumer_id": "{consumer_id_label}",
+          "initial_source_use": "I confirm the provider conditions above"
         },
         "submit": "Save"
       },
@@ -128,7 +129,7 @@
       },
       "consumer_defaults": {
         "title": "Fuel and Home preferences",
-        "description": "Choose your preferred fuel type, search radius and fixed Home location. Saving stores preferences; check the integration page for Loaded state afterward. It does not enable provider acquisition.\n\n**Current Home:** {home_summary}",
+        "description": "Choose your preferred fuel type, search radius and fixed Home location. FPA will monitor fuel prices around Home using this fuel and radius. Saving completes initial setup and enables updates for new providers once they are ready.\n\n**Current Home:** {home_summary}",
         "data": {
           "fuel_type": "Fuel type",
           "search_radius_km": "Search radius",
@@ -182,6 +183,7 @@
       }
     },
     "error": {
+      "provider_use_confirmation_required": "Confirm the provider conditions to continue.",
       "choose_one_service": "Choose supported regions belonging to one service. Add other services separately.",
       "invalid_auth": "The connection details were not accepted. Check them and retry.",
       "cannot_connect": "Validation is temporarily unavailable. Your saved details have not been replaced.",
@@ -209,6 +211,8 @@
       "reconfigure_successful": "**{saved_heading}**\n\n**{provider}**\n\n{saved_message}\n\n{validation_note} {availability_note}\n\n{connection_help}",
       "unsupported_schema": "Saved configuration is incompatible and has been retained. Use a compatible version or restore a verified backup.",
       "offline_package_required": "Install the complete compatible offline beta package. No provider connection has been enabled.",
+      "initial_activation_admin_required": "Sign in as an active Home Assistant administrator to continue setup.",
+      "consumer_activation_finished": "FPA settings saved. {activation_summary}",
       "consumer_settings_saved": "FPA preferences saved. Existing source settings are retained; no provider requests were made.",
       "jurisdiction_unavailable": "This jurisdiction is not available for completion. Saved settings have not been changed.",
       "setup_failed": "FPA could not initialise safely. No new entry was created. Existing entries and request accounting are retained. Review the FPA Repair and safe startup-stage error, then retry after correcting the cause.",
@@ -217,6 +221,7 @@
       "duplicate_connections": "More than one saved connection exists for this provider. Existing settings and accounting are retained; review the connections before continuing."
     },
     "create_entry": {
+      "initial_activation": "Your preferences have been saved. {activation_summary}",
       "default": "Your settings have been saved. Saving settings does not verify provider credentials or enable fuel-price updates.",
       "onegov_credentials": "**{saved_heading}**\n\n**{provider}**\n\n{saved_message}\n\n{validation_note} {availability_note}\n\n{connection_help}",
       "qld_credentials": "**{saved_heading}**\n\n**{provider}**\n\n{saved_message}\n\n{validation_note} {availability_note}\n\n{connection_help}",
@@ -244,7 +249,8 @@
           "home_only": "Edit Home location",
           "interface": "Dedicated FPA interface",
           "backup_restore": "Backup & Restore",
-          "readiness": "Provider status and setup progress"
+          "readiness": "Provider status and setup progress",
+          "native_management": "Favourites and area monitors"
         }
       },
       "offline_source": {
@@ -416,7 +422,7 @@
       },
       "routine_help": {
         "title": "{options_provider} — Routine updates Help",
-        "description": "Prices update from this provider on the schedule below. Searches always use the local cache. Keep updates off until separately approved for this installation. The original test grants and journals are preserved; routine requests have their own durable history tied to the same connection.\n\n{estimate}\n\nNSW / ACT / TAS share OneGov full snapshots and reference refresh; unverified incrementals remain disabled. Reference refresh applies to providers with separate catalogues. A local ceiling does not override provider restrictions.\n\nResume only after reviewing an authentication or interrupted-operation hold. Uncertain requests stay charged and no original history is reset.",
+        "description": "Prices update from this provider on the schedule below. Searches always use the local cache. Updates start after initial setup when the provider requirements have been met. You can pause them at any time. The original test grants and journals are preserved; routine requests have their own durable history tied to the same connection.\n\n{estimate}\n\nNSW / ACT / TAS share OneGov full snapshots and reference refresh; unverified incrementals remain disabled. Reference refresh applies to providers with separate catalogues. A local ceiling does not override provider restrictions.\n\nResume only after reviewing an authentication or interrupted-operation hold. Uncertain requests stay charged and no original history is reset.",
         "submit": "Back to settings"
       },
       "home_only": {
@@ -465,6 +471,75 @@
           "refresh_readiness": "Refresh progress",
           "finish_setup": "Finish — keep these settings"
         }
+      },
+      "native_management": {
+        "title": "Favourites and area monitors",
+        "menu_options": {
+          "native_favourites": "Favourites",
+          "native_areas": "Area monitors",
+          "native_statistics": "Price statistics"
+        }
+      },
+      "native_favourites": {
+        "title": "Favourites",
+        "data": {
+          "favourite": "Favourite"
+        }
+      },
+      "native_favourite_search": {
+        "title": "Find a station",
+        "description": "Search the fuel prices already saved by FPA.",
+        "data": {
+          "text": "Station name or address",
+          "fuel": "Fuel type"
+        }
+      },
+      "native_favourite_choose": {
+        "title": "Add favourite",
+        "data": {
+          "station": "Station",
+          "name": "Name (optional)",
+          "retention_days": "History retention in days"
+        }
+      },
+      "native_favourite_edit": {
+        "title": "Edit favourite",
+        "data": {
+          "name": "Name",
+          "retention_days": "History retention in days",
+          "action": "Action"
+        }
+      },
+      "native_areas": {
+        "title": "Area monitors",
+        "data": {
+          "monitor": "Area monitor"
+        }
+      },
+      "native_area_edit": {
+        "title": "Area monitor",
+        "data": {
+          "name": "Name",
+          "origin": "Location",
+          "fuel": "Fuel type",
+          "radius": "Radius",
+          "action": "Action"
+        }
+      },
+      "native_statistics": {
+        "title": "Price statistics",
+        "data": {
+          "fuel": "Fuel type",
+          "jurisdiction": "Coverage",
+          "sensors": "Enable statistics sensors"
+        }
+      },
+      "native_delete": {
+        "title": "Remove this item?",
+        "description": "Confirm that you want to remove this item.",
+        "data": {
+          "confirm": "Confirm removal"
+        }
       }
     },
     "error": {
@@ -484,7 +559,8 @@
       "routine_identity_conflict": "The retained routine journal belongs to a different provider connection. Your settings were not applied. Existing accounting was kept. Keep Updates off while the original connection is reviewed.",
       "routine_configuration_rejected": "Settings could not be safely applied. Check provider intervals, existing authorisation limits, data-use review and storage. Existing accounting is retained and saving made no provider request.",
       "wa_enable_confirmation_required": "Open Access details and data-use review and confirm the FuelWatch conditions before enabling updates.",
-      "invalid_interface_setting": "Choose whether to show the FPA interface."
+      "invalid_interface_setting": "Choose whether to show the FPA interface.",
+      "native_no_matches": "No matching saved stations were found."
     },
     "abort": {
       "backup_restore_link": "[Open FPA Backup & Restore](/fpa-settings-backup). You can use this screen with the dedicated fuel price interface disabled.",
@@ -497,7 +573,10 @@
       "nsw_offline_source_unavailable": "No approved local retained-data source is registered.",
       "provider_settings_unchanged": "{provider}: connection settings retained. No provider request was made.",
       "provider_use_stop_hold": "A stop-use or owner-change hold needs review. This confirmation cannot remove it.",
-      "provider_use_owner_unavailable": "The active Home Assistant owner account could not be established. No settings were changed."
+      "provider_use_owner_unavailable": "The active Home Assistant owner account could not be established. No settings were changed.",
+      "native_admin_required": "An active administrator is required.",
+      "native_administration_unavailable": "FPA monitoring is not available yet. Try again when setup is complete.",
+      "native_settings_changed": "Settings changed or the operation could not be completed. Open the screen again and retry."
     }
   },
   "config_subentries": {

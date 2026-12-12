@@ -15,7 +15,46 @@ function selection(journey){
  return journey==='all'?JOURNEYS:[journey];
 }
 
-async function runNative({engine='chromium',out,journey='all'}){
+function collectNativeResults(out, engine, journey, revision) {
+ const selected=selection(journey), results=[], blocked=[];
+ const output=path.join(out,'native-'+engine+'-results.json');
+ if(fs.existsSync(output))fs.unlinkSync(output);
+ const installations=[['desktop','desktop'],['phone','phone']];
+ if(engine==='chromium'&&journey==='all')installations.push(['multi-desktop','desktop']);
+ for(const [directory,device] of installations){
+  const filename=path.join(out,directory,'native-'+engine+'-results.json');
+  const child=JSON.parse(fs.readFileSync(filename,'utf8'));
+  assert.equal(child.source_commit,revision,'Native installation source mismatch');
+  assert.equal(child.synthetic,true,'Native installation must be synthetic');
+  assert.deepEqual([...child.selected].sort(),[...selected].sort(),'Native installation journey mismatch');
+  assert(Array.isArray(child.results)&&child.results.length>0,'Native installation produced no results');
+  assert(child.results.every(item=>item.device===device && item.outcome==='PASS'),
+   'Native installation did not pass every recorded journey');
+  results.push(...child.results);
+  blocked.push(...child.blocked_external_requests);
+ }
+ const combined={source_commit:revision,synthetic:true,selected,results,blocked_external_requests:blocked};
+ fs.writeFileSync(output,JSON.stringify(combined,null,2));
+ return results;
+}
+
+async function runNative({engine='chromium',out,journey='all',deviceOnly=null,multiOnly=false}){
+ if(deviceOnly===null){
+  fs.mkdirSync(out,{recursive:true});
+  const resultPath=path.join(out,'native-'+engine+'-results.json');
+  if(fs.existsSync(resultPath))fs.unlinkSync(resultPath);
+  const all=[];
+  for(const device of ['desktop','phone']){
+   const childOut=path.join(out,device);
+   all.push(...await runNative({engine,out:childOut,journey,deviceOnly:device}));
+  }
+  if(engine==='chromium'&&journey==='all')
+   all.push(...await runNative({engine,out:path.join(out,'multi-desktop'),journey,deviceOnly:'desktop',multiOnly:true}));
+  const revision=spawnSync('git',['-C',source,'rev-parse','HEAD'],{encoding:'utf8'});
+  assert.equal(revision.status,0,'Cannot determine native source revision');
+  return collectNativeResults(out,engine,journey,revision.stdout.trim());
+ }
+ assert(['desktop','phone'].includes(deviceOnly));
  const selected=selection(journey);
  const includes=name=>selected.includes(name);
  assert(['chromium','webkit','firefox'].includes(engine),'Supported isolated browser engine required');
@@ -53,7 +92,7 @@ async function runNative({engine='chromium',out,journey='all'}){
  const credentials=JSON.parse(fs.readFileSync(descriptor,'utf8'));
  assert.equal(typeof credentials.username,'string');assert.equal(typeof credentials.password,'string');assert(credentials.password.length>0,'Owned descriptor requires its per-instance synthetic password');
  const logPath=path.join(out,'native-'+engine+'-backend.log'),log=fs.openSync(logPath,'wx');
- const worker=spawn(python,['-X','utf8','-B',helper,'serve',descriptor],{cwd:source,stdio:['ignore',log,log]});
+ let worker=spawn(python,['-X','utf8','-B',helper,'serve',descriptor],{cwd:source,stdio:['ignore',log,log]});
  const results=[],blocked=[];let browser,page,stage='Core availability',lastObserved=null,lastTransportError=null,workerError=null;
  worker.once('error',error=>{workerError=error;});
  const safeText=text=>String(text).split(credentials.password).join('[synthetic password redacted]').replace(/SYNTHETIC-[A-Z-]+/g,'[synthetic input redacted]')
@@ -77,7 +116,7 @@ async function runNative({engine='chromium',out,journey='all'}){
   const ready=await waitFor(async()=>{const value=await pollStatus();return !value||value.native_dialogs?.status==='initializing'?false:value;},'genuine frontend bootstrap',180000);
   assert.equal(ready.native_dialogs.status,'ready','Genuine native frontend blocked: '+JSON.stringify(ready.native_dialogs));
   const playwright=require(process.env.FPA_PLAYWRIGHT||'playwright');browser=await playwright[engine].launch({headless:true});
-  for(const [device,width,height]of [['desktop',1440,960],['phone',390,844]]){
+  for(const [device,width,height]of (deviceOnly==='desktop'?[['desktop',1440,960]]:[['phone',390,844]])){
    stage=device+' login';const context=await browser.newContext({viewport:{width,height},locale:'en-US',timezoneId:'Australia/Sydney',serviceWorkers:'block'});
    await context.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin===origin)return route.continue();blocked.push({device,host:u.host,path:u.pathname});return route.abort();});
    page=await context.newPage();page.setDefaultTimeout(30000);let last=null;const observed=[];
@@ -111,10 +150,15 @@ async function runNative({engine='chromium',out,journey='all'}){
     if(count<6){
      const checkbox=coverage.getByRole('checkbox',{name:/Queensland/i});
      if(!await checkbox.isChecked())await checkbox.check();
+     if(multiOnly){const wa=coverage.getByRole('checkbox',{name:/Western Australia/i});if(!await wa.isChecked())await wa.check();}
     }else{
      await coverage.getByRole('toolbar',{name:'States and territories'})
       .getByRole('button',{name:'Add',exact:true}).click();
      await page.getByText('Queensland',{exact:true}).filter({visible:true}).last().click();
+     if(multiOnly){
+      await coverage.getByRole('toolbar',{name:'States and territories'}).getByRole('button',{name:'Add',exact:true}).click();
+      await page.getByText('Western Australia',{exact:true}).filter({visible:true}).last().click();
+     }
     }
     await submit();
    }
@@ -123,34 +167,65 @@ async function runNative({engine='chromium',out,journey='all'}){
    // and Menu buttons. Target the actual titled header, not all descendants.
    async function entryRow(title){await page.goto(origin+'/config/integrations/integration/fuel_prices_atlas');const row=page.locator('ha-config-entry-row').filter({hasText:title}).locator('ha-row-item').filter({hasText:title}).first();await row.waitFor();return row;}
    await page.goto(origin+'/config/integrations/dashboard');await page.getByRole('textbox',{name:'Username',exact:true}).fill(credentials.username);await page.getByRole('textbox',{name:'Password',exact:true}).fill(credentials.password);await page.getByRole('button',{name:'Log in',exact:true}).click();await page.getByRole('button',{name:'Add integration',exact:true}).waitFor();
-   const before=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});assert.equal(before.length,device==='desktop'?0:2,'Each browser starts from the expected genuine saved state');
-   if(device==='desktop'){
+   const before=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});assert.equal(before.length,0,'Each device starts from an independent genuine HA installation');
+   {
     stage=device+' guided setup';await add();await chooseQueensland();await step('credentials');
     const token=nativeInput('subscriber_token');
-    await token.fill('SYNTHETIC-OFFLINE');await submit();
-    await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='cannot_connect','actual transient validation failure');
-    await token.fill('SYNTHETIC-INVALID');await submit();
-    await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='invalid_auth','actual validation rejection');
+    const acknowledgement=dialog().getByRole('checkbox',{name:'I confirm the provider conditions above'});
+    async function submitCredential(value){
+     await token.fill(value);
+     if(!await acknowledgement.isChecked())await acknowledgement.press('Space');
+     await submit();
+    }
     await token.fill('SYNTHETIC-VALID');await submit();
+    await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='provider_use_confirmation_required','native source use required');
+    await submitCredential('SYNTHETIC-OFFLINE');
+    await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='cannot_connect','actual transient validation failure');
+    await submitCredential('SYNTHETIC-INVALID');
+    await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='invalid_auth','actual validation rejection');
+    await submitCredential('SYNTHETIC-VALID');
+    if(multiOnly){
+     await dialog().getByText(/Western Australia — FuelWatch RSS/).first().waitFor();
+     const waConsent=dialog().getByRole('checkbox',{name:'I confirm the provider conditions above'});
+     if(!await waConsent.isChecked())await waConsent.press('Space');
+     await submit();
+    }
     await step('consumer_defaults');
     await dialog().locator('ha-selector-number input[type=number]').fill('35');await submit();
-    // The pinned HA frontend may open fresh options instead of resuming the
-    // prepared options flow. Verify backup independently from the saved entry.
-    await waitFor(()=>['init','routine_updates'].includes(last?.step_id),'actual options after saving owner');
-    if(!includes('onboarding')){
-     // The existing UI saves real synthetic entries before the continuation.
-     // Other journeys use those entries and do not test provider continuation.
-     await cancel();
-    }else if(last.step_id==='routine_updates'){
-     await submit();await step('readiness');
-     await dialog().getByText('Finish — keep these settings',{exact:true}).last().click();
-     await waitFor(()=>last?.type==='create_entry','actual guided setup finished');await finish();
-    }else{
-     results.push({device,journey:'automatic provider options continuation',outcome:'BLOCKED',
-      reason:'Pinned HA frontend opened the ordinary owner options menu instead of resuming the prepared flow'});
-     await cancel();
+    await waitFor(()=>last?.type==='create_entry','native preferences saved');
+    await dialog().getByText(/Automatic fuel price updates are enabled for QLD/).waitFor();
+    if(multiOnly)await dialog().getByText(/Automatic fuel price updates are enabled for .*WA/).waitFor();
+    await finish();
+    if(multiOnly){
+     const entries=await waitFor(async()=>{const v=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});return v.length===3&&v.every(e=>e.state==='loaded')?v:false;},'both provider entries and owner loaded');
+     assert(entries.some(e=>e.title==='QLD — Fuel Price Reporting'));
+     assert(entries.some(e=>e.title==='Western Australia — FuelWatch RSS Connection'));
+     results.push({device,journey:'fresh native setup with independent QLD and WA providers',outcome:'PASS'});
+     await context.close();page=null;return results;
     }
-    results.push({device,journey:includes('onboarding')?'native provider and preference save':'synthetic setup prerequisite',outcome:'PASS'});
+    // Disable the optional interface through the real native integration flow.
+    let ownerRow=await entryRow('FPA — Fuel Search');last=null;
+    await ownerRow.getByRole('button',{name:'Configure',exact:true}).click();await step('init');
+    await dialog().getByText('Dedicated FPA interface',{exact:true}).last().click();await step('interface');
+    const panelSwitch=dialog().getByRole('checkbox',{name:'Show the dedicated FPA interface'});
+    if(await panelSwitch.isChecked())await panelSwitch.press('Space');
+    await submit();await waitFor(()=>last?.type==='create_entry','native interface disabled');await finish();
+    const sensorStates=await waitFor(async()=>{
+     const states=await page.evaluate(()=>Object.values(document.querySelector('home-assistant').hass.states));
+     const matching=states.filter(state=>state.entity_id.startsWith('sensor.') &&
+      state.attributes.station_name==='Synthetic station' &&
+      state.attributes.canonical_fuel==='premium_diesel');
+     return matching.length>=2 ? matching : false;
+    },'Home monitoring price sensors from accounted synthetic acquisition',480000);
+    for(const sensor of sensorStates){
+     assert.equal(Number(sensor.state),1.599);
+     assert.equal(sensor.attributes.unit_of_measurement,'AUD/L');
+     assert.equal(sensor.attributes.provider,'QLD');
+     assert.equal(sensor.attributes.radius_km,35);
+    }
+    assert.equal(await page.getByRole('link',{name:'Fuel Prices Atlas',exact:true}).count(),0);
+    results.push({device,journey:'native first Home sensor prices with interface disabled',outcome:'PASS'});
+    results.push({device,journey:'native provider and preference save with initial activation',outcome:'PASS'});
    }
    let row;
    if(includes('backup')){
@@ -177,12 +252,17 @@ async function runNative({engine='chromium',out,journey='all'}){
    await page.waitForURL(origin+'/fpa-settings-backup');
    const backup=page.locator('fpa-settings-backup');
    // Only seed a browser-local preference. Native API writes still come from the real UI.
-   const browserKey=await page.evaluate(()=>{
+   const browserKeys=await page.evaluate(()=>{
     const hass=document.querySelector('home-assistant').hass;
     const key='fpa.navigation.v2.'+JSON.stringify([hass.hassUrl('/'),hass.user.id]);
+    const otherUser='fpa.navigation.v2.'+JSON.stringify([hass.hassUrl('/'),'synthetic-other-user']);
+    const otherInstallation='fpa.navigation.v2.'+JSON.stringify(['https://synthetic.invalid/','synthetic-other-user']);
     localStorage.setItem(key,JSON.stringify({preferred:'waze'}));
-    return key;
+    localStorage.setItem(otherUser,JSON.stringify({preferred:'apple'}));
+    localStorage.setItem(otherInstallation,JSON.stringify({preferred:'google'}));
+    return {key,otherUser,otherInstallation};
    });
+   const browserKey=browserKeys.key;
    const download=page.waitForEvent('download');
    await backup.getByRole('button',{name:'Save FPA settings (YAML)'}).click();
    const exported=await download;
@@ -197,6 +277,14 @@ async function runNative({engine='chromium',out,journey='all'}){
    await backup.getByRole('button',{name:'Apply restore'}).click();
    await backup.getByText('Home Assistant settings and browser preferences restored.').waitFor();
    assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).preferred,browserKey),'waze');
+   assert.deepEqual(await page.evaluate(keys=>[JSON.parse(localStorage.getItem(keys.otherUser)).preferred,
+    JSON.parse(localStorage.getItem(keys.otherInstallation)).preferred],browserKeys),['apple','google']);
+   const separateBrowser=await browser.newContext({serviceWorkers:'block'});
+   try{
+    await separateBrowser.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    const otherPage=await separateBrowser.newPage();await otherPage.goto(origin+'/auth/authorize');
+    assert.equal(await otherPage.evaluate(key=>localStorage.getItem(key),browserKey),null);
+   }finally{await separateBrowser.close();}
    await backup.getByRole('link',{name:'Back to FPA integration settings'}).click();
    await page.waitForURL(origin+'/config/integrations/integration/fuel_prices_atlas');
    await enableInterface(true);
@@ -266,6 +354,113 @@ async function runNative({engine='chromium',out,journey='all'}){
    results.push({device,journey:'both backup entry points, reverse interchange and failed browser write retry',outcome:'PASS'});
    results.push({device,journey:'Settings backup with panel disabled, return, and dedicated-panel preview',outcome:'PASS'});
    }
+   if(includes('onboarding')){
+    stage=device+' native Home monitor administration';
+    row=await entryRow('FPA — Fuel Search');last=null;
+    await row.getByRole('button',{name:'Configure',exact:true}).click();await step('init');
+    await dialog().getByText('Favourites and area monitors',{exact:true}).click();await step('native_management');
+    await dialog().getByText('Area monitors',{exact:true}).click();await step('native_areas');
+    await select('Area monitor','Home');await submit();await step('native_area_edit');
+    await dialog().locator('ha-selector-number input[type=number]').fill('36');
+    await submit();await step('native_management');
+    await dialog().getByText('Favourites',{exact:true}).click();await step('native_favourites');
+    await submit();await step('native_favourite_search');
+    await nativeInput('text').fill('Synthetic station');await submit();await step('native_favourite_choose');
+    await select('Station','Synthetic station');await submit();await step('native_management');
+    await dialog().getByText('Price statistics',{exact:true}).click();await step('native_statistics');
+    await select('Coverage','Queensland');
+    const statisticsSwitch=dialog().getByRole('checkbox',{name:'Enable statistics sensors'});
+    if(!await statisticsSwitch.isChecked())await statisticsSwitch.press('Space');
+    await submit();await step('native_management');
+    await cancel();
+    // The dedicated panel reads the same authoritative configuration that the
+    // native options flow just updated; it must not have a separate copy.
+    row=await entryRow('FPA — Fuel Search');last=null;
+    await row.getByRole('button',{name:'Configure',exact:true}).click();await step('init');
+    await dialog().getByText('Dedicated FPA interface',{exact:true}).last().click();await step('interface');
+    const interfaceToggle=dialog().getByRole('checkbox',{name:'Show the dedicated FPA interface'});
+    if(!await interfaceToggle.isChecked())await interfaceToggle.press('Space');
+    await submit();await waitFor(()=>last?.type==='create_entry','interface enabled for consistency check');await finish();
+    await page.goto(origin+'/fuel-prices-atlas');
+    const panel=page.locator('fuel-prices-atlas');
+    await panel.waitFor();
+    await panel.locator('a[href="#fpa-stats"]').click();
+    await waitFor(()=>panel.evaluate(element=>element.monitorData?.favourites?.some(item=>item.name==='Synthetic station')
+     && element.monitorData?.monitors?.some(item=>item.id==='home-default' && item.radius===36)
+     && element.monitorData?.statistics?.jurisdiction==='QLD' && element.monitorData.statistics.sensors===true),
+     'dedicated interface reads native monitor changes');
+    await panel.locator('.header-back').click();
+    await panel.locator('a[href="#fpa-settings"]').click();
+    await panel.locator('.manage-sources > summary').click();
+    await panel.getByText('Area price monitors',{exact:true}).click();
+    await panel.getByRole('button',{name:'Edit monitor',exact:true}).first().click();
+    const editor=panel.locator('dialog[open]');
+    await editor.getByLabel('Radius (km)').fill('37');
+    await editor.getByRole('button',{name:'Save monitor'}).click();
+    await waitFor(async()=>!await editor.count(),'dedicated monitor saved');
+    row=await entryRow('FPA — Fuel Search');last=null;
+    await row.getByRole('button',{name:'Configure',exact:true}).click();await step('init');
+    await dialog().getByText('Favourites and area monitors',{exact:true}).click();await step('native_management');
+    await dialog().getByText('Area monitors',{exact:true}).click();await step('native_areas');
+    await select('Area monitor','Home');await submit();await step('native_area_edit');
+    assert.equal(await dialog().locator('ha-selector-number input[type=number]').inputValue(),'37');
+    await cancel();
+    results.push({device,journey:'native and dedicated monitor, favourite and statistics consistency',outcome:'PASS'});
+    stage=device+' provider pause and resume';
+    async function updateProvider(enabled){
+     row=await entryRow('QLD — Fuel Price Reporting');last=null;
+     await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
+     await dialog().getByText('Automatic fuel-price updates',{exact:true}).click();await step('routine_updates');
+     const toggle=dialog().getByRole('checkbox',{name:'Enable automatic fuel-price updates'});
+     if(await toggle.isChecked()!==enabled)await toggle.press('Space');
+     await submit();await waitFor(()=>last?.type==='create_entry','provider update setting saved');await finish();
+    }
+    await updateProvider(false);
+    const providerEntry=(await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'}))
+     .find(entry=>entry.title==='QLD — Fuel Price Reporting');
+    assert(providerEntry);
+    // Exercise HA's supported reload service while paused; the entry must not
+    // silently reactivate after the integration lifecycle transition.
+    await page.evaluate(entryId=>document.querySelector('home-assistant').hass.callService(
+     'homeassistant','reload_config_entry',{entry_id:entryId}),providerEntry.entry_id);
+    await waitFor(async()=>{
+     const entries=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});
+     return entries.some(entry=>entry.entry_id===providerEntry.entry_id&&entry.state==='loaded');
+    },'paused provider reloaded');
+    row=await entryRow('QLD — Fuel Price Reporting');last=null;
+    await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
+    await dialog().getByText('Automatic fuel-price updates',{exact:true}).click();await step('routine_updates');
+    assert.equal(await dialog().getByRole('checkbox',{name:'Enable automatic fuel-price updates'}).isChecked(),false);
+    await cancel();
+    const homeSensors=await page.evaluate(()=>Object.values(document.querySelector('home-assistant').hass.states)
+     .filter(state=>state.entity_id.startsWith('sensor.fpa_home_')&&state.attributes.station_name==='Synthetic station')
+     .map(state=>({id:state.entity_id,state:state.state,unit:state.attributes.unit_of_measurement})).sort((a,b)=>a.id.localeCompare(b.id)));
+    assert.equal(homeSensors.length,2);
+    // Restart the actual isolated Core process with the same owned config and
+    // journal, rather than creating a new installation or seeding its outcome.
+    await new Promise((resolve,reject)=>{
+     const timer=setTimeout(()=>reject(Error('Synthetic Core did not stop')),30000);
+     worker.once('exit',()=>{clearTimeout(timer);resolve();});worker.kill('SIGINT');
+    });
+    workerError=null;
+    worker=spawn(python,['-X','utf8','-B',helper,'serve',descriptor],{cwd:source,stdio:['ignore',log,log]});
+    worker.once('error',error=>{workerError=error;});
+    await waitFor(async()=>{const state=await pollStatus();return state?.native_dialogs?.status==='ready'&&state;},
+     'synthetic Core restarted',180000);
+    await page.reload();
+    await waitFor(async()=>{
+     const actual=await page.evaluate(()=>Object.values(document.querySelector('home-assistant')?.hass?.states||{})
+      .filter(state=>state.entity_id.startsWith('sensor.fpa_home_')&&state.attributes.station_name==='Synthetic station')
+      .map(state=>({id:state.entity_id,state:state.state,unit:state.attributes.unit_of_measurement})).sort((a,b)=>a.id.localeCompare(b.id)));
+     return JSON.stringify(actual)===JSON.stringify(homeSensors);
+    },'Home sensor values and identities restored after Core restart',120000);
+    row=await entryRow('QLD — Fuel Price Reporting');last=null;
+    await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
+    await dialog().getByText('Automatic fuel-price updates',{exact:true}).click();await step('routine_updates');
+    assert.equal(await dialog().getByRole('checkbox',{name:'Enable automatic fuel-price updates'}).isChecked(),false);
+    await cancel();await updateProvider(true);
+    results.push({device,journey:'provider pause persists across reload and Core restart and can resume',outcome:'PASS'});
+   }
    if(includes('saved-place')){
     stage=device+' saved map place';row=await entryRow('FPA — Fuel Search');await row.getByRole('button',{name:'Menu',exact:true}).click();await row.locator('ha-dropdown-item[value="subentry_saved_location"]').click();await step('user');await dialog().getByText('Choose a point and radius on the map',{exact:true}).click();await step('map');await nativeInput('name').fill('SYNTHETIC '+device+' place');const map=dialog().getByRole('region',{name:'Map',exact:true});const point=dialog().locator('ha-selector-location input[type=number]');const previousPoint=await point.evaluateAll(nodes=>nodes.map(n=>n.value));await map.click({position:{x:120,y:100}});await waitFor(async()=>JSON.stringify(await point.evaluateAll(nodes=>nodes.map(n=>n.value)))!==JSON.stringify(previousPoint),'native map click updated selected point');await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-location.png')});await submit();await waitFor(()=>last?.type==='create_entry','actual saved place');await finish();results.push({device,journey:'native map selector and saved place',outcome:'PASS'});
    }
@@ -290,7 +485,7 @@ async function runNative({engine='chromium',out,journey='all'}){
    throw Error(incomplete.map(result=>result.journey+': '+result.reason).join('; '));
   }
   return results;
- }catch(error){let aria='<page unavailable>',location=null,controls=[];if(page){await page.screenshot({path:path.join(out,'native-'+engine+'-failure.png')}).catch(()=>{});aria=safeText(await page.locator('body').ariaSnapshot().catch(()=>'<unavailable>')).split('\n').filter(line=>!/password|subscriber.token|client.secret|access.token/i.test(line)).join('\n').slice(0,5000);controls=await page.locator('input').evaluateAll(nodes=>nodes.slice(0,30).map(n=>({name:n.name.slice(0,80),type:n.type,id:n.id.slice(0,80),required:n.required}))).catch(()=>[]);const url=new URL(page.url());location=url.origin+url.pathname;fs.writeFileSync(path.join(out,'native-'+engine+'-failure.txt'),'Stage: '+stage+'\n'+aria);}const backendTail=safeText(fs.readFileSync(logPath,'utf8')).slice(-8000);console.error(JSON.stringify({native_ui:'FAIL',engine,source_commit:revision,stage,url:location,last_flow:lastObserved,worker_exit_code:worker.exitCode,worker_exit_signal:worker.signalCode,last_transport_error:lastTransportError,controls,aria,backend_tail:backendTail}));
+ }catch(error){let aria='<page unavailable>',location=null,controls=[];if(page){await page.screenshot({path:path.join(out,'native-'+engine+'-failure.png')}).catch(()=>{});aria=safeText(await page.locator('body').ariaSnapshot().catch(()=>'<unavailable>')).split('\n').filter(line=>!/password|subscriber.token|client.secret|access.token/i.test(line)).join('\n').slice(0,5000);controls=await page.locator('input').evaluateAll(nodes=>nodes.slice(0,30).map(n=>({name:n.name.slice(0,80),type:n.type,id:n.id.slice(0,80),required:n.required}))).catch(()=>[]);const url=new URL(page.url());location=url.origin+url.pathname;fs.writeFileSync(path.join(out,'native-'+engine+'-failure.txt'),'Stage: '+stage+'\n'+aria);}const backendTail=safeText(fs.readFileSync(logPath,'utf8')).split('\n').filter(line=>!line.includes('aiohttp.access')).slice(-80).join('\n').slice(-16000);console.error(JSON.stringify({native_ui:'FAIL',engine,source_commit:revision,stage,url:location,last_flow:lastObserved,worker_exit_code:worker.exitCode,worker_exit_signal:worker.signalCode,last_transport_error:lastTransportError,controls,aria,backend_tail:backendTail}));
   if(process.platform==='linux'&&(stage==='Core availability'||stage==='genuine frontend bootstrap'||/_acl|private.*acl/i.test(backendTail))){
    const probe=spawnSync(python,['-c',`import os,sys,json,stat
 from pathlib import Path
@@ -306,7 +501,7 @@ print(json.dumps(dict(euid=os.geteuid(),ancestors=rows)))`,parent],{encoding:'ut
   throw Error('Native '+engine+' '+stage+': '+safeText(error.message));}
  finally{if(browser)await browser.close();if(worker.exitCode===null&&worker.signalCode===null){await new Promise(resolve=>{const timer=setTimeout(resolve,10000);worker.once('exit',()=>{clearTimeout(timer);resolve();});worker.kill('SIGINT');});if(worker.exitCode===null&&worker.signalCode===null)worker.kill('SIGKILL');}fs.closeSync(log);fs.writeFileSync(path.join(out,'native-'+engine+'-results.json'),JSON.stringify({source_commit:revision,synthetic:true,selected,stage,results,blocked_external_requests:blocked,workspace},null,2));}
 }
-module.exports={runNative,selection};
+module.exports={runNative,selection,collectNativeResults};
 if(require.main===module){
  const [out,engine,journey,...extra]=process.argv.slice(2);
  if(extra.length||!journey||journey==='all'||!['chromium','webkit'].includes(engine)){

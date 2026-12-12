@@ -1,5 +1,56 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## BETA onboarding acceptance — 12 December 2026
+
+Run 48908027783 passed Contribution for head
+`5161e539d750f89d79328449b4cb54a409fdc650` and tested merge
+`1924d831896279539d958f2398af391e8352f842`: 1,346 runtime tests, 21
+subtests, 36 native browser journeys, and three source receipts. Native
+favourites, statistics, bidirectional monitor changes, backup interchange and
+browser-write retry, and provider pause/reload/resume passed across both engines
+and independently initialised desktop and phone. A subsequent local offline
+test uses synthetic QLD and WA responses through one real routine host and
+separate accounting journals, then restores both caches while disabled without
+new requests. A full synthetic Core restart journey is prepared and requires
+hosted execution. Physical HA acceptance remains separate.
+
+FPA-DEV-EFFICIENCY-02: continue authorised development through hosted results,
+inspect job logs, distinguish product, test and external failures, correct
+routine defects and repeat affected verification. Use bounded waiting and
+preserve all repository, provider, security and owner approval boundaries.
+
+Run 48899720879 passed 1,326 runtime tests and 21 subtests, while both browser
+lanes reached the new native favourite and statistics paths then failed because
+the test attempted to use a hidden Settings link from Stats. Run 48906229970
+passed the corrected navigation and reached provider pause; both engines then
+showed that hidden Advanced fields blocked form submission. The provider forms
+now allow the Advanced section to be omitted and retain saved limits and timing;
+omission never authorises recovery. The change applies to all provider forms,
+with focused checks for explicit and omitted sections, limits and pause paths.
+Hosted browser acceptance and Contribution remain outstanding.
+
+Owner independently reviewed run 48894712281: runtime passed 1,319 tests and
+21 subtests, impact and metadata passed; Chromium could not install dependencies
+because Microsoft's Ubuntu repository returned HTTP 403. WebKit exposed a real
+native favourite defect: an optional name was required by both form and handler.
+The form and handler now accept an omitted or blank name and use the station
+name; explicit names remain supported. Adjacent native administration forms were
+reviewed for equivalent optional-label inconsistencies. Mandatory Contribution
+failed correctly; the corrected candidate requires hosted browser verification.
+
+Owner independently verified run 48791368234 for head `3b33c70a02ac5927a3c7d80001c5ce0c49b24e04`
+and merge `70a84e8347b091e22443cf19d51f0fd85841a893`: 1,315 runtime tests,
+21 subtests, 32 native browser journeys, all three source receipts and mandatory
+Contribution passed. Subsequent verification adds an offline multi-provider
+planning check and non-administrator backup operation checks. It extends genuine
+HA journeys to cover native administration, changes in both interfaces, provider
+pause/resume and browser preference isolation; these additions require hosted
+execution and are not yet accepted. Corrected update-help wording that incorrectly
+required separate approval after automatic initial setup. Existing offline tests
+cover interrupted server restore and recovery; the earlier hosted journeys cover
+both backup entry points and browser-write failure with retry. Genuine multi-provider
+acquisition and physical HA acceptance are not established by this evidence.
+
 ## FPA-BETA-ONBOARDING-01 — approved consolidated candidate, 8 December 2026
 
 Baseline is verified Draft PR #6 at `4aefb4e260adce6f3f0b426ddb2a95aff7b41333`.
@@ -257,6 +308,40 @@ D assessment in progress; E final editorial consolidation uses the supplied appr
 Exact baseline is above; subsequent recoverable commits and evidence belong here.
 Next activity: implement native onboarding continuation against existing connection,
 review, routine scheduler and consumer preference boundaries; focused synthetic tests.
+
+### BETA-06 native monitoring administration
+
+The existing monitoring coordinator provides native options for favourites,
+area monitors and statistics. Actions recheck the authenticated administrator
+and active owner, use coordinator revision checks, and persist through the
+existing monitor authority. Backup and Restore remains the shared authorised
+screen. The obsolete server-only backup draft is excluded. Native browser and
+complete lifecycle verification remain pending.
+
+### Initial provider activation decision
+
+The owner accepted Home Assistant's normal deferred Config Entry saving for
+initial setup. The Config Flow carries the administrator and identities of
+only connections created in that journey. Completion uses the existing
+provider receipts, routine defaults and accounting preparation. It commits
+enablement through the provider Config Entry after rechecking both loaded
+entries, the administrator and the original settings. Normal HA option updates
+apply the configuration. Existing connections, including paused providers,
+keep their settings. The old automatic Options Flow chain is superseded.
+
+FuelCheck's unresolved subscriber terms scope predates this checkpoint. NSW,
+ACT and TAS still use one OneGov connection and one accounting budget. Initial
+activation uses the same scheduler, operations and bounds as manual activation.
+Setup links the provider terms and discloses that updates will start. QLD, VIC,
+NT and WA retain their existing FPA source-use receipt requirements. Owner
+acceptance of the HA persistence window confers no additional provider rights.
+
+If HA loses the entry in a crash, the routine journal remains bound to its
+original account and connection. A replacement identity fails the existing
+origin check and the journal is retained for review. An interrupted flow
+before enablement leaves any already created provider disabled. Explicit
+disabled options take priority over pending setup. Native and crash-recovery
+acceptance remain subject to targeted verification.
 
 ## FPA-CI-EFFICIENCY-01 — assessment and proposal, 11 December 2026
 

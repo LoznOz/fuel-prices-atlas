@@ -38,6 +38,24 @@ def test_nested_advanced_values_cannot_override_enablement_or_add_authority(prov
         routine_options.native_input(provider, {**outer, 'rolling_limit': 999999})
 
 
+@pytest.mark.parametrize('provider', list(POLICIES))
+@pytest.mark.parametrize('advanced', [None, {}, {'resume_after_review': False}])
+def test_untouched_advanced_section_preserves_saved_limits_without_resuming(provider, advanced):
+    current = {**defaults(provider), 'enabled': True, 'rolling_limit': 12}
+    if provider != 'WA':
+        current['catalogue_hours'] = 240
+    data = {'enabled': False}
+    if provider != 'WA':
+        data['price_minutes'] = current['price_minutes']
+    if advanced is not None:
+        data['advanced'] = advanced
+    value = routine_options.native_input(provider, data, current)
+    assert value['enabled'] is False and value['rolling_limit'] == 12
+    assert value['resume_after_review'] is False
+    if provider != 'WA':
+        assert value['catalogue_hours'] == 240
+
+
 @pytest.mark.parametrize('provider', ['NSW', 'QLD', 'VIC', 'NT'])
 def test_nested_limit_and_interval_bounds_still_apply(provider):
     current = defaults(provider)
@@ -52,7 +70,8 @@ def test_nested_limit_and_interval_bounds_still_apply(provider):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('provider', list(POLICIES))
-async def test_actual_native_submission_reuses_the_existing_pause_path(provider):
+@pytest.mark.parametrize('collapsed', [False, True])
+async def test_actual_native_submission_reuses_the_existing_pause_path(provider, collapsed):
     from custom_components.fuel_prices_atlas.local_installation import KEY as LOCAL
     from custom_components.fuel_prices_atlas.routine_policy import KEY, OPTION
     from custom_components.fuel_prices_atlas.wa_support import WA_ENABLE_OPTION
@@ -76,6 +95,8 @@ async def test_actual_native_submission_reuses_the_existing_pause_path(provider)
     if provider != 'WA':
         data['price_minutes'] = current['price_minutes']
         inner['catalogue_hours'] = current['catalogue_hours']
+    if collapsed:
+        del data['advanced']
     result = await routine_options.step(flow, data)
     expected = {**current, 'enabled': False}
     assert result['data'][OPTION] == expected

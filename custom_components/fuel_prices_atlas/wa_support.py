@@ -144,6 +144,31 @@ async def attach_entry(hass, entry):
     entry.async_on_unload(unload)
 
 
+async def confirm_initial_use(hass, entry, owner_id):
+    """Persist the same bound receipt as the ordinary FuelWatch review."""
+    from .provider_options import LOCK
+
+    async with hass.data.setdefault(LOCK, asyncio.Lock()):
+        reviews = hass.data.get(REVIEW_KEY, {})
+        state = reviews.get(entry.entry_id)
+        if (len(reviews) != 1 or state is None or state['status'] != 'confirmation_required'
+                or entry.data.get('service') != SERVICE):
+            raise ValueError('fuelwatch_connection_changed')
+        owner = await hass.auth.async_get_owner()
+        if owner is None or not owner.is_active or owner.id != owner_id:
+            raise ValueError('provider_owner_changed')
+        await write_receipt(hass, entry, {
+            'revision': REVIEW_REVISION, 'account_id': entry.data['account_id'],
+            'connection_id': entry.data['connection_id'], 'owner_id': owner_id,
+            'confirmed_at': datetime.now(UTC).isoformat(),
+        })
+        owner = await hass.auth.async_get_owner()
+        if (reviews.get(entry.entry_id) is not state or owner is None
+                or not owner.is_active or owner.id != owner_id):
+            raise ValueError('fuelwatch_connection_changed')
+        state['status'] = 'personal_use_confirmed'
+
+
 async def confirmation_step(flow, user_input=None):
     import voluptuous as vol
     from .provider_options import LOCK
@@ -242,7 +267,7 @@ async def options_step(flow,user_input=None):
     errors={}
     if user_input is not None:
         try:
-            user_input = native_input('WA', user_input)
+            user_input = native_input('WA', user_input, getattr(flow, '_routine_review_draft', None) or current)
             if type(user_input) is not dict or set(user_input)-{'enabled','price_minutes','rolling_limit','resume_after_review'}:
                 raise ValueError('invalid_routine_options')
             resume=user_input.get('resume_after_review',False)
@@ -273,4 +298,4 @@ async def options_step(flow,user_input=None):
     return flow.async_show_form(step_id='wa_dormant',errors=errors,
         description_placeholders={'permission_gap':PERMISSION_GAP,'estimate':explanation},
         data_schema=vol.Schema({vol.Required('enabled',default=current['enabled']):bool,
-            vol.Required('advanced', default={}): advanced_fields('WA', current)}))
+            vol.Optional('advanced', default={}): advanced_fields('WA', current)}))

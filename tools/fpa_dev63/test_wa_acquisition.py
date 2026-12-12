@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from runpy import run_path
 from types import SimpleNamespace
@@ -339,6 +340,97 @@ async def test_operational_host_uses_fixed_rss_selector_and_restores_bounded_cac
     assert restored.consumer_states()['WA']['status']=='acquisition_disabled'
     assert len(feed.requests)==1 and len(restored.stores['WA'].charges())==1
     restored.close()
+
+
+async def test_two_providers_acquire_with_independent_journals_and_restore(monkeypatch, synthetic_ha_config):
+    """Real routine scheduler, transport, validation and cache for two providers."""
+    from homeassistant.config_entries import ConfigEntryState
+    from homeassistant.helpers import dispatcher
+    from custom_components.fuel_prices_atlas import fuelcheck_storage, provider_compliance, routine_runtime, wa_cache
+    from custom_components.fuel_prices_atlas.routine_policy import OPTION, defaults
+    from synthetic_qld import SyntheticQLDSession
+
+    directory = run_path(str(Path(__file__).resolve().parents[1] / 'fpa_vic_station_drift' / 'disk_fixture.py'))['DiskDirectory']
+    monkeypatch.setattr(routine_storage, 'PrivateDirectory', directory)
+    monkeypatch.setattr(fuelcheck_storage, 'PrivateDirectory', directory)
+    monkeypatch.setattr(dispatcher, 'async_dispatcher_send', lambda *_: None)
+    slots = {}
+    class AtomicFixture:
+        def __init__(self, _hass, _version, key, **options):
+            assert options == {'private': True, 'atomic_writes': True}
+            self.key = key
+        async def async_save(self, value): slots[self.key] = value
+        async def async_load(self): return slots.get(self.key)
+    monkeypatch.setattr(wa_cache, 'Store', AtomicFixture)
+    feed = Feed()
+    class FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None): return feed.now.astimezone(tz) if tz else feed.now.replace(tzinfo=None)
+    monkeypatch.setattr(provider_compliance, 'datetime', FixedDatetime)
+    qld = SimpleNamespace(data={'kind': 'provider', 'service': 'qld_direct',
+        'account_id': 'qld-account', 'connection_id': 'qld-connection',
+        'credentials': {'subscriber_token': 'SYNTHETIC-VALID'}},
+        options={OPTION: {**defaults('QLD'), 'enabled': True}},
+        disabled_by=None, state=ConfigEntryState.LOADED)
+    review = provider_compliance.acknowledged_review(provider_compliance.binding('QLD'), qld, 'a' * 32, now=feed.now)
+    qld.options[provider_compliance.REVIEW_OPTION] = review
+    wa = SimpleNamespace(data={'kind': 'provider', 'service': 'wa_fuelwatch',
+        'account_id': 'wa-account', 'connection_id': 'wa-connection', 'credentials': {}},
+        options={OPTION: {**defaults('WA'), 'enabled': True}, wa_support.WA_ENABLE_OPTION: True},
+        disabled_by=None, state=ConfigEntryState.LOADED)
+    installation = SimpleNamespace(options={p: {'enabled': False} for p in ('QLD', 'WA')})
+    data = {routine_runtime.INSTALLATION: installation,
+        routine_runtime.INDEPENDENT: SimpleNamespace(stores={}, snapshots={}),
+        wa_support.REVIEW_KEY: {'e': {'status': 'personal_use_confirmed'}}}
+    hass = SimpleNamespace(data=data, config=SimpleNamespace(path=lambda *parts: str(synthetic_ha_config.joinpath(*parts))),
+        config_entries=SimpleNamespace(async_entries=lambda _: [qld, wa]))
+    hass.async_add_executor_job = feed.io
+    qld_feed = SyntheticQLDSession(clock=lambda: feed.now)
+    feed.selections['today'] = (200, {}, rss(item(day='2028-02-28')))
+    host = routine_runtime.Host(hass, clock=lambda: feed.now,
+        session_factory=lambda provider: qld_feed if provider == 'QLD' else feed)
+    host.running = True
+    try:
+        host.prepare('QLD', qld.options[OPTION], first=True)
+        host.prepare('WA', wa.options[OPTION], first=True)
+        for _ in range(8):
+            await host.tick()
+            if 'QLD' in host.snapshots and 'WA' in host.snapshots:
+                break
+            feed.now += timedelta(minutes=1)
+        assert 'QLD' in host.snapshots, (qld_feed.operations, host.errors, host.next_check)
+        assert host.snapshots['QLD'].rows[0].station_name == 'Synthetic station'
+        assert host.snapshots['WA'].rows[0].station_name == 'Example Fuel'
+        assert host.snapshots['QLD'].rows[0].price == Decimal('1.599')
+        assert host.snapshots['WA'].rows[0].price == Decimal('1.799')
+        assert set(qld_feed.operations) == {'brands', 'types', 'stations', 'prices'}
+        assert feed.requests
+        qld_state, qld_charges = host.stores['QLD'].read_accounting()
+        wa_state, wa_charges = host.stores['WA'].read_accounting()
+        assert not qld_state['pending'] and not wa_state['pending']
+        assert len(qld_charges) == len(qld_feed.operations)
+        assert len(wa_charges) == len(feed.requests)
+        assert host.stores['QLD'].origin['account'] != host.stores['WA'].origin['account']
+        qld_rows, wa_rows = host.snapshots['QLD'].rows, host.snapshots['WA'].rows
+    finally:
+        host.close()
+    qld.options[OPTION] = {**qld.options[OPTION], 'enabled': False}
+    wa.options[OPTION] = {**wa.options[OPTION], 'enabled': False}
+    wa.options[wa_support.WA_ENABLE_OPTION] = False
+    restored = routine_runtime.Host(hass, clock=lambda: feed.now,
+        session_factory=lambda provider: qld_feed if provider == 'QLD' else feed)
+    try:
+        restored.restore()
+        restored.running = True
+        await restored.tick_wa()
+        assert restored.snapshots['QLD'].rows == qld_rows
+        assert restored.snapshots['WA'].rows == wa_rows
+        assert restored.stores['QLD'].read_accounting()[1] == qld_charges
+        assert restored.stores['WA'].read_accounting()[1] == wa_charges
+        assert len(qld_feed.operations) == len(qld_charges)
+        assert len(feed.requests) == len(wa_charges)
+    finally:
+        restored.close()
 
 
 async def test_operational_cache_torn_stage_leaves_committed_pointer(monkeypatch):

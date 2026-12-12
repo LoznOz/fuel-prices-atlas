@@ -151,6 +151,14 @@ async def call(hass, operation, browser=DEFAULT_BROWSER, **kwargs):
     return response.status, json.loads(response.text)
 
 
+@pytest.mark.parametrize('operation', ['export', 'preview', 'apply'])
+async def test_backup_operations_reject_non_administrator_before_processing(operation):
+    # No HA instance is needed: authorisation must precede payload processing
+    # and access to either the server configuration or the restore journal.
+    with pytest.raises(web.HTTPForbidden):
+        await SettingsBackup().post(Request(None, {'operation': operation}, admin=False))
+
+
 async def portable_yaml(path):
     source, monitor = await open_instance(path, seed=True, source=True)
     try:
