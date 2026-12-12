@@ -3,7 +3,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 
 from .api_usage import routine_projection
-from .routine_sequence import EventView, numbered_events, sequence_tip
+from .routine_sequence import EventView, numbered_events, reversed_events, sequence_tip
 
 # Civil-day presentation remains accurate after a time-zone change.
 HORIZON = timedelta(days=92)
@@ -20,9 +20,10 @@ def compact_prefix(store, state, now):
     if store.provider=='VIC':
         replay=store.path.parent/'VIC-replay'
         active=state['cache'] or {}
-        if (active.get('local_replay_base') is not None or
-                replay.exists() and (not state.get('closed_vic_validation') or
-                                     any(replay.glob('cache-*.json')))):
+        base=next((number for number,event in reversed_events(state) if event.get('cache') is not None),None)
+        live_replay=base is not None and (replay/('cache-%09d.json'%base)).exists()
+        if (active.get('local_replay_base') is not None or live_replay or
+                (replay/'expired-validation.json').exists() and not state.get('closed_vic_validation')):
             return state
     events = tuple(numbered_events(state))
     if not events:
