@@ -446,7 +446,18 @@ class Store:
     def retirement_preview(self,*,protected=()):
         from .routine_retirement import retirement_preview
         with self.io.locked():
-            return retirement_preview(self.provider,self.state(),protected=protected)
+            state=self.state()
+            plan=state.get('retirement')
+            if plan is None:
+                return retirement_preview(self.provider,state,protected=protected)
+            current=cache_roots(state['cache'])
+            held=(set(plan['protected'])|set(protected))-current
+            queued=set(plan['queue'])-current
+            candidates=queued-held
+            if state['pending'] or state['hold']:
+                held.update(queued)
+                candidates.clear()
+            return {'current':len(current),'candidate':len(candidates),'held':len(held)}
 
     def charges(self):
         if self._has_fence() or (self._journal_path()/ACTIVE).exists():

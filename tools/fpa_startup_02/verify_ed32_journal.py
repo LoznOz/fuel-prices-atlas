@@ -216,6 +216,7 @@ class RuntimeJournalTests(unittest.TestCase):
         store.activate_checkpoint()
         self.assertFalse(store.maintain_checkpoint(NOW))
         self.assertTrue(all((store.path/('body-'+value+'.bin')).exists() for value in names))
+        self.assertEqual(store.retirement_preview()['candidate'],2)
         store.authorise_retirement()
         # Only the file primitive is a seam here. Queue and activation remain
         # durable and reload through the real v2 store.
@@ -226,6 +227,7 @@ class RuntimeJournalTests(unittest.TestCase):
         self.assertTrue(store.maintain_checkpoint(NOW))
         self.assertFalse(store.maintain_checkpoint(NOW))
         self.assertFalse(list(store.path.rglob('e-*.json')))
+        self.assertEqual(store.retirement_preview()['candidate'],0)
         self.assertEqual(len(store.charges()),3)
 
     def test_retirement_retries_after_interrupted_head_commit_without_losing_charges(self):
