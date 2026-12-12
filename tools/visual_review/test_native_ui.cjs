@@ -366,6 +366,7 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null}){
      && element.monitorData?.monitors?.some(item=>item.id==='home-default' && item.radius===36)
      && element.monitorData?.statistics?.jurisdiction==='QLD' && element.monitorData.statistics.sensors===true),
      'dedicated interface reads native monitor changes');
+    await panel.locator('.header-back').click();
     await panel.locator('a[href="#fpa-settings"]').click();
     await panel.locator('.manage-sources > summary').click();
     await panel.getByText('Area price monitors',{exact:true}).click();
