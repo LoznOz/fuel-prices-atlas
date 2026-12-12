@@ -490,14 +490,29 @@ async def boot(value):
         return await saved_validator(service, values)
     state.validator = synthetic_validator
     # Only the owned synthetic review worker uses this in-memory transport.
-    # Non-QLD providers remain blocked by the existing socket isolation.
+    # Reuse the existing WA acquisition fixture; no provider requests leave
+    # this isolated worker. Other providers remain blocked by socket isolation.
     from custom_components.fuel_prices_atlas.routine_policy import KEY as ROUTINE_KEY
     from synthetic_qld import SyntheticQLDSession
     synthetic_qld = SyntheticQLDSession()
+    sys.path.insert(0, str(REPO / 'tools' / 'fpa_dev63'))
+    from test_wa_acquisition import Feed
+    from test_fuelwatch_rss import item, rss
+    from datetime import UTC, timedelta
+    from zoneinfo import ZoneInfo
+    class NativeWAFeed(Feed):
+        def get(self, url, *, params, **kwargs):
+            day = datetime.now(UTC).astimezone(ZoneInfo('Australia/Perth')).date()
+            if params['Day'] == 'tomorrow':
+                day += timedelta(days=1)
+            self.selections[params['Day']] = (200, {}, rss(item(day=day.isoformat())))
+            return super().get(url, params=params, **kwargs)
+    synthetic_wa = NativeWAFeed()
     routine = hass.data[ROUTINE_KEY]
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
     routine.session_factory = lambda provider: (
-        synthetic_qld if provider == 'QLD' else async_get_clientsession(hass))
+        synthetic_qld if provider == 'QLD' else synthetic_wa if provider == 'WA'
+        else async_get_clientsession(hass))
     # The real frontend requires Core's get_services bootstrap response. Do not
     # advertise a usable native installation when incomplete developer
     # dependencies make that genuine command fail after authentication.

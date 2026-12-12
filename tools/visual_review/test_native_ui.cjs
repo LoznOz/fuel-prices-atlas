@@ -19,8 +19,10 @@ function collectNativeResults(out, engine, journey, revision) {
  const selected=selection(journey), results=[], blocked=[];
  const output=path.join(out,'native-'+engine+'-results.json');
  if(fs.existsSync(output))fs.unlinkSync(output);
- for(const device of ['desktop','phone']){
-  const filename=path.join(out,device,'native-'+engine+'-results.json');
+ const installations=[['desktop','desktop'],['phone','phone']];
+ if(engine==='chromium'&&journey==='all')installations.push(['multi-desktop','desktop']);
+ for(const [directory,device] of installations){
+  const filename=path.join(out,directory,'native-'+engine+'-results.json');
   const child=JSON.parse(fs.readFileSync(filename,'utf8'));
   assert.equal(child.source_commit,revision,'Native installation source mismatch');
   assert.equal(child.synthetic,true,'Native installation must be synthetic');
@@ -36,7 +38,7 @@ function collectNativeResults(out, engine, journey, revision) {
  return results;
 }
 
-async function runNative({engine='chromium',out,journey='all',deviceOnly=null}){
+async function runNative({engine='chromium',out,journey='all',deviceOnly=null,multiOnly=false}){
  if(deviceOnly===null){
   fs.mkdirSync(out,{recursive:true});
   const resultPath=path.join(out,'native-'+engine+'-results.json');
@@ -46,6 +48,8 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null}){
    const childOut=path.join(out,device);
    all.push(...await runNative({engine,out:childOut,journey,deviceOnly:device}));
   }
+  if(engine==='chromium'&&journey==='all')
+   all.push(...await runNative({engine,out:path.join(out,'multi-desktop'),journey,deviceOnly:'desktop',multiOnly:true}));
   const revision=spawnSync('git',['-C',source,'rev-parse','HEAD'],{encoding:'utf8'});
   assert.equal(revision.status,0,'Cannot determine native source revision');
   return collectNativeResults(out,engine,journey,revision.stdout.trim());
@@ -146,10 +150,15 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null}){
     if(count<6){
      const checkbox=coverage.getByRole('checkbox',{name:/Queensland/i});
      if(!await checkbox.isChecked())await checkbox.check();
+     if(multiOnly){const wa=coverage.getByRole('checkbox',{name:/Western Australia/i});if(!await wa.isChecked())await wa.check();}
     }else{
      await coverage.getByRole('toolbar',{name:'States and territories'})
       .getByRole('button',{name:'Add',exact:true}).click();
      await page.getByText('Queensland',{exact:true}).filter({visible:true}).last().click();
+     if(multiOnly){
+      await coverage.getByRole('toolbar',{name:'States and territories'}).getByRole('button',{name:'Add',exact:true}).click();
+      await page.getByText('Western Australia',{exact:true}).filter({visible:true}).last().click();
+     }
     }
     await submit();
    }
@@ -175,11 +184,25 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null}){
     await submitCredential('SYNTHETIC-INVALID');
     await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='invalid_auth','actual validation rejection');
     await submitCredential('SYNTHETIC-VALID');
+    if(multiOnly){
+     await dialog().getByText(/Western Australia — FuelWatch RSS/).first().waitFor();
+     const waConsent=dialog().getByRole('checkbox',{name:'I confirm the provider conditions above'});
+     if(!await waConsent.isChecked())await waConsent.press('Space');
+     await submit();
+    }
     await step('consumer_defaults');
     await dialog().locator('ha-selector-number input[type=number]').fill('35');await submit();
     await waitFor(()=>last?.type==='create_entry','native preferences saved');
     await dialog().getByText(/Automatic fuel price updates are enabled for QLD/).waitFor();
+    if(multiOnly)await dialog().getByText(/Automatic fuel price updates are enabled for .*WA/).waitFor();
     await finish();
+    if(multiOnly){
+     const entries=await waitFor(async()=>{const v=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});return v.length===3&&v.every(e=>e.state==='loaded')?v:false;},'both provider entries and owner loaded');
+     assert(entries.some(e=>e.title==='QLD — Fuel Price Reporting'));
+     assert(entries.some(e=>e.title==='Western Australia — FuelWatch RSS Connection'));
+     results.push({device,journey:'fresh native setup with independent QLD and WA providers',outcome:'PASS'});
+     await context.close();page=null;return results;
+    }
     // Disable the optional interface through the real native integration flow.
     let ownerRow=await entryRow('FPA — Fuel Search');last=null;
     await ownerRow.getByRole('button',{name:'Configure',exact:true}).click();await step('init');

@@ -169,8 +169,8 @@ def test_independent_native_results_produce_receipt_input(tmp_path, monkeypatch)
     revision = 'b' * 40
     output = tmp_path / 'ui-results'
     selected = sorted(ci_evidence.JOURNEYS)
-    for device in ('desktop', 'phone'):
-        directory = output / device
+    for folder, device in (('desktop', 'desktop'), ('phone', 'phone'), ('multi-desktop', 'desktop')):
+        directory = output / folder
         directory.mkdir(parents=True)
         value = {'source_commit': revision, 'synthetic': True, 'selected': selected,
                  'results': [{'device': device, 'journey': 'setup', 'outcome': 'PASS'}],
@@ -210,7 +210,7 @@ driver.collectNativeResults(process.argv[2],'chromium','all',process.argv[3]);""
     workflow.parent.mkdir(parents=True, exist_ok=True)
     workflow.write_bytes(b'committed')
     receipt = ci_evidence.receipt('chromium', env)
-    assert receipt['native']['passed_by_device'] == {'desktop': 1, 'phone': 1}
+    assert receipt['native']['passed_by_device'] == {'desktop': 2, 'phone': 1}
     phone = output / 'phone' / 'native-chromium-results.json'
     data = json.loads(phone.read_text(encoding='utf-8'))
     data['source_commit'] = 'c' * 40
