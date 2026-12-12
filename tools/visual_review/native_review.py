@@ -495,19 +495,8 @@ async def boot(value):
     from custom_components.fuel_prices_atlas.routine_policy import KEY as ROUTINE_KEY
     from synthetic_qld import SyntheticQLDSession
     synthetic_qld = SyntheticQLDSession()
-    sys.path.insert(0, str(REPO / 'tools' / 'fpa_dev63'))
-    from test_wa_acquisition import Feed
-    from test_fuelwatch_rss import item, rss
-    from datetime import UTC, timedelta
-    from zoneinfo import ZoneInfo
-    class NativeWAFeed(Feed):
-        def get(self, url, *, params, **kwargs):
-            day = datetime.now(UTC).astimezone(ZoneInfo('Australia/Perth')).date()
-            if params['Day'] == 'tomorrow':
-                day += timedelta(days=1)
-            self.selections[params['Day']] = (200, {}, rss(item(day=day.isoformat())))
-            return super().get(url, params=params, **kwargs)
-    synthetic_wa = NativeWAFeed()
+    from synthetic_wa import SyntheticWAFeed
+    synthetic_wa = SyntheticWAFeed()
     routine = hass.data[ROUTINE_KEY]
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
     routine.session_factory = lambda provider: (

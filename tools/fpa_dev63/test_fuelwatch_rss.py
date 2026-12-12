@@ -7,23 +7,10 @@ import pytest
 from fuelpricesau.adapters import fuelwatch_wa
 from custom_components.fuel_prices_atlas import provider_snapshots as snapshots
 from custom_components.fuel_prices_atlas.provider_transport import AcquisitionError, Client, ORIGINS
+from synthetic_wa import item, rss
 
 
 AFTER_PUBLICATION = datetime(2028, 2, 28, 6, 30, tzinfo=UTC)
-
-
-def item(day="2028-02-29", price="179.9", station="Example Fuel"):
-    return (
-        f"<item><date>{day}</date><price>{price}</price>"
-        f"<trading-name>{station}</trading-name><address>1 Example Street</address>"
-        "<location>Perth</location><brand>Example</brand>"
-        "<latitude>-31.95</latitude><longitude>115.86</longitude></item>"
-    )
-
-
-def rss(*items, title=fuelwatch_wa.METRO_TITLE):
-    return (f'<rss version="2.0"><channel><title>{title}</title>'
-            + "".join(items) + "</channel></rss>").encode()
 
 
 def document(body, operation="11-tomorrow", started=AFTER_PUBLICATION):
