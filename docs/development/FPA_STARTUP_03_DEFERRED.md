@@ -2,6 +2,16 @@
 
 ## BETA onboarding acceptance — 12 December 2026
 
+Run 48899720879 passed 1,326 runtime tests and 21 subtests, while both browser
+lanes reached the new native favourite and statistics paths then failed because
+the test attempted to use a hidden Settings link from Stats. Run 48906229970
+passed the corrected navigation and reached provider pause; both engines then
+showed that hidden Advanced fields blocked form submission. The provider forms
+now allow the Advanced section to be omitted and retain saved limits and timing;
+omission never authorises recovery. The change applies to all provider forms,
+with focused checks for explicit and omitted sections, limits and pause paths.
+Hosted browser acceptance and Contribution remain outstanding.
+
 Owner independently reviewed run 48894712281: runtime passed 1,319 tests and
 21 subtests, impact and metadata passed; Chromium could not install dependencies
 because Microsoft's Ubuntu repository returned HTTP 403. WebKit exposed a real

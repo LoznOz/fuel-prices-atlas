@@ -93,7 +93,7 @@ async def options_step(flow, user_input=None):
     errors = {}
     if user_input is not None:
         try:
-            user_input = native_input('NT', user_input)
+            user_input = native_input('NT', user_input, draft or current)
             if type(user_input) is not dict or set(user_input) != (set(current) - {'version'}) | {'resume_after_review'}:
                 raise ValueError('invalid_routine_options')
             resume = user_input['resume_after_review']

@@ -2,6 +2,8 @@
 
 ## Unreleased — native monitoring administration\n\n- Manage favourites, area monitors and statistics through Home Assistant integration settings.\n\n## Unreleased — native initial provider setup
 
+- Preserve saved advanced update settings when the Advanced section stays closed.
+
 - Allow an optional favourite name to be omitted; use the station name by default.
 
 - Correct update-settings guidance to explain automatic initial activation and

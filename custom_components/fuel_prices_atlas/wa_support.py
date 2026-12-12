@@ -267,7 +267,7 @@ async def options_step(flow,user_input=None):
     errors={}
     if user_input is not None:
         try:
-            user_input = native_input('WA', user_input)
+            user_input = native_input('WA', user_input, getattr(flow, '_routine_review_draft', None) or current)
             if type(user_input) is not dict or set(user_input)-{'enabled','price_minutes','rolling_limit','resume_after_review'}:
                 raise ValueError('invalid_routine_options')
             resume=user_input.get('resume_after_review',False)
@@ -298,4 +298,4 @@ async def options_step(flow,user_input=None):
     return flow.async_show_form(step_id='wa_dormant',errors=errors,
         description_placeholders={'permission_gap':PERMISSION_GAP,'estimate':explanation},
         data_schema=vol.Schema({vol.Required('enabled',default=current['enabled']):bool,
-            vol.Required('advanced', default={}): advanced_fields('WA', current)}))
+            vol.Optional('advanced', default={}): advanced_fields('WA', current)}))
