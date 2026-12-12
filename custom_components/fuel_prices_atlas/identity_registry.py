@@ -1,6 +1,7 @@
 """Owner-scoped atomic identity registry. Queries only read committed indexes."""
 from .startup_observer import observed, phase, note, lock_wait, run_executor
 import asyncio
+import re
 from copy import deepcopy
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -216,6 +217,29 @@ class Registry:
                 self.current={};self.view=(self.state,self.current);self.generation=None;return
             self.current=index;self.view=(self.state,index);self.generation=generation
             cache.identity_registry=self
+
+    def unresolved_qld_sources(self,config,archived):
+        """Return the exact catalogue roots still needed by current local claims."""
+        if self.closed or self.status!='ready' or self.generation is None:
+            return None
+        references=[(item['id'],item['identity']) for item in config['favourites']]
+        references.extend(('archive:'+key,value['item']['identity']) for key,value in archived.items())
+        unresolved=[]
+        for ref,identity in references:
+            if identity[0]=='QLD' and model.resolve(self.state,identity,reference_id=ref) is None:
+                unresolved.append(identity)
+        for item in self.state['pending_import'].values():
+            claim=item.get('claim') or {}
+            key=claim.get('key')
+            if key and key[0]=='QLD':
+                unresolved.append(key)
+        sources=set()
+        for identity in unresolved:
+            match=re.fullmatch(r'qld_fpps\.sites\.v1\.([0-9a-f]{64})',identity[1])
+            if match is None:
+                return None
+            sources.add(match[1])
+        return frozenset(sources)
 
     def export(self):
         """Only active favourite associations; no history or provider body export."""

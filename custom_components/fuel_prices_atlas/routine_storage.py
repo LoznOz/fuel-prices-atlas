@@ -11,7 +11,7 @@ from .fuelcheck_storage import PrivateDirectory,encode,decode,digest,StorageErro
 from . import provider_snapshots as sources,provider_compliance as compliance
 from .routine_sequence import CheckpointAnchor,EventView,checkpoint_bytes,numbered_events,read_checkpoint,sequence_tip
 from .routine_journal import ACTIVE,FENCE,HEAD,RETIREMENT,TAIL_LIMIT,Journal
-from .routine_retirement import publication,seed_retirement,cache_roots
+from .routine_retirement import publication,seed_retirement,cache_roots,release_identity_roots
 from .routine_policy import POLICIES,WINDOW,utc
 
 _LOGGER = logging.getLogger(__name__)
@@ -190,7 +190,7 @@ class Store:
         if journal.io.read(ACTIVE)!=raw:
             raise StorageError('routine_v2_active_unverified')
 
-    def maintain_checkpoint(self,now):
+    def maintain_checkpoint(self,now,*,identity_sources=None):
         """Run a single pass after readiness under the provider writer lock."""
         from .routine_compaction import compact_prefix
         with self.io.locked():
@@ -206,13 +206,25 @@ class Store:
                 if state['pending'] or state['hold']:
                     return False
                 if retire:
-                    state,retired=self._retire_bodies(state)
+                    if self.provider=='QLD' and state.get('retirement') is not None:
+                        plan=release_identity_roots(state['retirement'],cache_roots(state['cache']),identity_sources)
+                        state=dict(state,retirement=plan)
+                    state,retired=self._retire_bodies(state,identity_sources=identity_sources)
                     state,legacy_retired=self._retire_legacy_events(state)
                     retired=retired or legacy_retired
                 else:
                     retired=False
                 if len(tail)<32 and not retired:
                     return False
+                if self.provider=='VIC' and (self.path.parent/'VIC-replay').exists():
+                    from .vic_replay import close_expired_validation
+                    receipt=close_expired_validation(self,state)
+                    if receipt is not None:
+                        state=dict(state,closed_vic_validation=receipt)
+                        replay=self.path.parent/'VIC-replay'
+                        if not any(replay.glob('cache-*.json')):
+                            root=receipt['retained_price_sha256']
+                            state['retirement']=dict(queue=sorted({root}-cache_roots(state['cache'])),protected=[])
                 compacted=compact_prefix(self,state,utc(now))
                 journal.checkpoint(CheckpointAnchor(head['tip'],head['digest']),
                                    self._checkpoint_projection(compacted),previous=head)
@@ -220,18 +232,35 @@ class Store:
             finally:
                 journal.close()
 
-    def _retire_bodies(self,state):
+    def _retire_bodies(self,state,*,identity_sources=None):
         plan=state.get('retirement')
         if plan is None or not plan['queue']:
             return state,False
-        protected=cache_roots(state['cache']) | set(plan['protected'])
+        protected=cache_roots(state['cache']) | set(plan['protected']) | set(plan.get('identity',()))
         # Queue entries stay committed until the head switches. An interruption
         # after unlink is safe, and a retry treats missing bodies as completed.
-        batch=plan['queue'][:8]
+        batch=[]
+        documents=state.get('identity_documents',[])
+        # If a catalogue appeared in a prior authorised deletion pass, still
+        # recheck the latest committed local claims before touching its body.
+        catalogues={d['body_sha256'] for d in documents}
+        catalogues.update(plan.get('released_identity',()))
+        for root in plan['queue']:
+            if self.provider=='QLD' and root in catalogues and (identity_sources is None or root in identity_sources):
+                continue
+            batch.append(root)
+            if len(batch)==8:
+                break
+        if not batch:
+            return state,False
         for root in batch:
             if root not in protected:
                 self._remove_superseded_body(root)
-        return dict(state,retirement=dict(plan,queue=plan['queue'][len(batch):])),True
+        retired=set(batch)-protected
+        updated=dict(plan,queue=[root for root in plan['queue'] if root not in batch],
+                     released_identity=[root for root in plan.get('released_identity',()) if root not in batch])
+        return dict(state,retirement=updated,
+                    identity_documents=[d for d in documents if d['body_sha256'] not in retired]),True
 
     def _retire_legacy_events(self,state):
         ranges=state.get('legacy_retirement')
@@ -311,7 +340,7 @@ class Store:
         projection['handoffs']=sorted(state['handoffs'])
         for key in ('last','last_success','next_due'):
             projection[key]={op:at.isoformat() for op,at in state[key].items()}
-        for key in ('archived_usage','retirement','identity_documents','legacy_retirement'):
+        for key in ('archived_usage','retirement','identity_documents','legacy_retirement','closed_vic_validation'):
             if key in state:
                 projection[key]=state[key]
         return projection
@@ -319,7 +348,7 @@ class Store:
     def _restore_projection(self,anchor,projection):
         required={'cache','hold','cycles','events','last_at','pending','responses',
                   'handoffs','last','last_success','next_due'}
-        optional={'archived_usage','retirement','identity_documents','legacy_retirement'}
+        optional={'archived_usage','retirement','identity_documents','legacy_retirement','closed_vic_validation'}
         if not required<=projection.keys() or projection.keys()-required-optional:
             raise StorageError('routine_v2_projection_invalid')
         try:
@@ -410,7 +439,7 @@ class Store:
         if retirement is not None:
             state['retirement']=retirement
         if base is not None:
-            for key in ('archived_usage','identity_documents','legacy_retirement'):
+            for key in ('archived_usage','identity_documents','legacy_retirement','closed_vic_validation'):
                 if key in base:
                     state[key]=base[key]
         return state
@@ -451,7 +480,7 @@ class Store:
             if plan is None:
                 return retirement_preview(self.provider,state,protected=protected)
             current=cache_roots(state['cache'])
-            held=(set(plan['protected'])|set(protected))-current
+            held=(set(plan['protected'])|set(plan.get('identity',()))|set(protected))-current
             queued=set(plan['queue'])-current
             candidates=queued-held
             if state['pending'] or state['hold']:

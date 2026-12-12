@@ -116,6 +116,8 @@ def decision(host,p,state,charges,ceiling,now,*,history=None,restoring=False):
     store=host.stores.get('VIC') if p=='VIC' and hasattr(host,'stores') else None
     replay=getattr(store,'local_replay',None)
     expired_validation=getattr(store,'expired_validation',None)
+    if expired_validation and 'superseded_at' in expired_validation:
+        expired_validation=None
     valid_clock=not expired_validation or datetime.fromisoformat(expired_validation['verified_at'])<=now
     expired_through=datetime.fromisoformat(expired_validation['resolved_through']) if expired_validation and valid_clock else None
     validated_cycle=next((cycle for cycle in state['cycles']

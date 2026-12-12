@@ -32,6 +32,9 @@ def retained(cache, identities):
             docs=meta.get('documents',())
             if not docs:continue
             for e in docs:
+                if provider=='QLD' and (e.get('operation')!='stations' or not any(
+                        i[1]=='qld_fpps.sites.v1.'+str(e.get('body_sha256')) for i in wanted.values())):
+                    continue
                 signature=(e.get('body_sha256'),e.get('operation'))
                 if signature in seen:continue
                 seen.add(signature)

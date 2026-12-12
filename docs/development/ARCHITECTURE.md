@@ -41,8 +41,11 @@ Migration and retirement have separate explicit entry points. Normal setup and
 reload do not migrate stores or retire files. The existing post-startup timer
 runs one provider's maintenance pass off the event loop and drains it on
 cancellation. The legacy journal remains intact until retirement is authorised.
-VIC replay receipts and historical identity dependencies still hold their source
-evidence. Physical Home Assistant acceptance remains separate.
+Open VIC replay and unresolved identity dependencies retain source evidence.
+A later coherent VIC publication permits a verified expired-validation result
+to remain as a compact outcome. QLD historical catalogues can be retired once
+the committed local registry no longer needs them. Physical Home Assistant
+acceptance remains separate.
 
 ## Provider-neutral boundaries
 

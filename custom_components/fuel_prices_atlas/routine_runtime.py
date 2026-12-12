@@ -1154,7 +1154,7 @@ class Host:
             self.vic_publication_failures=0
 
     @serialized
-    def maintain_storage(self,entry):
+    def maintain_storage(self,entry,identity_sources=None):
         if not self.running or self.owner is not entry or self.refreshing:
             return
         # Rotate one provider per existing timer cycle. No startup task,
@@ -1165,7 +1165,7 @@ class Host:
         index=getattr(self,'_maintenance_index',0)%len(stores)
         self._maintenance_index=index+1
         store=stores[index]
-        if store.maintain_checkpoint(self.clock()):
+        if store.maintain_checkpoint(self.clock(),identity_sources=identity_sources):
             self.cached_states[store.provider]=store.state()
 
     def attach_owner(self,entry):
@@ -1179,7 +1179,18 @@ class Host:
             if self.owner is entry and not self.lock.locked():
                 async with lock_wait(self.hass,'routine_async_lock',self.lock):
                     try:
-                        await self.drained_io(self.maintain_storage,entry)
+                        from .monitoring import KEY as MONITORS
+                        monitors=self.hass.data.get(MONITORS)
+                        registry=getattr(monitors,'identity_registry',None)
+                        if (registry is None or monitors.lock.locked() or registry.lock.locked()):
+                            await self.drained_io(self.maintain_storage,entry)
+                        else:
+                            async with monitors.lock,registry.lock:
+                                sources=None
+                                if (monitors.config is not None and monitors.storage_state=='available'
+                                        and monitors.alias_storage_state=='available'):
+                                    sources=registry.unresolved_qld_sources(monitors.config,monitors.favourite_aliases)
+                                await self.drained_io(self.maintain_storage,entry,sources)
                     except (OSError,ValueError):
                         import logging
                         logging.getLogger(__name__).warning('FPA storage checkpoint maintenance could not complete')

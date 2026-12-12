@@ -11,8 +11,10 @@
 - Prepare bounded retirement of superseded NSW and Queensland bodies and migrated
   legacy event files. Retirement requires separate activation. Existing live cache
   roots, open recovery evidence and retained identity references are protected.
-- Native HA lifecycle and existing VIC replay and unresolved identity retirement
-  cases remain outstanding. Keep operational installations on their current storage.
+- Store a compact VIC validation outcome when a later complete publication
+  supersedes it. Keep unresolved recovery and live replay evidence intact.
+- Use persisted QLD favourite bindings to release inactive station catalogues
+  without losing evidence needed by existing unresolved favourites or imports.
 
 ## Unreleased — native monitoring administration\n\n- Manage favourites, area monitors and statistics through Home Assistant integration settings.\n\n## Unreleased — native initial provider setup
 

@@ -1,4 +1,5 @@
 """Disposable file-backed verification of the ED-32 authority switch."""
+import ast
 from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -295,6 +296,94 @@ class RuntimeJournalTests(unittest.TestCase):
         path.write_bytes(encode(packet))
         with self.assertRaisesRegex(ValueError,'routine_checkpoint_tail_incomplete'):
             self.open('QLD')
+
+    def test_closed_vic_receipt_requires_a_later_successful_publication(self):
+        path=ROOT/'vic_replay.py'
+        parsed=ast.parse(path.read_text(encoding='utf8'))
+        selected=[node for node in parsed.body if isinstance(node,ast.FunctionDef)
+                  and node.name in ('close_expired_validation','read_expired_validation')]
+        prior=dict(request_id=4,resolved_through=(NOW-timedelta(days=3)).isoformat(),
+                   verified_at=(NOW-timedelta(days=2)).isoformat())
+        symbols=dict(datetime=datetime,utc=lambda at:at.astimezone(timezone.utc),
+                     read_expired_validation=lambda *_:prior)
+        exec(compile(ast.Module(body=selected[:1],type_ignores=[]),str(path),'exec'),symbols)
+        active=dict(type='VIC.Coherent.v1',accepted=[{'operation':'prices'}],pending=[])
+        accepted=dict(cache=active,operation='prices',outcome='success',at=NOW.isoformat())
+        failed=dict(requests=[4],processing_diagnostic={'response_envelope':{'body_sha256':'a'*64}})
+        state=dict(cache=active,pending={},hold=None,cycles=[failed,accepted])
+        close=symbols['close_expired_validation']
+        receipt=close(None,state)
+        self.assertEqual(receipt['retained_price_sha256'],'a'*64)
+        self.assertEqual(receipt['superseded_at'],NOW.isoformat())
+        accepted['at']=prior['verified_at']
+        self.assertIsNone(close(None,state))
+        self.assertIsNone(close(None,dict(state,hold='unresolved')))
+        exec(compile(ast.Module(body=selected[1:],type_ignores=[]),str(path),'exec'),symbols)
+        self.assertEqual(symbols['read_expired_validation'](None,{'closed_vic_validation':receipt}),receipt)
+
+    def test_qld_identity_retirement_uses_latest_committed_claims(self):
+        store=self.open('QLD',create=True)
+        current,previous='b'*64,'a'*64
+        for i,root in enumerate((previous,current)):
+            at=NOW+timedelta(minutes=i)
+            request=store.reserve('prices',at,timedelta(0))
+            store.handoff(request,at)
+            store.response(request,200,at)
+            cache=dict(type='QLD',documents=[{'operation':'stations','body_sha256':root}])
+            store._append('finish',at,requests=[request],operation='prices',outcome='success',
+                          next_due=at.isoformat(),hold=None,cache=cache)
+            (store.path/('body-'+root+'.bin')).write_bytes(b'synthetic')
+        store.activate_checkpoint()
+        store.authorise_retirement()
+        store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
+        store.maintain_checkpoint(NOW,identity_sources=frozenset([previous]))
+        self.assertTrue((store.path/('body-'+previous+'.bin')).exists())
+        store.maintain_checkpoint(NOW,identity_sources=None)
+        self.assertTrue((store.path/('body-'+previous+'.bin')).exists())
+        store.maintain_checkpoint(NOW,identity_sources=frozenset())
+        self.assertFalse((store.path/('body-'+previous+'.bin')).exists())
+        self.assertTrue((store.path/('body-'+current+'.bin')).exists())
+
+    def test_sustained_retirement_drains_legacy_and_bounds_replacement_files(self):
+        store=self.open('QLD',create=True)
+        store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
+
+        def cycle(index,at):
+            root=hashlib.sha256(str(index).encode()).hexdigest()
+            body=store.path/('body-'+root+'.bin')
+            body.write_bytes(b'x'*65536)
+            request=store.reserve('prices',at,timedelta(0))
+            store.handoff(request,at)
+            store.response(request,200,at)
+            store._append('finish',at,requests=[request],operation='prices',outcome='success',
+                          next_due=at.isoformat(),hold=None,
+                          cache=dict(type='QLD',documents=[{'operation':'prices','body_sha256':root}]))
+            return body
+
+        for i in range(12):
+            cycle(i,NOW-timedelta(days=150-i))
+        legacy_bytes=sum(p.stat().st_size for p in store.path.rglob('*') if p.is_file())
+        store.activate_checkpoint()
+        store.authorise_retirement()
+        opens=[]
+        for round_number in range(3):
+            current=NOW+timedelta(days=round_number*100)
+            for offset in range(12):
+                body=cycle(12+round_number*12+offset,current+timedelta(minutes=offset))
+            at=current+timedelta(hours=1)
+            for _ in range(16):
+                if not store.maintain_checkpoint(at):
+                    break
+            state=store.state()
+            opens.append(len(state['events']))
+            self.assertEqual(len(list(store._journal_path().glob('checkpoint-*.json'))),2)
+            self.assertEqual(list(store.path.glob('body-*.bin')),[body])
+            self.assertFalse(list(store.path.rglob('e-*.json')))
+        total_bytes=sum(p.stat().st_size for root in (store.path,store._journal_path())
+                        for p in root.rglob('*') if p.is_file())
+        self.assertEqual(opens,[48,48,48])
+        self.assertLess(total_bytes,legacy_bytes//2)
+        self.assertEqual(store.state()['events'].tip,192)
 
     def test_corrupt_v2_head_never_falls_back_to_legacy(self):
         store = self.open('QLD',create=True)

@@ -14,6 +14,12 @@ def cache_roots(cache):
         documents = [*cache['references'], *cache['evidence'].values(), *cache['catalogues'].values()]
     elif kind == 'QLD':
         documents = cache['documents']
+    elif kind == 'VIC.Coherent.v1':
+        documents = [*cache['accepted'], *cache['pending']]
+        for item in cache.get('station_metadata', ()):
+            documents.extend({'body_sha256':item[key]} for key in ('body_sha256','brand_body_sha256'))
+        if cache.get('identity_namespace'):
+            documents.append({'body_sha256':cache['identity_namespace'].rsplit('.',1)[-1]})
     else:
         raise ValueError('routine_retirement_cache_unsupported')
     roots = {document['body_sha256'] for document in documents}
@@ -53,7 +59,7 @@ def seed_retirement(provider, state):
     """Build a durable queue from verified migration metadata once."""
     if provider not in ('NSW','QLD'):
         return None
-    plan={'queue':[], 'protected':[]}
+    plan={'queue':[], 'protected':[], 'identity':[]}
     prior=None
     for cycle in state['cycles']:
         if cycle.get('cache') is not None:
@@ -68,14 +74,30 @@ def publication(provider, plan, previous, outcome):
     if cache is None:
         return plan
     active=cache_roots(cache)
+    if provider=='VIC':
+        return dict(plan,queue=sorted(set(plan['queue'])-active))
     old=cache_roots(previous)
     protected=set(plan['protected'])
     if outcome.get('hold') or outcome['outcome'] not in ('success','partial_jurisdiction_retained'):
         protected.update(active | old)
+    identity=set(plan.get('identity',()))
     if provider=='QLD':
         for generation in (previous,cache):
             if generation:
-                protected.update(doc['body_sha256'] for doc in generation['documents']
+                identity.update(doc['body_sha256'] for doc in generation['documents']
                                  if doc.get('operation')=='stations')
-    queue=(set(plan['queue']) | (old-active))-protected-active
-    return dict(queue=sorted(queue),protected=sorted(protected))
+    queue=(set(plan['queue']) | (old-active))-protected-identity-active
+    return dict(plan,queue=sorted(queue),protected=sorted(protected),identity=sorted(identity))
+
+
+def release_identity_roots(plan,active,unresolved):
+    """Queue only inactive catalogue roots with no unresolved local reference."""
+    if unresolved is None:
+        return plan
+    identity=set(plan.get('identity',()))
+    released=identity-active-unresolved
+    if not released:
+        return plan
+    return dict(plan,identity=sorted(identity-released),
+                released_identity=sorted(set(plan.get('released_identity',()))|released),
+                queue=sorted(set(plan['queue'])|(released-set(plan['protected']))))

@@ -17,8 +17,13 @@ def compact_prefix(store, state, now):
     """
     if state['pending'] or state['hold']:
         return state
-    if store.provider=='VIC' and (store.path.parent/'VIC-replay').exists():
-        return state
+    if store.provider=='VIC':
+        replay=store.path.parent/'VIC-replay'
+        active=state['cache'] or {}
+        if (active.get('local_replay_base') is not None or
+                replay.exists() and (not state.get('closed_vic_validation') or
+                                     any(replay.glob('cache-*.json')))):
+            return state
     events = tuple(numbered_events(state))
     if not events:
         return state
@@ -99,12 +104,20 @@ def compact_prefix(store, state, now):
                   http_status_counts=dict(archive_status))
     retained_identity=state.get('identity_documents',[])
     if store.provider in ('QLD','WA'):
-        identity={doc['body_sha256']:doc for doc in retained_identity}
+        identity={(doc['operation'],doc['body_sha256']):doc for doc in retained_identity}
         for event in raw:
-            for doc in (event.get('cache') or {}).get('documents',[]):
+            cache=event.get('cache') or {}
+            if cache.get('type')=='WA.Operational.v1':
+                # The slot has no historical body at the journal root.
+                continue
+            for doc in cache.get('documents',[]):
                 if store.provider=='WA' or doc.get('operation')=='stations':
-                    identity[doc['body_sha256']]=doc
-        retained_identity=list(identity.values())
+                    identity[(doc['operation'],doc['body_sha256'])]=doc
+        retired=state.get('retirement') or {}
+        allowed=set(retired.get('identity',())) | set(retired.get('released_identity',()))
+        retained_identity=[doc for doc in identity.values()
+                           if store.provider!='QLD' or doc['body_sha256'] in allowed
+                           or (store.path/('body-'+doc['body_sha256']+'.bin')).is_file()]
     return dict(state,events=EventView(sequence_tip(state),tuple((i,v) for i,v in events if i>last)),
                 identity_documents=retained_identity,
                 cycles=state['cycles'][len(removed_cycles):],
