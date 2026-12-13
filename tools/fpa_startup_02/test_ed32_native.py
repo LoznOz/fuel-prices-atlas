@@ -1,7 +1,10 @@
 """Native Linux and Home Assistant executor verification for routine journal v2."""
 import asyncio
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+import os
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
@@ -14,8 +17,29 @@ pytestmark = pytest.mark.skipif(not sys.platform.startswith('linux'), reason='re
 NOW = datetime(2026, 12, 12, tzinfo=UTC)
 
 
+@contextmanager
+def private_fixture_parent():
+    """Use the established ephemeral CI parent without changing host ACLs."""
+    if os.environ.get('GITHUB_ACTIONS') != 'true':
+        yield Path.home()
+        return
+    helper = Path(__file__).resolve().parents[1] / 'startup04_ci' / 'ci_home.py'
+    parent = Path(subprocess.check_output(
+        ['sudo', '-n', sys.executable, '-I', '-B', str(helper),
+         str(os.getuid()), str(os.getgid())], text=True).strip())
+    if (parent.parent != Path('/var/lib') or not parent.name.startswith('fpa-startup04-')
+            or parent.is_symlink() or parent.resolve() != parent
+            or parent.stat().st_uid != os.getuid()):
+        raise RuntimeError('unexpected native fixture parent')
+    try:
+        yield parent
+    finally:
+        (parent / 'foreign-owner').rmdir()
+        parent.rmdir()
+
+
 def test_native_v2_keeps_bounded_generations_and_restores_exact_accounting():
-    with TemporaryDirectory(prefix='fpa-ed32-',dir=Path.home()) as temporary:
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-ed32-',dir=parent) as temporary:
         path=Path(temporary)/'QLD'
         def open_store(**kwargs):
             return routine_storage.Store(path,'QLD','fixture-account','fixture-connection',1000,**kwargs)
@@ -79,5 +103,5 @@ def test_post_ready_maintenance_uses_native_ha_executor():
             await hass.async_add_executor_job(store.close)
             await hass.async_stop(force=True)
 
-    with TemporaryDirectory(prefix='fpa-ed32-ha-',dir=Path.home()) as temporary:
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-ed32-ha-',dir=parent) as temporary:
         asyncio.run(scenario(Path(temporary)))

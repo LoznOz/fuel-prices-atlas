@@ -1,5 +1,15 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## ED-32 native fixture placement — 13 December 2026
+
+Impact: native Linux test fixture placement only; product storage, ACL checks,
+provider requests and accounting are unchanged. Hosted run 49107392995 failed
+two ED-32 tests with `private_posix_acl_rejected` beneath the runner home; 1,348
+other tests and 21 subtests passed. Existing native UI evidence records inherited
+ACLs under runner home and uses an approved fresh private `/var/lib` fixture.
+Use the existing CI fixture provisioning routine, preserving real hardened storage
+checks. Verify the two tests on native Linux and repeat the affected full run.
+
 ## FPA-DOCS-01 — editorial continuation
 
 Impact: public configuration, entity and provider guidance removes historical
