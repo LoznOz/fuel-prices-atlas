@@ -1,11 +1,16 @@
 # Changelog
 
+## Unreleased — v0.2.0b6.dev1 candidate
+
+- Give the next local acceptance candidate a distinct development version.
+
 ## Unreleased — ED-32 storage development
 
 - Exercise checkpoint restoration across an isolated synthetic Core restart.
 - Place native Linux storage tests in a fresh private runner fixture, preserving ACL checks.
 - Clarify where existing users can find upgrade and sensor-transition guidance.
 - Remove obsolete development-build labels from configuration, entity and source guidance while retaining applicable safeguards.
+- Clarify search limitations and remove installation-specific incident history from general support guidance.
 - Add a development-only migration entry point for the routine journal. It preserves
   legacy records, verifies the new state before switching authority and fences old
   readers after cutover.

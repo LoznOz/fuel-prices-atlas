@@ -1,5 +1,12 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## Development candidate identity
+
+Impact: change only the local candidate's manifest, build metadata and matching
+frontend asset identifiers to `v0.2.0b6.dev1`, distinguishing it from published
+v0.2.0b5. Verify version consistency, startup, UI cache identity and the complete
+applicable release suite. This does not publish, tag or authorise production use.
+
 ## ED-32 synthetic Core restart — verification scope
 
 Before release, exercise the real isolated Home Assistant restart with a
@@ -27,7 +34,7 @@ retain the failure until the corrected source completes native verification.
 
 ## FPA-DOCS-01 — editorial continuation
 
-Impact: public configuration, entity and provider guidance removes historical
+Impact: public configuration, entity, search, support and provider guidance removes historical
 development-build labels while retaining operational behavior and provider
 conditions. Documentation-only verification covers changed paragraphs, local
 links and the Git diff; no acquisition, storage or lifecycle behavior changes.

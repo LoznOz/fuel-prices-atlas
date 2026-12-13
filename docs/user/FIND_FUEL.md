@@ -80,13 +80,10 @@ start collapsed. Mandatory result notices remain visible in their result
 collection, including when Help is closed. Identical notices from the same
 source appear once per displayed collection with their source link.
 
-The current candidate retains independent synthetic calculation regression evidence.
-The 100-case reference suite compares identities, exact prices, distances,
-eligibility, geography and both ranking modes across 131 comparisons. It does
-not establish complete government responses, actual pump prices, availability,
-surveyed coordinates or superior accuracy over other services. NSW/ACT admission
-can still reject a structurally valid response when previous pairs disappear.
-Physical-device and live acceptance require separate operator-controlled testing.
+Results depend on the provider data available to your installation. They do not
+confirm actual pump prices, availability, surveyed coordinates or complete
+provider coverage. NSW/ACT admission can reject a response when previously
+observed station and fuel pairs disappear.
 
 [Configuration](CONFIGURATION.md) explains HA Home compatibility, Saved places
 and device isolation. [Area price monitors](ENTITIES.md) keep independent fixed
