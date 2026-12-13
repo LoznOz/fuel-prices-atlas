@@ -35,7 +35,9 @@ def private_fixture_parent():
         yield parent
     finally:
         (parent / 'foreign-owner').rmdir()
-        parent.rmdir()
+        # The runner owns the fixture, but /var/lib is root-owned. Remove only
+        # the validated, empty fixture through rmdir, never a recursive delete.
+        subprocess.run(['sudo', '-n', 'rmdir', '--', str(parent)], check=True)
 
 
 def test_native_v2_keeps_bounded_generations_and_restores_exact_accounting():

@@ -9,6 +9,10 @@ other tests and 21 subtests passed. Existing native UI evidence records inherite
 ACLs under runner home and uses an approved fresh private `/var/lib` fixture.
 Use the existing CI fixture provisioning routine, preserving real hardened storage
 checks. Verify the two tests on native Linux and repeat the affected full run.
+Run 49108106197 reached the fixture cleanup after both tests' assertions but
+failed because the runner cannot remove an entry from root-owned `/var/lib`.
+Use non-recursive privileged `rmdir` solely for the validated empty test leaf;
+retain the failure until the corrected source completes native verification.
 
 ## FPA-DOCS-01 — editorial continuation
 
