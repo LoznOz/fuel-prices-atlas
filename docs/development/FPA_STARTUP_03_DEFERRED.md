@@ -1,5 +1,13 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## ED-32 synthetic Core restart — verification scope
+
+Before release, exercise the real isolated Home Assistant restart with a
+checkpoint migrated while that synthetic Core is stopped. Preserve the existing
+private-store validation, exact accounting and sensor identity checks. This is
+test-fixture work only; no runtime activation, provider access or live migration.
+Run both native browser lanes and affected runtime checks with source receipts.
+
 ## ED-32 native fixture placement — 13 December 2026
 
 Impact: native Linux test fixture placement only; product storage, ACL checks,

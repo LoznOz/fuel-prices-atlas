@@ -2,6 +2,7 @@
 
 ## Unreleased — ED-32 storage development
 
+- Exercise checkpoint restoration across an isolated synthetic Core restart.
 - Place native Linux storage tests in a fresh private runner fixture, preserving ACL checks.
 - Clarify where existing users can find upgrade and sensor-transition guidance.
 - Remove obsolete development-build labels from configuration, entity and source guidance while retaining applicable safeguards.

@@ -442,6 +442,11 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
      const timer=setTimeout(()=>reject(Error('Synthetic Core did not stop')),30000);
      worker.once('exit',()=>{clearTimeout(timer);resolve();});worker.kill('SIGINT');
     });
+    // Migrate only this stopped, descriptor-validated synthetic installation.
+    // The following real Core restart must restore the resulting v2 journal.
+    const migration=spawnSync(python,['-X','utf8','-B',path.join(__dirname,'migrate_synthetic_journal.py'),descriptor],
+     {cwd:source,encoding:'utf8',timeout:60000});
+    assert.equal(migration.status,0,'Synthetic journal migration failed: '+safeText(migration.stderr||''));
     workerError=null;
     worker=spawn(python,['-X','utf8','-B',helper,'serve',descriptor],{cwd:source,stdio:['ignore',log,log]});
     worker.once('error',error=>{workerError=error;});
