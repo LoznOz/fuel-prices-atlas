@@ -64,9 +64,8 @@ Requires **Home Assistant Core 2026.11.3 or later**. The current public beta is
    add FPA again. Confirm Marketplace shows the named beta as **Up-to-date**.
 
 Keep **Include pre-releases** enabled to receive future beta updates.
-For v0.2.0b4, [update earlier extrema sensor references](docs/releases/v0.2.0b4.md);
-earlier entities and Recorder history are retained.
 [Full installation, preserving upgrades and troubleshooting](docs/user/INSTALLATION.md)
+includes guidance for existing users updating older sensor references.
 
 The separate Python library is bundled with the integration. Users do not need
 access to its private repository or a separate library installation. Provider

@@ -1,5 +1,12 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## FPA-DOCS-01 — editorial continuation
+
+Impact: public configuration, entity and provider guidance removes historical
+development-build labels while retaining operational behavior and provider
+conditions. Documentation-only verification covers changed paragraphs, local
+links and the Git diff; no acquisition, storage or lifecycle behavior changes.
+
 ## BETA onboarding acceptance — 12 December 2026
 
 Run 48908027783 passed Contribution for head

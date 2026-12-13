@@ -152,7 +152,7 @@ acquisition and preserves the journal and eligible cache.
 
 ## Home, Saved places and temporary origins
 
-Home is Home Assistant Home. Edit it through HA's Home settings. On upgrade, a different legacy FPA Home is preserved once as **Previous FPA Home**, a native Saved place; original consumer options are retained for dev47 rollback. Old browser Home selections can follow that preserved point, avoiding a silent search move. Choose **Home** in Locations to search from HA Home.
+Home is Home Assistant Home. Edit it through HA's Home settings. On upgrade, a different legacy FPA Home is preserved once as **Previous FPA Home**, a native Saved place. Old browser Home selections can follow that preserved point, avoiding a silent search move. Choose **Home** in Locations to search from HA Home.
 
 Locations identifies the active search origin. Open **Choose on map**, pan or zoom in the Home Assistant map, select a pin and
 choose **Use this location**. The point lasts for this panel session and leaves
@@ -178,7 +178,7 @@ History defaults to 28 days; 90 is optional. Only meaningful observed price/clas
 
 ## Routine updates
 
-The Dev54 correction retained in Dev59 supports a local replay of a verified older
+FPA supports a local replay of a verified older
 station-join rejection. It preserves the existing review, enablement and
 rolling ceiling. No change to settings or manual resume is required for the
 local replay. Check the active hold before approving further downloads.
@@ -205,8 +205,7 @@ open its native HA options. OFF, validation, saved prices and provider
 restrictions are separate states. NSW/ACT/TAS share one acquisition and
 accounting source.
 
-Dev60+cpu1 makes OneGov hub disable/unload enforce the same active-entry boundary
-as QLD and VIC. A disabled or unloaded connection cannot start OAuth or acquisition,
+A disabled or unloaded OneGov connection cannot start OAuth or acquisition,
 and late work cannot replace consumer results. Pending/charged work keeps its
 accounting and recovery evidence. Re-enable retains the same saved connection,
 options and identities; eligible use still requires current permission, expiry,
@@ -220,13 +219,12 @@ Disabling the owner/search hub stops its consumers and routine owner timer witho
 deleting configuration. Explicit UI statistics previews remain usable with native
 statistics sensors OFF. See the separate controls assessment.
 
-Dev51 and Dev52 reconcile a single unfinished VIC routine GET when the existing
+FPA can reconcile a single unfinished VIC routine GET when the existing
 acquisition gates permit it. The manual review control remains for genuine
-holds that have been investigated. Keep VIC off during installation. Use the
-VIC acceptance procedure
-to cap an authorised test at one new reservation.
+holds that have been investigated. Keep VIC off during installation. For an
+authorised acceptance test, follow the applicable VIC procedure and its request limit.
 
-On Dev52, saving unchanged Routine updates options keeps the existing store and
+Saving unchanged Routine updates options keeps the existing store and
 schedule. A changed VIC setting waits for the current cycle to release its store
 before applying the new settings.
 

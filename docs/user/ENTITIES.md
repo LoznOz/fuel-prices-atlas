@@ -49,7 +49,7 @@ QLD's pre-handoff recovery keeps the original cached data and timestamps.
 After a successful, authorised refresh, sensors can use the newly accepted
 cache under the existing eligibility rules.
 
-In the Dev54 correction retained in Dev59, a locally replayed observation retains its
+A locally replayed observation retains its
 original acquisition timestamp and delayed classification. An excluded row
 cannot supply a price to a monitor or Find Fuel.
 
@@ -64,10 +64,10 @@ Each of up to five station-and-fuel favourites exposes one Price sensor. Missing
 
 Favourites use the provider, source domain, station and canonical fuel. Changing
 a Favourite name or retention keeps its sensor ID. Removing a Favourite
-removes its active history and sensor after confirmation. When Dev58 encounters
+removes its active history and sensor after confirmation. When FPA encounters
 legacy duplicate native fuel codes for one combination, it keeps the first
 saved ID and archives the other records and samples. Existing alias sensors
-follow the retained Favourite in Dev58 while it remains active.
+follow the retained Favourite while it remains active.
 
 Example Lovelace card (replace IDs with those in your HA registry):
 
