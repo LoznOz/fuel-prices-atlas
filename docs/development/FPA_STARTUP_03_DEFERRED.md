@@ -7,6 +7,9 @@ checkpoint migrated while that synthetic Core is stopped. Preserve the existing
 private-store validation, exact accounting and sensor identity checks. This is
 test-fixture work only; no runtime activation, provider access or live migration.
 Run both native browser lanes and affected runtime checks with source receipts.
+Run 49110583173 correctly failed both browser lanes: the new test helper assumed
+v1 event lists exposed the v2 `.tip` attribute. Reuse the existing sequence-tip
+adapter for both representations and repeat the affected verification.
 
 ## ED-32 native fixture placement — 13 December 2026
 

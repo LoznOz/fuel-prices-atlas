@@ -18,15 +18,16 @@ def main(path):
     sys.path.insert(0, str(config))
     sys.path.insert(0, str(config / 'custom_components' / 'fuel_prices_atlas' / '_vendor'))
     from custom_components.fuel_prices_atlas.routine_journal import ACTIVE
+    from custom_components.fuel_prices_atlas.routine_sequence import sequence_tip
     from custom_components.fuel_prices_atlas.routine_storage import Store
 
     store = Store(journal, 'QLD', origin['account'], origin['connection'], origin['ceiling'])
     try:
-        before = store.state()['events'].tip
+        before = sequence_tip(store.state())
         charges = store.charges()
         store.activate_checkpoint()
         if (not (store._journal_path() / ACTIVE).is_file()
-                or store.state()['events'].tip != before or store.charges() != charges):
+                or sequence_tip(store.state()) != before or store.charges() != charges):
             raise ValueError('Synthetic checkpoint changed accounting')
     finally:
         store.close()
