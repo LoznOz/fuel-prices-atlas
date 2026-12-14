@@ -1,5 +1,27 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## Verification compatibility — 14 December 2026
+
+Impact: offline test isolation and source-bound verification evidence; no product
+runtime or provider behaviour changes. The UI Review Git-discovery test cleared
+and restored the complete process environment. On Windows this removed inherited
+empty Git configuration values from later child processes, causing unrelated
+synthetic Git tests to fail. Limit the test override to an isolated environment
+mapping. The original failure was reproduced with the UI test followed by the
+Git test; both affected Git tests pass after the correction. Complete applicable
+suite and native acceptance remain required. Workflow evidence retention and
+approval remain open; a hosted aggregate pass is not a G-01–G-06 acceptance.
+
+The proposed targeted-native acceptance scope reuses the isolated STARTUP-04
+runner and adds a reviewed export of JUnit outcomes, approved collection and
+source-relative import observations. Raw runner paths and test output remain in
+the isolated run. The export checks the source fingerprint, enrolled collection
+and fixture profile, actual imported bytes and complete passing outcomes; local
+rebinding independently checks source bytes again. The proposed workflow is not
+activated or verified on GitHub. Review the exact workflow and guard changes,
+synthetic node identifiers and artifact privacy before any activation; do not
+infer native or packaging acceptance from the local proposal tests.
+
 ## Development candidate identity
 
 Impact: change only the local candidate's manifest, build metadata and matching

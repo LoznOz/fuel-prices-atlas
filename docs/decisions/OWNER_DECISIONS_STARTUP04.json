@@ -125,6 +125,30 @@
         "external_distribution",
         "remote_governance_changes"
       ]
+    },
+    "CANDIDATE-B6-OWNER-CONDITIONAL-PACKAGE-20261214": {
+      "actions": [
+        "create_installation_package",
+        "verify_contents_provenance_checksum",
+        "deliver_fpa_dev_zip",
+        "installation_rollback_instructions"
+      ],
+      "source": "Owner instruction FPA \u2014 Owner approval to resolve verification and packaging compatibility, 14 December 2026",
+      "conditions": [
+        "all_G01_through_G06",
+        "source_bound_native_acceptance",
+        "approved_workflow_and_guard_activation",
+        "exact_ZIP_review_activation"
+      ],
+      "version": "0.2.0b6.dev1",
+      "code_sha256": "023096ec6f8dfe7f109f8829dca359e8748d95587abba8ff83c8f9d07f72c027",
+      "held": [
+        "production_installation",
+        "provider_requests",
+        "main_integration",
+        "marketplace_publication",
+        "public_release"
+      ]
     }
   },
   "held": [

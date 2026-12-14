@@ -3,6 +3,10 @@
 ## Unreleased — v0.2.0b6.dev1 candidate
 
 - Give the next local acceptance candidate a distinct development version.
+- Isolate the UI Review Git-discovery test from the Windows process environment,
+  preventing it from disrupting subsequent synthetic Git tests.
+- Prepare a guarded native-acceptance option and portable synthetic test receipts
+  for review; activation and source-bound packaging acceptance remain pending.
 
 ## Unreleased — ED-32 storage development
 

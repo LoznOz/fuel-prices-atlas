@@ -450,7 +450,11 @@ class ReviewTest(unittest.TestCase):
     def test_pythonw_git_discovery_without_path(self):
         program_files=self.path/'program-files';executable=program_files/'Git/cmd/git.exe'
         executable.parent.mkdir(parents=True);executable.write_bytes(b'synthetic executable placeholder')
-        with patch.dict(review.os.environ, {'ProgramFiles':str(program_files),'FPA_REVIEW_GIT':''}),patch.object(review.shutil,'which',return_value=None):
+        # Do not clear and repopulate the real process environment: on Windows
+        # restoring an empty value removes it from the environment inherited by
+        # later child processes, including Git's numbered configuration values.
+        environment={**review.os.environ,'ProgramFiles':str(program_files),'FPA_REVIEW_GIT':''}
+        with patch.object(review.os, 'environ', environment),patch.object(review.shutil,'which',return_value=None):
             self.assertEqual(review.git_executable(),str(executable))
 
 

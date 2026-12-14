@@ -77,6 +77,26 @@ def test_targeted_workflow_preflight_and_name():
         assert shell_status(run, {**values, **invalid}) != 0
 
 
+def test_acceptance_dispatch_restricts_source_and_uploads_only_reviewed_evidence():
+    parsed = workflow('targeted-native.yml')
+    assert parsed['permissions'] == {'contents': 'read'}
+    job = parsed['jobs']['acceptance']
+    assert job['if'] == "inputs.scope == 'acceptance'"
+    run = job['steps'][0]['run']
+    good = dict(GITHUB_REPOSITORY_ID='1481403530', GITHUB_REF='refs/heads/codex/test',
+                GITHUB_SHA='a' * 40, SOURCE='a' * 40)
+    assert shell_status(run, good) == 0
+    for bad in (dict(GITHUB_REPOSITORY_ID='1'), dict(GITHUB_REF='refs/pull/1/merge'),
+                dict(GITHUB_REF='refs/heads/main'), dict(SOURCE='b' * 40), dict(SOURCE='x')):
+        assert shell_status(run, {**good, **bad}) != 0
+    checkout = next(s for s in job['steps'] if s.get('uses', '').startswith('actions/checkout@'))
+    assert checkout['with']['persist-credentials'] == 'false'
+    upload = next(s for s in job['steps'] if s.get('uses', '').startswith('actions/upload-artifact@'))
+    assert upload['with']['path'] == '${{ runner.temp }}/startup04-reviewed'
+    assert upload['with']['if-no-files-found'] == 'error'
+    assert all('startup04-native' not in s.get('with', {}).get('path', '') for s in job['steps'])
+
+
 def test_receipt_matches_source_and_does_not_export_fixture_path(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     sha = "a" * 40
