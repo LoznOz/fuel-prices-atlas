@@ -130,7 +130,6 @@ jobs:
       - name: Export fixed-schema native and approved synthetic receipts
         run: |
           python -I -B tools/startup04_ci/export_evidence.py --source "$RUNNER_TEMP/startup04-native" --destination "$RUNNER_TEMP/startup04-reviewed" --commit "$GITHUB_SHA"
-          python -X utf8 -B -m tools.startup04_ci.portable_receipts export --source "$RUNNER_TEMP/startup04-native" --root "$GITHUB_WORKSPACE" --destination "$RUNNER_TEMP/startup04-reviewed/portable" --role atlas
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: acceptance-evidence-${{ github.run_id }}-${{ github.run_attempt }}

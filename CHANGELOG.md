@@ -8,6 +8,8 @@
 - Prepare a guarded native-acceptance option and portable synthetic test receipts
   for review; activation and source-bound packaging acceptance remain pending.
 - Make the synthetic WA test helper import independent of the runner's Python path.
+- Prepare complementary full-suite and isolated native receipts for acceptance,
+  retaining native ED-32 coverage and the existing isolation guard.
 
 ## Unreleased — ED-32 storage development
 

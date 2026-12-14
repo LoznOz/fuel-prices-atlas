@@ -45,6 +45,17 @@ def test_workflow_jobs_are_independent_and_required_check_has_no_checkout():
         assert browser["env"]["FPA_UI_TEMP"] == "${{ runner.temp }}/ui-profile"
 
 
+def test_full_suite_receipt_export_is_limited_to_guarded_internal_branches():
+    job = workflow('contribution.yml')['jobs']['runtime']
+    upload = next(s for s in job['steps'] if s.get('with', {}).get('name', '').startswith('atlas-suite-evidence-'))
+    assert upload['if'] == "github.event.pull_request.head.repo.id == 1481403530 && startsWith(github.event.pull_request.head.ref, 'codex/')"
+    assert upload['with']['path'] == '${{ runner.temp }}/atlas-reviewed'
+    assert upload['with']['if-no-files-found'] == 'error'
+    commands = '\n'.join(s.get('run', '') for s in job['steps'])
+    assert 'FPA_GATE_OBSERVATIONS' in commands and '--junitxml "$RUNNER_TEMP/atlas.xml"' in commands
+    assert 'portable_receipts export --contribution' in commands
+
+
 def test_actual_gate_agrees_with_model_and_rejects_missing_impact():
     run = workflow("contribution.yml")["jobs"]["required"]["steps"][0]["run"]
     for scope, required in SCOPES.items():

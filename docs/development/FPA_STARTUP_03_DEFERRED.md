@@ -28,6 +28,29 @@ ordinary runner's extra search paths but absent from the isolated worker. Use
 its repository-qualified module name, retaining the isolated runner and all
 test coverage. The failed run is not acceptance evidence; rerun native checks.
 
+The second native run `49193018906` collected the suite but failed the native
+UI receipt test because it executes Node while the isolated verification guard
+permits only Python and Git subprocesses. The required test must not be marked
+as passed without running its actual assertions, and the existing guard must not
+be bypassed. The namespace also clears `GITHUB_ACTIONS`; the ED-32 fixture then
+uses the runner's existing private home without invoking sudo. Adjacent test
+subprocesses were inspected: the Node collector is the identified additional
+executable conflict. Hosted Contribution has separately exercised the collector,
+but its aggregate result does not replace the gate's native observations.
+
+FPA-GOV-01 / FPA-CI-EFFICIENCY-01: independently reproducible verification,
+consistent collection across supported environments, early downstream delivery
+dependency checks, and end-to-end development-to-installation integrity remain
+required. Remove unnecessary overlap without omitting required observations.
+Broader process simplification remains deferred until after candidate delivery.
+
+Implementation proposal: retain the complete Python/Node suite in Contribution
+with source-bound, sanitized per-test receipts for guarded internal branches;
+retain native Linux, ED-32 and Core lifecycle checks in the existing isolated
+runner. Both results are required; the library's independent native lane is
+unchanged. The protected workflows and exact guard allowlist still require their
+specific activation approval before either hosted result can be claimed.
+
 ## Development candidate identity
 
 Impact: change only the local candidate's manifest, build metadata and matching

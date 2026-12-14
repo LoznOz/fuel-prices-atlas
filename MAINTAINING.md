@@ -28,6 +28,16 @@ owner workstation, private evidence or AI tool is required. Set FPA_UI_TEMP to a
 fresh disposable directory; tests launch fresh headless profiles, never personal
 browser profiles. FPA_PLAYWRIGHT optionally selects a provisioned package.
 
+Acceptance combines independently source-bound results: Contribution executes
+the complete Atlas suite, including actual Node tests, and exports only reviewed
+synthetic collection, import and JUnit facts. The isolated native lane runs the
+Linux storage cases and actual Core lifecycle without broadening its subprocess
+or network guard; the library retains its separate full native lane. Inspect and
+enrol both receipts for the same applicable source fingerprints before G-01–G-06
+and packaging. A skipped case, an aggregate count or a different source is not
+a replacement for the required evidence. Fork contributions do not export the
+internal full-suite receipt. Physical HAOS acceptance remains separate.
+
 For exact-frontend interactive review of two retained installation ZIPs:
 
 ```text

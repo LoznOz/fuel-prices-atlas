@@ -6,34 +6,68 @@ import pytest
 
 from tools.engineering.gates import canonical, code_fingerprint, digest, fixture_fingerprint, junit_facts
 from tools.startup04_ci.portable_receipts import export, restore
+from tools.engineering.verify_local import coordinator_mirrors
 
 
-def sample(tmp_path):
+def sample(tmp_path, role='library'):
     root = tmp_path / 'source'
-    module = root / 'src/fuelpricesau/__init__.py'
+    base = 'src' if role == 'library' else 'custom_components/fuel_prices_atlas/_vendor'
+    module = root / base / 'fuelpricesau/__init__.py'
     module.parent.mkdir(parents=True)
     module.write_text('synthetic = True\n', encoding='utf-8')
     policy = root / 'engineering/policy.json'
     policy.parent.mkdir()
     nodes = ['tests/test_example.py::test_synthetic']
-    policy.write_text(json.dumps({'expected_collections': {'library': canonical(nodes)},
-        'expected_fixture_profiles': {'library': [fixture_fingerprint(root)]}}), encoding='utf-8')
+    policy.write_text(json.dumps({'expected_collections': {role: canonical(nodes)},
+        'expected_fixture_profiles': {role: [fixture_fingerprint(root)]}}), encoding='utf-8')
     code = code_fingerprint(root)
     source = tmp_path / 'private-runner'
-    obs = source / 'library-observations'
+    obs = source / (role + '-observations')
     obs.mkdir(parents=True)
     collection = {'code_sha256': code, 'fixture_sha256': fixture_fingerprint(root), 'nodes': nodes,
         'executed_nodes': nodes, 'subtest_nodes': [], 'deselected': 0, 'xfail': 0, 'xpass': 0, 'exitstatus': 0}
     (obs / 'collection.json').write_text(json.dumps(collection), encoding='utf-8')
     (obs / 'imports.json').write_text(json.dumps({'code_sha256': code, 'modules': [
         {'module': 'fuelpricesau', 'path': str(module), 'sha256': digest(module.read_bytes())}]}), encoding='utf-8')
-    (source / 'library.xml').write_text('<testsuite tests="1" failures="0" errors="0" skipped="0" hostname="PRIVATE">'
+    (source / (role + '.xml')).write_text('<testsuite tests="1" failures="0" errors="0" skipped="0" hostname="PRIVATE">'
         '<testcase classname="private.path" name="test_synthetic"><system-out>PRIVATE</system-out></testcase>'
         '</testsuite>', encoding='utf-8')
-    (source / 'native-review.json').write_text(json.dumps({'status': 'PASS', 'role': 'library', 'facts': [
+    (source / 'native-review.json').write_text(json.dumps({'status': 'PASS', 'role': role, 'facts': [
         {'code_sha256': code, 'collection_sha256': canonical(nodes), 'fixture_sha256': fixture_fingerprint(root)}],
-        'files': {'library.xml': digest((source / 'library.xml').read_bytes())}}), encoding='utf-8')
+        'files': {role + '.xml': digest((source / (role + '.xml')).read_bytes())}}), encoding='utf-8')
     return root, source, module
+
+
+def test_contribution_export_records_complete_atlas_without_native_claim(tmp_path):
+    root, source, module = sample(tmp_path, 'atlas')
+    (source / 'native-review.json').unlink()
+    portable, restored = tmp_path / 'portable', tmp_path / 'restored'
+    export(source, root, portable, 'atlas', contribution=True)
+    restore(portable, root, restored, 'atlas')
+    assert Path(json.loads((restored / 'imports.json').read_text())['modules'][0]['path']) == module
+    with pytest.raises(ValueError):
+        export(source, root, tmp_path / 'wrong-role', 'library', contribution=True)
+
+
+def test_coordinator_mirror_allows_only_reviewed_split():
+    atlas = (Path(__file__).resolve().parents[1] / 'startup04_ci/run_linux.py').read_text().splitlines()
+    library = atlas.copy()
+    comments = ["        # The complete Atlas suite, including its real Node checks, is recorded",
+                "        # by Contribution. This namespace remains dedicated to native cases and",
+                "        # Core lifecycle; its subprocess guard is not widened for Node."]
+    index = library.index(comments[0])
+    library[index:index + 3] = ["        child('atlas','pytest_worker.py',root,'atlas',out)",
+                                 "        facts.append(verified_suite(root,'atlas',out))"]
+    assert coordinator_mirrors(atlas, library)
+    library.append('unexpected change')
+    assert not coordinator_mirrors(atlas, library)
+
+
+def test_native_split_retains_ed32_cases_without_granting_node():
+    from tools.startup04_ci import native_cases, native_guard
+    assert callable(native_cases.test_native_v2_keeps_bounded_generations_and_restores_exact_accounting)
+    assert callable(native_cases.test_post_ready_maintenance_uses_native_ha_executor)
+    assert not native_guard.verification_process('subprocess.Popen', ('node',))
 
 
 def test_export_strips_private_details_and_rebinds_verified_source(tmp_path):
