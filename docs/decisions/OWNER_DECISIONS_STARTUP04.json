@@ -141,7 +141,7 @@
         "exact_ZIP_review_activation"
       ],
       "version": "0.2.0b6.dev1",
-      "code_sha256": "023096ec6f8dfe7f109f8829dca359e8748d95587abba8ff83c8f9d07f72c027",
+      "code_sha256": "e0eea7f9eed8e760b0808ffb8381c5e74bdd53dabeca721f31c5bc5d686ddeb4",
       "held": [
         "production_installation",
         "provider_requests",

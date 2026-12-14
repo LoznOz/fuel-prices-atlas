@@ -22,6 +22,12 @@ activated or verified on GitHub. Review the exact workflow and guard changes,
 synthetic node identifiers and artifact privacy before any activation; do not
 infer native or packaging acceptance from the local proposal tests.
 
+The first isolated native run `49192505733` failed collecting two WA test
+modules: their shared synthetic helper used a top-level import supported by the
+ordinary runner's extra search paths but absent from the isolated worker. Use
+its repository-qualified module name, retaining the isolated runner and all
+test coverage. The failed run is not acceptance evidence; rerun native checks.
+
 ## Development candidate identity
 
 Impact: change only the local candidate's manifest, build metadata and matching

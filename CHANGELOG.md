@@ -7,6 +7,7 @@
   preventing it from disrupting subsequent synthetic Git tests.
 - Prepare a guarded native-acceptance option and portable synthetic test receipts
   for review; activation and source-bound packaging acceptance remain pending.
+- Make the synthetic WA test helper import independent of the runner's Python path.
 
 ## Unreleased — ED-32 storage development
 

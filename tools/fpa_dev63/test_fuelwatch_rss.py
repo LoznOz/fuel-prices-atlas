@@ -7,7 +7,7 @@ import pytest
 from fuelpricesau.adapters import fuelwatch_wa
 from custom_components.fuel_prices_atlas import provider_snapshots as snapshots
 from custom_components.fuel_prices_atlas.provider_transport import AcquisitionError, Client, ORIGINS
-from synthetic_wa import item, rss
+from tools.visual_review.synthetic_wa import item, rss
 
 
 AFTER_PUBLICATION = datetime(2028, 2, 28, 6, 30, tzinfo=UTC)
