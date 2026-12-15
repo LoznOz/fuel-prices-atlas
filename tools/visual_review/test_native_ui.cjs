@@ -44,12 +44,14 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
   const resultPath=path.join(out,'native-'+engine+'-results.json');
   if(fs.existsSync(resultPath))fs.unlinkSync(resultPath);
   const all=[];
+  // Exercise the populated multi-provider upgrade first so a regression there
+  // fails before the longer desktop and phone journeys consume runner time.
+  if(engine==='chromium'&&journey==='all')
+   all.push(...await runNative({engine,out:path.join(out,'multi-desktop'),journey,deviceOnly:'desktop',multiOnly:true}));
   for(const device of ['desktop','phone']){
    const childOut=path.join(out,device);
    all.push(...await runNative({engine,out:childOut,journey,deviceOnly:device}));
   }
-  if(engine==='chromium'&&journey==='all')
-   all.push(...await runNative({engine,out:path.join(out,'multi-desktop'),journey,deviceOnly:'desktop',multiOnly:true}));
   const revision=spawnSync('git',['-C',source,'rev-parse','HEAD'],{encoding:'utf8'});
   assert.equal(revision.status,0,'Cannot determine native source revision');
   return collectNativeResults(out,engine,journey,revision.stdout.trim());
@@ -240,6 +242,7 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
      await waitFor(async()=>{const state=await pollStatus();return state?.native_dialogs?.status==='ready'&&state;},
       'multi-provider synthetic Core restarted',180000);
      await page.reload();
+     await page.waitForFunction(()=>document.querySelector('home-assistant')?.hass?.callWS, null, {timeout:120000});
      await waitFor(async()=>{const v=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});return v.length===3&&v.every(e=>e.state==='loaded');},'restarted provider entries loaded');
      await verifyPanelAndDiagnostics(['QLD — Fuel Price Reporting','Western Australia — FuelWatch RSS Connection']);
      results.push({device,journey:'populated multi-provider restart: real panel and both native diagnostics',outcome:'PASS'});
