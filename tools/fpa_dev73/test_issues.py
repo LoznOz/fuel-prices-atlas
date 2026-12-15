@@ -163,6 +163,10 @@ async def test_shared_connection_identity_and_regional_legacy_clearance(instance
         pn.async_create(hass,'Unrelated notification',notification_id='unrelated')
         for p in ('ACT','TAS'):
             pn.async_create(hass,'Old regional notification',notification_id='fpa_issue_'+p+':uncertain_request')
+        # HA dispatches observer callbacks asynchronously. Establish the
+        # starting notification state before testing its removal.
+        await hass.async_block_till_done()
+        assert set(current)=={'unrelated','fpa_issue_ACT:uncertain_request','fpa_issue_TAS:uncertain_request'}
         manager=issues.Issues(hass)
         for provider in ('TAS','NSW','ACT'):
             await manager.update(provider,uncertain(active=False))
@@ -185,6 +189,8 @@ async def test_matching_regional_acknowledgment_survives_canonical_reload(instan
         await manager.store.async_save({'preferences':manager.preferences,
             'decisions':{'TAS:uncertain_request':{'action':'dismiss','until':None}}})
         pn.async_create(hass,'Legacy',notification_id='fpa_issue_TAS:uncertain_request')
+        await hass.async_block_till_done()
+        assert set(current)=={'fpa_issue_TAS:uncertain_request'}
         await manager.update('NSW',uncertain(active=False))
         await hass.async_block_till_done()
         assert manager.decisions=={'NSW:uncertain_request':{'action':'dismiss','until':None}}

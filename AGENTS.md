@@ -50,3 +50,17 @@ the user's own authorised Home Assistant installation.
 Begin each pull request description with a plain-English, user-facing paragraph
 explaining the problem, resulting behaviour and benefit. Technical details and
 verification evidence follow separately; see CONTRIBUTING.md.
+
+Whenever an authorised task remains incomplete when control returns to the
+owner, provide a concise Incomplete Execution Statement: original objective,
+outstanding work, precise stopping condition and evidence, recovery attempted,
+why delegated authority could not resolve it, preventability and the exact next
+action. Classify the primary cause accurately, acknowledge uncertainty and record
+the interruption and later-established cause in the existing engineering
+register. Classify as mandatory owner approval; material decision outside
+delegated authority; external dependency or service failure; usage, execution
+or platform limitation; unresolved technical blocker after reasonable recovery;
+avoidable planning, implementation or verification deficiency; failure to retain
+or follow an instruction or SOP; or cause unknown. Ordinary correctable defects
+are not blockers. Reassess recurring interruptions and continue all reasonable
+authorised work before stopping.

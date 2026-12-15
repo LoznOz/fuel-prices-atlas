@@ -1489,6 +1489,65 @@ previous automated suite and simulated UI review did not control this lock
 interleaving or exercise both actual paths on a populated installation. Full
 causal attribution of the physical incident remains open pending acceptance.
 
+Strategic restore review: the durable VIC and NT cache records retain source
+bytes, envelopes and compliance receipts; VIC re-runs admission to reconstruct
+its in-memory canonical snapshot. NSW stores a reference checkpoint and original
+bytes and rebuilds its dataset to verify lineage. A previously admitted complete
+canonical generation is therefore not presently available as a durable object to
+load directly. Some checks protect source lineage, current rights, identity and
+recovery; repeated full preparation is not thereby proven necessary. Evaluate
+a versioned, source- and policy-bound derived generation with integrity checks,
+safe fallback and current-rights re-evaluation before proposing a change.
+
+ED-32 verifies a checkpoint and at most 256 tail events, but its projection may
+still contain retained historical events. Compaction is deliberately held for
+unresolved recovery, holds or live VIC replay dependencies and otherwise preserves
+required accounting and identity evidence. Legacy restore still scans the
+legacy chain; checkpoint activation is an explicit operation, not automatic
+startup migration. The physical NSW worker sample shows the legacy scan during
+that startup. Existing checkpoint maintenance is post-readiness. Runtime setup currently
+awaits sequential provider restoration before registering the panel. Explore
+lazy historical loading and staged readiness only with explicit lifecycle,
+fail-closed, freshness, identity, monitoring and provider-accounting guarantees;
+no architecture change or weakening of these safeguards is implied here.
+
+Verification efficiency: the native browser harness waits on observed states,
+not a fixed acquisition delay, but currently supplies 1,024 synthetic QLD
+stations to every journey. Acquisition and user-flow scenarios exercise real
+accounting and setup, while the multi-provider panel/diagnostic regression needs
+a populated restart. A validated isolated stored fixture could establish that
+second state independently; smaller data could suffice for other journeys if
+their coverage is preserved. No timing breakdown yet establishes acquisition as
+the dominant cost. The high-risk multi-provider journey now runs first. Defer
+fixture restructuring until after delivery; changing the shared Python harness
+would invalidate source-bound native evidence and require re-verification.
+
+Further strategic assessment: this performance issue was already identified in
+the retained 7 December b5 assessment above, including repeated NT preparation,
+VIC validation, serial provider readiness and deferred staged startup. The prior
+assessment did not establish or adopt a directly restorable durable canonical
+generation. The reason that alternative was not previously selected is not
+established by the reviewed records; avoid treating a deferred recommendation as
+completed work or inventing a rationale.
+
+The earlier b5 physical sample recorded routine restore 96.018 s, VIC 45.861 s
+and FuelCheck 23.881 s; the current dev1 sample recorded 96.441 s, VIC load
+48.850 s and NSW preparation 23.935 s. These are uncontrolled physical samples,
+not a controlled regression measurement. Matching synthetic legacy stores in a
+warm Windows fixture took 11.196 s on b5 and 9.962 s on the candidate; after
+explicit synthetic checkpoint migration the candidate took 7.895 s and read no
+legacy event files (versus 9,003 in the b5 fixture). Private I/O was a disposable
+test seam, and neither physical disk behavior nor migration cost was measured.
+ED-32 therefore demonstrates its bounded-tail/accounting design in the tested
+scope, not a verified improvement to total installed startup or canonical rebuild.
+
+QLD and WA also reconstruct snapshots from retained documents, and NT rebuilds
+accepted and pending cohorts. Apply the proposed operational/source-data
+separation across all providers; evaluate compatible generation integrity,
+fallback, corruption, policy changes, identities, provenance, atomic publication
+and recovery before any architectural implementation. Record readiness and
+verification-preparation costs separately from the behavior being verified.
+
 
 ### FPA-ARCH-01 closure — owner acceptance, 6 December 2026
 

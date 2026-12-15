@@ -47,6 +47,37 @@ to remain as a compact outcome. QLD historical catalogues can be retired once
 the committed local registry no longer needs them. Physical Home Assistant
 acceptance remains separate.
 
+### Operational-data restoration: assessed direction
+
+The owner prefers processing once and durably restoring a compatible,
+integrity-verified canonical operational generation, while keeping source
+evidence, provenance and accounting independently authoritative. This is an
+architectural direction for assessment, not a new storage format or permission
+to migrate. Apply it to every provider. A future design must bind any derived
+generation to its exact sources, schema, processing and identity policy; verify
+integrity and current rights/freshness; publish atomically; retain recovery and
+accounting evidence; and rebuild or fail closed on incompatibility or corruption.
+Do not treat a persisted trust assertion as a substitute for these safeguards.
+
+Current restored data is reconstructed from retained originals: FuelCheck
+NSW/ACT/TAS rebuilds datasets from reference-bound bodies; QLD builds from
+verified documents; VIC re-admits accepted documents; NT rebuilds its accepted
+and pending cohorts; WA decodes its two-slot documents and builds a snapshot.
+The full provider restore is currently awaited before panel registration. Exact
+requirements differ by provider; evaluate lazy historical material and staged
+readiness without presenting unavailable data as missing or triggering recovery.
+
+ED-32 supplies verified journal checkpoints and a bounded subsequent tail, not a
+persisted canonical price generation. Checkpoint projections can retain history
+for accounting, recovery and identity, so the tail limit is not a blanket bound
+on all restore work. Legacy stores still scan until explicit authorised migration.
+Existing b5 physical startup measurements and later candidate measurements show
+similar slow VIC/FuelCheck restore; matched synthetic comparisons and limitations
+are recorded in the [engineering register](FPA_STARTUP_03_DEFERRED.md). Evaluate
+benefits on representative stores and the target HAOS before claiming a startup
+improvement. Physical acceptance and any architectural implementation retain
+their separate gates.
+
 ## Provider-neutral boundaries
 
 ### Permanent architectural conformance — FPA-ARCH-01
