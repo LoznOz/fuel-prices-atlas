@@ -173,6 +173,30 @@
         "marketplace_publication",
         "public_release"
       ]
+    },
+    "B6-DEV2-OWNER-CONDITIONAL-PACKAGE-057B5DE": {
+      "actions": [
+        "create_installation_package",
+        "verify_contents_provenance_checksum",
+        "deliver_fpa_dev_zip",
+        "installation_rollback_instructions"
+      ],
+      "source": "Owner physical acceptance failure correction, subsequent strategic review and corrected uniquely versioned ZIP instructions, 15 December 2026",
+      "conditions": [
+        "all_G01_through_G06",
+        "source_bound_native_acceptance",
+        "representative_upgrade_and_diagnostics_verification",
+        "exact_ZIP_review_activation"
+      ],
+      "version": "v0.2.0b6.dev2",
+      "code_sha256": "688316059d6b6a7e1a38210e3bd7ab02671c3276cb5cd06a711441fc5f914e28",
+      "held": [
+        "production_installation",
+        "provider_requests",
+        "main_integration",
+        "marketplace_publication",
+        "public_release"
+      ]
     }
   },
   "held": [
