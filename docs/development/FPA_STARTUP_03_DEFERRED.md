@@ -1,5 +1,43 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## Physical acceptance blocker — v0.2.0b6.dev1, 15 December 2026
+
+Impact under investigation: existing-installation panel startup and local
+catalogue HTTP response, populated-store restoration and monitor initialisation.
+The owner reports the panel remained on “Loading FPA settings” hours after
+setup. The supplied startup log records completed component and entry setup,
+including 96.44 seconds in routine restoration (VIC load 48.85 seconds and NSW
+prepare 23.94 seconds); it does not establish a deadlock or show a catalogue
+request outcome. The actual panel uses authenticated HTTP for its initial
+catalogue, not an FPA WebSocket command. Establish the specific failure before
+changing runtime. Compare the published b5 baseline and a populated synthetic
+upgrade; preserve credentials, stored data, identities and request safeguards.
+Verification must cover real Core plus the actual panel and pending/error paths,
+not solely the UI Review's mocked catalogue. No physical installation, provider
+request or operational data modification is authorised by this investigation.
+
+The owner confirmed the catalog POST remained pending and native diagnostics
+also failed to download. A controlled concurrency witness reproduces the actual
+row-cache/routine-lock inversion with configured WA and VIC in the candidate;
+the same witness does not reproduce it against b5. Candidate WA status added a
+routine-lock acquisition to compliance evaluation while the row-cache lock was
+held; the status broker can hold those locks in reverse order. This is a
+confirmed code-level deadlock consistent with both symptoms, although no live
+thread dump was available to prove that exact interleaving on the owner's HAOS.
+Resolve compliance before taking the row lock and retain the decisions in the
+generation key. A bounded initial-catalog warning prevents an indefinite loading
+message without automatic duplicate requests. Physical verification remains open.
+The deterministic witness exercises the candidate's actual WA status and row
+construction: it reproduced the opposite lock order in dev1 but not b5; the
+corrected order completes both catalog and native diagnostic paths. A separate
+synthetic upgrade using stores authored by b5 restored 8,192 observations each
+for NSW and TAS, 2,048 VIC and 500 NT rows and returned HTTP 200 from the actual
+catalog handler. It did not reproduce the owner's hang and did not include a WA
+store, so it cannot substitute for physical acceptance. In single synthetic
+large-workload samples, b5 and dev1 routine restore were 18.45s and 10.16s;
+these Windows warm-cache measurements do not establish HAOS performance or
+explain the observed 96.44s physical restore.
+
 ## Verification compatibility — 14 December 2026
 
 Impact: offline test isolation and source-bound verification evidence; no product

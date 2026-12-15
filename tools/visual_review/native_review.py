@@ -380,7 +380,7 @@ async def boot(value):
         'longitude': 153.56, 'elevation': 0, 'unit_system': 'metric', 'time_zone': 'Australia/Sydney',
         'country': 'AU', 'auth_providers': [{'type':'homeassistant'}]},
         'http': {'server_host':'127.0.0.1', 'server_port':value['port'], 'use_x_frame_options':False},
-        'frontend': {}, 'config': {}, 'fuel_prices_atlas': {}}
+        'frontend': {}, 'config': {}, 'diagnostics': {}, 'fuel_prices_atlas': {}}
     # Confirm only this owned installation's explicit HTTP settings using Core's
     # native store API. A previous unconfirmed YAML migration otherwise falls
     # back to port 8123 on restart, which isolation correctly refuses.
@@ -494,7 +494,8 @@ async def boot(value):
     # this isolated worker. Other providers remain blocked by socket isolation.
     from custom_components.fuel_prices_atlas.routine_policy import KEY as ROUTINE_KEY
     from synthetic_qld import SyntheticQLDSession
-    synthetic_qld = SyntheticQLDSession()
+    # Exercise restart and diagnostics with a populated, fully synthetic store.
+    synthetic_qld = SyntheticQLDSession(station_count=1024)
     from synthetic_wa import SyntheticWAFeed
     synthetic_wa = SyntheticWAFeed()
     routine = hass.data[ROUTINE_KEY]

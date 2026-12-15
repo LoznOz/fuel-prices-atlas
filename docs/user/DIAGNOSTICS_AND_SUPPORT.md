@@ -1,5 +1,9 @@
 # Diagnostics and support
 
+If the FPA interface reports that settings are taking too long, check Home
+Assistant's integration status and reload the page. The message does not start
+a provider request or automatically repeat the pending local request.
+
 Open **Settings → Diagnostics & support**. This reads a sanitised local snapshot;
 it does not request provider prices. Health, API activity, cache quality, automatic
 updates, environment and troubleshooting explain the current state. Expand

@@ -217,7 +217,8 @@ print(json.dumps(stats))
 from custom_components.fuel_prices_atlas import provider_snapshots
 
 @pytest.mark.asyncio
-async def test_synthetic_qld_runs_client_middleware_and_real_validation():
+@pytest.mark.parametrize('station_count', [1, 1024])
+async def test_synthetic_qld_runs_client_middleware_and_real_validation(station_count):
     from datetime import UTC, datetime
     from custom_components.fuel_prices_atlas.provider_transport import Client
     from synthetic_qld import SyntheticQLDSession
@@ -233,13 +234,13 @@ async def test_synthetic_qld_runs_client_middleware_and_real_validation():
             return {'status': 'ready'}
     async def io(fn, *args):
         return fn(*args)
-    session = SyntheticQLDSession()
+    session = SyntheticQLDSession(station_count=station_count)
     client = Client('QLD', session, Store(), {'subscriber_token': 'SYNTHETIC-VALID'},
                     io, clock=lambda: now, enabled=True)
     client.check_compliance = lambda: None
     documents = [await client.acquire(operation) for operation in ('brands', 'types', 'stations', 'prices')]
     snapshot = provider_snapshots.build_qld(documents)
-    assert len(snapshot.rows) == 1
+    assert len(snapshot.rows) == station_count
     assert snapshot.rows[0].station_name == 'Synthetic station'
     assert session.operations == ['brands', 'types', 'stations', 'prices']
     assert [operation for operation, _ in requests] == session.operations

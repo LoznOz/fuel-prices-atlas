@@ -93,6 +93,30 @@ const out=process.argv[2],engine=process.argv[3]||'chromium';fs.mkdirSync(out,{r
   assert.match(await graph.textContent(),/21 Nov 2026/);
   await page.evaluate(()=>{panel.showSection('find');panel.rows=[];panel.data={...panel.data,page:{...panel.data.page,total:0},search_state:'complete'};panel.renderCachedSearch();});
   assert.equal(await root.locator('#find .empty').count(),1);assert.equal(await page.evaluate(()=>panel.count.textContent),'');
+  if(device==='desktop'&&theme==='dark'){
+   await page.evaluate(()=>{
+    window.originalCatalogApi=panel._hass.callApi;
+    window.pendingCatalogCalls=0;
+    panel._hass.callApi=(method,endpoint,body)=>{
+     if(body?.operation==='catalog'){
+      window.pendingCatalogCalls++;
+      return new Promise(resolve=>{window.finishPendingCatalog=resolve;});
+     }
+     return window.originalCatalogApi(method,endpoint,body);
+    };
+    panel.clear();
+    const originalTimer=window.setTimeout;
+    window.setTimeout=(fn,delay,...args)=>originalTimer(fn,delay===30000?20:delay,...args);
+    panel.initialize();window.setTimeout=originalTimer;
+   });
+   await root.getByRole('alert').filter({hasText:'FPA settings are taking too long'}).waitFor();
+   assert.equal(await root.getByRole('button',{name:'Retry local settings'}).count(),0);
+   await page.evaluate(()=>window.finishPendingCatalog({}));
+   assert.equal(await page.evaluate(()=>window.pendingCatalogCalls),1);
+   assert.equal(await root.getByRole('alert').filter({hasText:'FPA settings are taking too long'}).count(),1);
+   await page.evaluate(()=>{panel._hass.callApi=window.originalCatalogApi;panel.clear();panel.initialize();});
+   await page.waitForFunction(()=>panel.ready&&panel.data&&!panel.busy);
+  }
   if(device==='desktop'){
    const image=fs.readFileSync(path.join(component,'brand/icon@2x.png')).toString('base64');
    await page.setContent(`<meta charset="utf-8"><div style="display:flex"><div style="padding:24px;background:#fff"><img alt="FPA logo on light background" width="160" height="160" src="data:image/png;base64,${image}"></div><div style="padding:24px;background:#0d1117"><img alt="FPA logo on dark background" width="160" height="160" src="data:image/png;base64,${image}"></div></div>`);

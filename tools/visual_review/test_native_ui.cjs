@@ -459,6 +459,26 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
       .map(state=>({id:state.entity_id,state:state.state,unit:state.attributes.unit_of_measurement})).sort((a,b)=>a.id.localeCompare(b.id)));
      return JSON.stringify(actual)===JSON.stringify(homeSensors);
     },'Home sensor values and identities restored after Core restart',120000);
+    // Exercise actual HA diagnostics HTTP alongside the real FPA catalog on
+    // the existing restarted installation; never include diagnostic bodies in
+    // artifacts. The deterministic lock-order test controls the race separately.
+    const diagnosticEntries=(await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'}))
+     .filter(entry=>['QLD — Fuel Price Reporting','Western Australia — FuelWatch RSS Connection'].includes(entry.title));
+    assert.equal(diagnosticEntries.length,2,'both synthetic provider entries required');
+    await page.goto(origin+'/fuel-prices-atlas');
+    await page.waitForFunction(()=>document.querySelector('home-assistant')?.hass?.callApi);
+    const downloads=page.evaluate(async ids=>Promise.all(ids.map(async id=>{
+     const data=await Promise.race([
+      document.querySelector('home-assistant').hass.callApi('GET','diagnostics/config_entry/'+id),
+      new Promise((_,reject)=>setTimeout(()=>reject(Error('native_diagnostics_timeout')),30000))]);
+     return data?.data?.diagnostics_provider_requests===0;
+    })),diagnosticEntries.map(entry=>entry.entry_id)).then(values=>({values}),error=>({error:error.message}));
+    const restoredPanel=page.locator('fuel-prices-atlas');
+    await restoredPanel.waitFor();
+    await waitFor(()=>restoredPanel.evaluate(element=>element.ready),'real panel catalog after upgrade',30000);
+    const diagnosticResult=await downloads;
+    assert.ifError(diagnosticResult.error);
+    assert.deepEqual(diagnosticResult.values,[true,true]);
     row=await entryRow('QLD — Fuel Price Reporting');last=null;
     await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
     await dialog().getByText('Automatic fuel-price updates',{exact:true}).click();await step('routine_updates');

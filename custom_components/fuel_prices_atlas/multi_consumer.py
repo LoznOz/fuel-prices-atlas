@@ -64,13 +64,24 @@ class Cache(BaseCache):
     def fetch_status(self,value):self.family.fetch_status=value
     def _rows(self):
         datasets=tuple(self.family.datasets.items());snapshots=tuple(self.host.snapshots.items())
-        key=(tuple((k,id(v)) for k,v in datasets),tuple((k,id(v),self.compliance_reason(k,action='store') if compliance.binding(k) else None) for k,v in snapshots))
+        # Compliance/status may acquire the routine lock. Resolve it before
+        # the row-cache lock: status projection holds the routine lock while
+        # reading these rows, so the opposite order can deadlock both requests.
+        decisions=[]
+        for k,v in snapshots:
+            key_reason=self.compliance_reason(k,action='store') if compliance.binding(k) else None
+            provider=v.provider
+            store_reason=(key_reason if provider==k else
+                self.compliance_reason(provider,action='store') if compliance.binding(provider) else None)
+            decisions.append((k,v,key_reason,store_reason))
+        key=(tuple((k,id(v)) for k,v in datasets),tuple((k,id(v),a,b) for k,v,a,b in decisions))
+        allowed=tuple((k,v) for k,v,_,reason in decisions if not reason)
         with self._row_cache['lock']:
             if self._row_cache['key']==key:
                 self._prepared=self._row_cache['prepared']
                 self._future_rows=self._row_cache['future']
                 return self._row_cache['rows']
-            rows=self._build_rows(datasets,snapshots)
+            rows=self._build_rows(datasets,allowed)
             from .prepared_consumer import PreparedGeneration
             self._prepared=PreparedGeneration()
             from .price_quality import flags
@@ -99,7 +110,6 @@ class Cache(BaseCache):
                     r.price,str(r.raw_amount),r.raw_source_time,None,a,'provisional',original=r,basis=r.basis,identity_metadata=dict(brand=metadata.get(r.station_code),source=a.body_sha256)))
         self._family_metadata=retained_metadata
         for _,snapshot in snapshots:
-            if compliance.binding(snapshot.provider) is not None and self.compliance_reason(snapshot.provider,action='store'):continue
             result.extend(snapshot.rows)
         return tuple(result)
     def identity_legacy_evidence(self,identities):

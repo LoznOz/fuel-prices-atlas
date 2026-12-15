@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — v0.2.0b6.dev2 candidate
+
+- Prevent a routine-status and catalogue lock inversion that could indefinitely
+  block the FPA panel and native provider diagnostics on populated installations.
+- Show an actionable message if initial local settings do not respond within 30
+  seconds; no automatic retry or provider request is started.
+- This is an offline development candidate; physical HAOS acceptance is pending.
+
 ## Unreleased — v0.2.0b6.dev1 candidate
 
 - Give the next local acceptance candidate a distinct development version.
