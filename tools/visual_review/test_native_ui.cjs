@@ -150,16 +150,19 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     if(count<6){
      const checkbox=coverage.getByRole('checkbox',{name:/Queensland/i});
      if(!await checkbox.isChecked())await checkbox.check();
+     await waitFor(()=>coverage.evaluate(el=>Array.isArray(el.value)&&el.value.includes('QLD')),'Queensland selection retained');
      if(multiOnly){const wa=coverage.getByRole('checkbox',{name:/Western Australia/i});if(!await wa.isChecked())await wa.check();}
     }else{
      await coverage.getByRole('toolbar',{name:'States and territories'})
       .getByRole('button',{name:'Add',exact:true}).click();
      await page.getByText('Queensland',{exact:true}).filter({visible:true}).last().click();
+     await waitFor(()=>coverage.evaluate(el=>Array.isArray(el.value)&&el.value.includes('QLD')),'Queensland selection retained');
      if(multiOnly){
       await coverage.getByRole('toolbar',{name:'States and territories'}).getByRole('button',{name:'Add',exact:true}).click();
       await page.getByText('Western Australia',{exact:true}).filter({visible:true}).last().click();
      }
     }
+    if(multiOnly)await waitFor(()=>coverage.evaluate(el=>Array.isArray(el.value)&&el.value.includes('QLD')&&el.value.includes('WA')),'both provider selections retained');
     await submit();
    }
    async function cancel(){await dialog().getByRole('button',{name:'Close',exact:true}).filter({visible:true}).first().click();const confirm=page.getByRole('button',{name:/^(Yes|Discard|Abort|Cancel setup)$/i}).filter({visible:true}).last();const action=await waitFor(async()=>!await page.getByRole('dialog').count()?'closed':await confirm.isVisible()?'confirm':false,'native cancellation result or confirmation');if(action==='confirm')await confirm.click();await waitFor(async()=>!await page.getByRole('dialog').count(),'native cancellation');}

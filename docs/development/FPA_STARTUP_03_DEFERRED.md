@@ -1465,6 +1465,30 @@ retained independent slices. Architectural conformance is now a permanent part
 of the existing architecture/contribution guidance and verification lane.
 No provider request, HAOS change, protected-main merge or release is performed.
 
+### Physical b6 acceptance and incomplete execution — 15 December 2026
+
+The owner reported the b6.dev1 panel and native provider diagnostics stalled;
+component startup completed slowly. A controlled test reproduced a row-cache /
+routine-lock inversion in dev1 but not b5; the live lock interleaving has not
+been observed. The correction and regression tests remain subject to hosted,
+packaging and physical acceptance. The physical startup latency remains
+unexplained: sampled stage timings show slow restoration, not a proven deadlock.
+Review of both row-cache lock sites found the other site interprets retained
+snapshot data without acquiring the routine lock; this is a scoped inspection,
+not a claim that every possible concurrency defect has been eliminated.
+
+The owner reported usage exhaustion before delivery. Classification: usage,
+execution or platform limitation. The retained checkpoint and hosted receipts
+enabled resumption without repeating valid tests. Earlier hosted failures exposed
+incorrect assumptions in the new multi-provider browser fixture; these were
+avoidable verification-planning deficiencies, independent of the reported
+usage limit. Prevention: verify that multi-provider selections and the populated
+restart scenario actually reach the intended native flow before relying on that
+journey; continue to test concurrent real interface and diagnostic paths. The
+previous automated suite and simulated UI review did not control this lock
+interleaving or exercise both actual paths on a populated installation. Full
+causal attribution of the physical incident remains open pending acceptance.
+
 
 ### FPA-ARCH-01 closure — owner acceptance, 6 December 2026
 
