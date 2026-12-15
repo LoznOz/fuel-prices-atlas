@@ -166,6 +166,25 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
    // The expanded entry also owns saved-place rows with their own Configure
    // and Menu buttons. Target the actual titled header, not all descendants.
    async function entryRow(title){await page.goto(origin+'/config/integrations/integration/fuel_prices_atlas');const row=page.locator('ha-config-entry-row').filter({hasText:title}).locator('ha-row-item').filter({hasText:title}).first();await row.waitFor();return row;}
+   async function verifyPanelAndDiagnostics(titles){
+    const diagnosticEntries=(await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'}))
+     .filter(entry=>titles.includes(entry.title));
+    assert.equal(diagnosticEntries.length,titles.length,'all selected synthetic provider entries required');
+    await page.goto(origin+'/fuel-prices-atlas');
+    await page.waitForFunction(()=>document.querySelector('home-assistant')?.hass?.callApi);
+    const downloads=page.evaluate(async ids=>Promise.all(ids.map(async id=>{
+     const data=await Promise.race([
+      document.querySelector('home-assistant').hass.callApi('GET','diagnostics/config_entry/'+id),
+      new Promise((_,reject)=>setTimeout(()=>reject(Error('native_diagnostics_timeout')),30000))]);
+     return data?.data?.diagnostics_provider_requests===0;
+    })),diagnosticEntries.map(entry=>entry.entry_id)).then(values=>({values}),error=>({error:error.message}));
+    const restoredPanel=page.locator('fuel-prices-atlas');
+    await restoredPanel.waitFor();
+    await waitFor(()=>restoredPanel.evaluate(element=>element.ready),'real panel catalog after upgrade',30000);
+    const diagnosticResult=await downloads;
+    assert.ifError(diagnosticResult.error);
+    assert.deepEqual(diagnosticResult.values,titles.map(()=>true));
+   }
    await page.goto(origin+'/config/integrations/dashboard');await page.getByRole('textbox',{name:'Username',exact:true}).fill(credentials.username);await page.getByRole('textbox',{name:'Password',exact:true}).fill(credentials.password);await page.getByRole('button',{name:'Log in',exact:true}).click();await page.getByRole('button',{name:'Add integration',exact:true}).waitFor();
    const before=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});assert.equal(before.length,0,'Each device starts from an independent genuine HA installation');
    {
@@ -201,6 +220,26 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
      assert(entries.some(e=>e.title==='QLD — Fuel Price Reporting'));
      assert(entries.some(e=>e.title==='Western Australia — FuelWatch RSS Connection'));
      results.push({device,journey:'fresh native setup with independent QLD and WA providers',outcome:'PASS'});
+     await waitFor(async()=>{
+      const states=await page.evaluate(()=>Object.values(document.querySelector('home-assistant').hass.states));
+      return states.some(state=>state.entity_id.startsWith('sensor.') && state.attributes.station_name==='Synthetic station');
+     },'populated synthetic provider store',480000);
+     await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('Synthetic Core did not stop')),30000);
+      worker.once('exit',()=>{clearTimeout(timer);resolve();});worker.kill('SIGINT');
+     });
+     const migration=spawnSync(python,['-X','utf8','-B',path.join(__dirname,'migrate_synthetic_journal.py'),descriptor],
+      {cwd:source,encoding:'utf8',timeout:60000});
+     assert.equal(migration.status,0,'Synthetic journal migration failed: '+safeText(migration.stderr||''));
+     workerError=null;
+     worker=spawn(python,['-X','utf8','-B',helper,'serve',descriptor],{cwd:source,stdio:['ignore',log,log]});
+     worker.once('error',error=>{workerError=error;});
+     await waitFor(async()=>{const state=await pollStatus();return state?.native_dialogs?.status==='ready'&&state;},
+      'multi-provider synthetic Core restarted',180000);
+     await page.reload();
+     await waitFor(async()=>{const v=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});return v.length===3&&v.every(e=>e.state==='loaded');},'restarted provider entries loaded');
+     await verifyPanelAndDiagnostics(['QLD — Fuel Price Reporting','Western Australia — FuelWatch RSS Connection']);
+     results.push({device,journey:'populated multi-provider restart: real panel and both native diagnostics',outcome:'PASS'});
      await context.close();page=null;return results;
     }
     // Disable the optional interface through the real native integration flow.
@@ -462,23 +501,7 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     // Exercise actual HA diagnostics HTTP alongside the real FPA catalog on
     // the existing restarted installation; never include diagnostic bodies in
     // artifacts. The deterministic lock-order test controls the race separately.
-    const diagnosticEntries=(await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'}))
-     .filter(entry=>['QLD — Fuel Price Reporting','Western Australia — FuelWatch RSS Connection'].includes(entry.title));
-    assert.equal(diagnosticEntries.length,2,'both synthetic provider entries required');
-    await page.goto(origin+'/fuel-prices-atlas');
-    await page.waitForFunction(()=>document.querySelector('home-assistant')?.hass?.callApi);
-    const downloads=page.evaluate(async ids=>Promise.all(ids.map(async id=>{
-     const data=await Promise.race([
-      document.querySelector('home-assistant').hass.callApi('GET','diagnostics/config_entry/'+id),
-      new Promise((_,reject)=>setTimeout(()=>reject(Error('native_diagnostics_timeout')),30000))]);
-     return data?.data?.diagnostics_provider_requests===0;
-    })),diagnosticEntries.map(entry=>entry.entry_id)).then(values=>({values}),error=>({error:error.message}));
-    const restoredPanel=page.locator('fuel-prices-atlas');
-    await restoredPanel.waitFor();
-    await waitFor(()=>restoredPanel.evaluate(element=>element.ready),'real panel catalog after upgrade',30000);
-    const diagnosticResult=await downloads;
-    assert.ifError(diagnosticResult.error);
-    assert.deepEqual(diagnosticResult.values,[true,true]);
+    await verifyPanelAndDiagnostics(['QLD — Fuel Price Reporting']);
     row=await entryRow('QLD — Fuel Price Reporting');last=null;
     await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
     await dialog().getByText('Automatic fuel-price updates',{exact:true}).click();await step('routine_updates');
