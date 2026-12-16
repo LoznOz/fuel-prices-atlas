@@ -13,7 +13,7 @@ HOLD_TEXT = {
     'deterministic_validation_review': ('Response validation needs review', 'A retained response failed validation and needs investigation.', 'Review validation evidence before authorising recovery.'),
     'processing_review_required': ('Response processing needs review', 'Response processing stopped before usable prices were published.', 'Review the retained stage evidence and recovery guidance.'),
     'integrity_review_required': ('Stored evidence needs review', 'FPA cannot verify stored accounting or publication evidence.', 'Preserve diagnostics and restore or review the affected store before resuming.'),
-    'retry_limit_reached': ('Recovery allowance reached', 'The permitted recovery attempts have been used.', 'Review diagnostics and the remaining authorisation before resuming.'),
+    'retry_limit_reached': ('Automatic recovery stopped', 'FPA has used the available automatic recovery attempts. This is separate from the provider account quota.', 'Download the issue report and request support before changing settings or authorising another attempt.'),
     'credential_review_required': ('Provider access needs review', 'The provider rejected the configured access.', 'Review the connection credentials and provider access conditions.'),
 }
 
@@ -71,8 +71,11 @@ def classify(provider, details, enabled=True):
         severity = 'warning'
     else:
         return None
+    impact=('Saved prices from this source have expired and are excluded from current results.'
+            if details.get('cache_state') in ('expired','expired_acquisition') else
+            'This source may have fewer eligible prices; saved prices remain subject to their expiry rules.')
     return dict(id=provider + ':' + state, provider=provider, severity=severity, title=title,
-                cause=cause, impact='This source may have fewer eligible prices. Other eligible sources continue to work.',
+                cause=cause, impact=impact+' Other eligible sources continue to work.',
                 automatic_recovery=False, remedy=remedy, target='update_management',
                 evidence='Existing provider status and retained recovery accounting')
 

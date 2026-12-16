@@ -22,7 +22,7 @@ python -X utf8 -B tools/readiness/check_docs.py
 ```
 
 Activate the environment using your platform's normal procedure before installing.
-Source access requires repository permission while private. Ordinary tests use
+The official integration repository is public. Ordinary tests use
 synthetic inputs and reject external network access. No provider credentials,
 owner workstation, private evidence or AI tool is required. Set FPA_UI_TEMP to a
 fresh disposable directory; tests launch fresh headless profiles, never personal

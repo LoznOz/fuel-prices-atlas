@@ -120,10 +120,11 @@ async def options_step(flow, user_input=None):
 
 
 class ResponseError(Exception):
-    def __init__(self, code, *, hold=None):
+    def __init__(self, code, *, hold=None, detail=None):
         super().__init__(code)
         self.code = code
         self.hold = hold
+        self.detail = detail if detail in ('response_body_empty','response_body_exceeds_limit') else None
 
 
 def decode_token(body, received):
@@ -242,13 +243,13 @@ class Engine:
             async for chunk in response.content.iter_chunked(32768):
                 data.extend(chunk)
                 if len(data) > limit:
-                    raise ResponseError('response_size_rejected', hold='request_rejected')
+                    raise ResponseError('response_size_rejected', hold='request_rejected',detail='response_body_exceeds_limit')
         finished = utc(self.host.clock())
         if operation == 'token':
             return decode_token(data, finished)
         body = bytes(data)
         if not body:
-            raise ResponseError('response_size_rejected', hold='request_rejected')
+            raise ResponseError('response_size_rejected', hold='request_rejected',detail='response_body_empty')
         return sources.Document(body, sources.Envelope('NT', operation, sources.sha(body),
                                                        started, finished, 'trusted_transport'))
 
@@ -292,6 +293,7 @@ class Engine:
             host.refreshing['NT'] = operation
             outcome, hold, stage = 'success', None, 'reservation'
             reason = None
+            failure_reason = None
             value = candidate = token = None
             try:
                 host.cached_states['NT'] = await host.drained_io(self.store.state)
@@ -306,8 +308,14 @@ class Engine:
                         stage = 'validation_completed'
                     except ResponseError as error:
                         outcome, hold = error.code, error.hold
-                    except (aiohttp.ClientConnectionError, aiohttp.ClientPayloadError, TimeoutError):
+                        reason=error.detail
+                        failure_reason = {'response_type_rejected':'content_type_rejected',
+                            'rate_limited':'http_status_rejected','transport_http_failure':'http_status_rejected',
+                            'request_rejected':'http_status_rejected','invalid_auth':'http_status_rejected'}.get(error.code)
+                    except (aiohttp.ClientConnectionError, aiohttp.ClientPayloadError, TimeoutError) as error:
                         outcome = 'transport_failure'
+                        failure_reason = ('timeout' if isinstance(error,TimeoutError) else
+                            'body_read_error' if isinstance(error,aiohttp.ClientPayloadError) else 'connection_error')
                     except ValueError as error:
                         outcome, hold = 'validation_rejected', 'request_rejected'
                         code = str(error)
@@ -328,9 +336,19 @@ class Engine:
                     delay = timedelta(minutes=options['price_minutes'])
                 elif outcome not in ('success', 'owner_stopped', 'access_token_rejected'):
                     delay = timedelta(minutes=min(60, 5 * 2 ** min(failures, 4)))
-                diagnostic = {'last_verified_stage': stage, 'lifecycle_outcome': outcome}
-                if reason is not None and outcome == 'validation_rejected':
+                diagnostic = {'last_verified_stage': stage, 'lifecycle_outcome': outcome,'request_ids':[request_id]}
+                if reason is not None and outcome in ('validation_rejected','response_size_rejected'):
                     diagnostic['reason_code'] = reason
+                if failure_reason is not None:
+                    from .failure_evidence import describe
+                    from .provider_transport import AcquisitionError
+                    safe=describe('NT',operation,'acquisition',AcquisitionError('acquisition_failed',
+                        reason=failure_reason,http_status=state['responses'].get(request_id)))
+                    safe['request_id']=request_id
+                    diagnostic['failure_evidence']=safe
+                    import logging
+                    try:logging.getLogger(__name__).warning('FPA acquisition failure: %s',safe)
+                    except Exception:pass
                 def finish():
                     return self.store.complete((request_id,), operation, outcome, at, at + delay,
                         value=value, hold=hold, processing_diagnostic=diagnostic,

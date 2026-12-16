@@ -103,8 +103,12 @@ def accounting_summary(p,current):
 
 def routine_form(flow,current,errors,summary):
     p=provider(flow.config_entry)
+    initial=defaults(p)
     return flow.async_show_form(step_id='routine_updates',errors=errors,
-        description_placeholders={**flow._provider_options_copy(),'estimate':summary},
+        description_placeholders={**flow._provider_options_copy(),'estimate':summary,
+            'default_price_minutes':str(initial['price_minutes']),
+            'default_catalogue_hours':str(initial['catalogue_hours']),
+            'default_rolling_limit':str(initial['rolling_limit'])},
         data_schema=vol.Schema({
             vol.Required('enabled',default=current['enabled']):bool,
             vol.Required('price_minutes',default=current['price_minutes']):vol.All(int,vol.Range(min=POLICIES[p]['minimum_minutes'],max=1440)),

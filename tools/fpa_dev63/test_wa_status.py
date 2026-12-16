@@ -149,6 +149,22 @@ async def test_native_diagnostics_emit_the_same_wa_status_without_transport(monk
     assert native['diagnostics_provider_requests'] == 0
 
 
+async def test_native_diagnostics_distinguish_legacy_and_routine_status(monkeypatch):
+    from custom_components.fuel_prices_atlas import diagnostics, local_installation, routine_policy
+    installation=SimpleNamespace(options={'QLD':{}},status=lambda code:{'credentials_configured':True,
+        'credentials_validated':False,'acquisition_enabled':False})
+    routine=SimpleNamespace(diagnostics=lambda:{'QLD':{'enabled':True,'credentials_validated_in_process':True}})
+    async def executor(fn,*args):return fn(*args)
+    hass=SimpleNamespace(data={local_installation.KEY:installation,routine_policy.KEY:routine},async_add_executor_job=executor)
+    entry=SimpleNamespace(data={'kind':'owner'},options={})
+    native=await diagnostics.async_get_config_entry_diagnostics(hass,entry)
+    qld=native['operational']['QLD']
+    assert qld['acquisition_enabled'] is False and qld['acquisition_enabled_scope']=='legacy_local_installation_only'
+    assert qld['routine_updates_configured'] is True and qld['routine_credentials_validated_in_process'] is True
+    assert native['routine_updates']['QLD']['enabled'] is True
+    assert 'finite-grant' in native['status_scopes']['independent_providers']
+
+
 def test_native_wa_diagnostics_use_fresh_pending_evidence_not_old_healthy_projection():
     from custom_components.fuel_prices_atlas.routine_runtime import Host
     host, cached = lane('success')

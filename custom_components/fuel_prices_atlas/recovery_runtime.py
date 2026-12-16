@@ -3,7 +3,7 @@
 Only validated source-wide cache evidence is considered. Search requests, origins,
 fuel choices and radius never enter this module. Projection is memory-only.
 """
-from .routine_sequence import numbered_events
+from .routine_sequence import numbered_events,reversed_events
 from dataclasses import replace
 from datetime import datetime,timedelta
 from . import recovery_policy as m,provider_snapshots as s
@@ -200,7 +200,7 @@ def evidence(host,p,decision,op,outcome,at,retry_after,value,document,processing
         m.Outcome.HTTP if status is not None and status!=200 else
         m.Outcome.INTERNAL if processing and processing.get('reason_code')=='vic_internal_validation_failure' else
         m.Outcome.TRANSPORT if p in ('VIC','QLD') and (processing or {}).get('lifecycle_outcome') in
-            ('transport_failure','incomplete_body','unknown_outcome','cancelled','interrupted_before_handoff') else
+            ('transport_failure','response_rejected','incomplete_body','unknown_outcome','cancelled','interrupted_before_handoff') else
         m.Outcome.VALIDATION if status==200 else m.Outcome.TRANSPORT)
     purpose=decision.mode if decision and decision.mode else 'normal'
     used=(decision.attempts_used if decision else 0)+int(purpose=='recovery' and kind not in (m.Outcome.PUBLISHED,m.Outcome.REFERENCE))
@@ -224,11 +224,26 @@ def public(host,p,result,now):
     value=result.public();label=LABELS.get(p,p)
     value['evaluated_at']=now.isoformat()
     if p in ('VIC','QLD'):
-        cycles=host.cached_states[p]['cycles']
-        terminal=(cycles[-1].get('processing_diagnostic') or {}).get('lifecycle_outcome') if cycles else None
+        state=host.cached_states[p];cycles=state['cycles']
+        latest=cycles[-1] if cycles else None
+        if p=='QLD':
+            request=next((i for i,event in reversed_events(state) if event['kind']=='reserve'),None)
+            latest=next((cycle for cycle in reversed(cycles) if request in cycle['requests']),None) if request is not None else None
+        terminal=(latest.get('processing_diagnostic') or {}).get('lifecycle_outcome') if latest else None
         value['last_lifecycle_outcome']=terminal
-        if terminal in ('cancelled','incomplete_body','unknown_outcome','interrupted_before_handoff'):
+        if terminal in ('cancelled','response_rejected','incomplete_body','unknown_outcome','interrupted_before_handoff'):
             value['acquisition_outcome']=terminal
+        # Older QLD records inferred validation failure from HTTP 200 alone.
+        # Correct the display without changing persisted accounting or retry policy.
+        if (p=='QLD' and latest and latest.get('outcome')=='processing_or_transport_failure'
+                and not latest.get('processing_diagnostic')
+                and latest.get('scheduling',{}).get('acquisition_outcome')=='failed_validation'
+                and value.get('acquisition_outcome')=='failed_validation'
+                and any(host.cached_states[p]['responses'].get(request)==200
+                        for request in latest.get('requests',()))):
+            value['acquisition_outcome']='unknown_outcome'
+            if value.get('state')=='failed_validation':value['state']='outcome_unconfirmed'
+            value['explanation']='The recorded HTTP response does not establish why processing failed; recovery controls remain in effect.'
     if p=='VIC' and getattr(host,'vic_publication_pending',False) and result.state!='integrity_review_required':
         message=label+' is restoring the committed cache locally before another request.'
     elif host.refreshing.get(p):message=label+' automatic recovery is in progress.'

@@ -36,6 +36,7 @@ OPERATIONS={'token','oauth','full','reference','brands','types','stations','pric
 STAGE_TEXT={'reservation':'A request was reserved and charged. No transport handoff is recorded.',
     'handoff':'Transport handoff is recorded. No response status is recorded.',
     'headers_received':'HTTP response headers were recorded. This alone does not establish a complete body.',
+    'body_complete':'A complete response body was received; validation and publication are separate.',
     'download_completed':'A complete response body was recorded.',
     'body_persisted':'The response body was verified in private storage.',
     'validation_completed':'Validation of the retained response was recorded.',
@@ -114,6 +115,7 @@ def background(source,facts,cache):
         'recovery_attempts_remaining':number(facts.get('attempts_remaining')),'next_operation':facts.get('next_operation'),
         'next_evaluation_at':stamp(facts.get('next_evaluation_at')),'operator_intervention_required':intervention,
         'explanation':explanation,'data_impact':impact,'next_action':next_action,'configuration_failure':failure,
+        'last_processing_failure':facts.get('last_processing_failure'),
         'validation':facts.get('validation'),'local_replay':facts.get('local_replay'),'expired_validation':expired_validation,
         'last_verified_acquisition':evidence,'last_verified_stage_explanation':STAGE_TEXT.get(evidence['stage']) if evidence else None,
         **({'schedule_explanation':facts['schedule_explanation']} if facts.get('schedule_explanation') else {}),
@@ -185,18 +187,85 @@ def project(domains,*,versions,timings=None,worker_timings=None,activity=None,re
             'excluded':'Credentials, account/connection IDs, places, coordinates, private paths, raw provider bodies and personal logs'}}
 
 
+def processing_for_request(state, request_id):
+    """Return only the diagnostic belonging to this request, if recorded."""
+    if request_id is None:
+        return None
+    cycle = next((row for row in reversed(state['cycles'])
+                  if request_id in row['requests']), None)
+    return cycle.get('processing_diagnostic') if cycle else None
+
+
+def existing_failure(value,provider):
+    """Expose only connector-defined codes from existing diagnostic schemas."""
+    if type(value) is not dict:return None
+    raw_requests=value.get('request_ids')
+    requests=([i for i in raw_requests if type(i) is int and 0<i<1000000000][:4]
+        if type(raw_requests) is list else [])
+    if provider=='NSW' and value.get('schema')=='fpa.processing.diagnostic.v1':
+        from .processing_diagnostics import CODES,STAGES,EXCEPTIONS
+        reason=value.get('diagnostic_code');stage=value.get('validation_stage');exception=value.get('exception_type')
+        if reason not in CODES or reason in ('success','partial_jurisdiction_retained'):return None
+        rules={'invalid_reference_fuels':('A usable fuel reference catalogue','The fuel reference catalogue failed validation.'),
+            'invalid_reference_catalogue':('A usable reference catalogue','The reference catalogue failed validation.'),
+            'unsupported_combined_shape':('A supported combined response structure','The response structure was not supported.'),
+            'unsupported_reference_shape':('A supported reference response structure','The reference structure was not supported.'),
+            'response_json_invalid':('A valid response document','The response could not be decoded as valid JSON.'),
+            'authentication_rejected':('Provider access to be accepted','The provider rejected authentication.')}
+        expected,observed=rules.get(reason,('An accepted source response and successful processing.',
+            'The recorded processing result is '+reason.replace('_',' ')+'.'))
+        return {'provider':'NSW','reason_code':reason,'request_ids':requests,
+            'processing_stage':stage if stage in STAGES else 'unknown',
+            'exception_type':exception if exception in EXCEPTIONS else 'OtherException',
+            'expected_condition':expected,'observed_condition':observed,
+            'next_action':'Review this request and its recovery status before another attempt.'}
+    if provider=='VIC' and value.get('schema')=='fpa.vic.diagnostic.v1':
+        from .vic_beta import REASONS
+        reason=value.get('reason_code')
+        extra=('vic_publication_stopped','vic_clock_conflict','vic_cache_load_failed','vic_original_retention_failed',
+            'vic_authentication_rejected','vic_rate_limited','vic_service_error','vic_http_rejected',
+            'vic_internal_validation_failure','vic_transport_failure','vic_response_invalid')
+        if type(reason) is not str or reason not in (*REASONS,*extra) or reason in ('vic_snapshot_accepted','vic_reference_staged'):return None
+        stage=value.get('validation_stage')
+        rules={'vic_snapshot_coverage_loss':('Previously supported source coverage','The proposed snapshot lost required coverage.'),
+            'vic_snapshot_empty':('An eligible source snapshot','The proposed snapshot contained no eligible data.'),
+            'vic_reference_cycle_incomplete':('A complete compatible reference cycle','The reference cycle was incomplete.'),
+            'vic_response_invalid':('A supported provider response','The response was not accepted.'),
+            'vic_authentication_rejected':('Provider access to be accepted','The provider rejected authentication.')}
+        expected,observed=rules.get(reason,('An accepted source response and successful processing.',
+            'The recorded processing result is '+reason.replace('_',' ')+'.'))
+        return {'provider':'VIC','reason_code':reason,'request_ids':requests,
+            'processing_stage':stage if stage in ('preflight','acquisition','cache_load','original_retention',
+                'full_validation','reference_validation','publication_authorization') else 'unknown',
+            'expected_condition':expected,'observed_condition':observed,
+            'next_action':'Review this request and its recovery status before another attempt.'}
+    if provider=='NT':
+        reasons={'response_body_empty':('A nonempty provider response body','The response body was empty.'),
+            'response_body_exceeds_limit':('A response within the configured operation limit','The response exceeded that limit.')}
+        reason=value.get('reason_code')
+        if type(reason) is not str or reason not in reasons:return None
+        expected,observed=reasons[reason]
+        return {'provider':'NT','reason_code':reason,'request_ids':requests,
+            'processing_stage':'acquisition','expected_condition':expected,'observed_condition':observed,
+            'next_action':'Review this request and its recovery status before another attempt.'}
+    return None
+
+
 def acquisition_evidence(state,request,*,provider=None):
     if request is None:return None
     request_id,event=request
     operation=event['operation']
     cycle=next((v for v in reversed(state['cycles']) if request_id in v['requests']),None)
-    processing=(cycle.get('processing_diagnostic') or {}) if cycle else {}
+    processing=processing_for_request(state,request_id) or {}
     observed=state['responses'].get(request_id)
     phase='headers_received' if observed is not None else 'handoff' if request_id in state['handoffs'] else 'reservation'
     verified=(processing.get('incident') or {}).get('last_verified_stage') or processing.get('last_verified_stage')
     if processing.get('lifecycle_outcome')=='validation_rejected' and processing.get('exception_type')=='ValidationError':
         verified='validation_completed'  # Older incident summaries understated a completed rejection.
-    if verified in STAGE_TEXT:phase=verified
+    order=('reservation','handoff','headers_received','body_complete','download_completed',
+           'body_persisted','validation_completed','references_staged','price_batch_staged',
+           'snapshot_committed','publication_completed')
+    if verified in order and order.index(verified)>=order.index(phase):phase=verified
     if cycle and cycle.get('cache') is not None:
         cache=cycle['cache']
         if operation in ('reference','brands','types','stations'):
@@ -262,6 +331,13 @@ def routine_facts(routine,configuration_failures):
             if p=='VIC' and store:
                 from .vic_replay import validation_status
                 expired_validation=validation_status(getattr(store,'expired_validation',None))
+            from .failure_evidence import public as public_failure
+            request_id=reserve[-1][0] if reserve else None
+            cycle=next((c for c in reversed(cycles) if request_id in c['requests']),None) if request_id is not None else None
+            processing=(processing_for_request(s,request_id) if cycle and
+                cycle.get('outcome') not in ('success','partial_jurisdiction_retained') else None)
+            latest_failure=(public_failure(processing.get('failure_evidence',processing)) or existing_failure(processing,p)
+                            if type(processing) is dict else None)
             recovery[p]={'updates_configured':configured,'acquisition_permitted':enabled and not active and decision.get('action')=='ready',
                 'runtime_enabled':enabled,'in_progress':active,'action':decision.get('action'),'recovery_state':decision.get('state'),
                 'recovery_mode':decision.get('mode'),'attempts_used':decision.get('attempts_used'),
@@ -271,7 +347,7 @@ def routine_facts(routine,configuration_failures):
                     if p=='VIC' and store and store.local_replay else None,
                 'expired_validation':expired_validation,
                 'next_permitted_attempt':decision.get('next_permitted_attempt'),'next_evaluation_at':decision.get('next_evaluation_at'),
-                'runtime_error':error,'configuration_failure':failure,
+                'runtime_error':error,'configuration_failure':failure,'last_processing_failure':latest_failure,
                 'last_verified_acquisition':acquisition_evidence(s,reserve[-1] if reserve else None,provider=p)}
             if p=='NT':recovery[p]['nt_batch_progress']=routine.nt_batch_progress(decision)
             if p=='WA':

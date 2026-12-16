@@ -130,6 +130,15 @@ def _documents(provider,documents):
     if len(result)!=len(docs):raise ValueError('duplicate_operation')
     return result
 
+class SourceDocumentRejected(ValueError):
+    """A fixed-vocabulary decoder failure without original response content."""
+    REASONS=frozenset(('invalid_body','unsupported_response_shape','source_provenance_conflict',
+        'provider_error_response','authentication_failure','rate_limited','timeout','connection_failure'))
+    def __init__(self,reason):
+        super().__init__('source_document_rejected')
+        self.reason_code=reason if reason in self.REASONS else 'unclassified_decoder_rejection'
+
+
 def validate_document(provider,document):
     """Connector-owned decoder profiles; shared compliance never assumes QLD."""
     profiles={
@@ -146,7 +155,8 @@ def validate_document(provider,document):
     identity='compliance-'+(a.body_sha256[:39] if provider=='VIC' else a.body_sha256)
     parsed=adapter.parse_document(document.body,adapter.Acquisition(operations[a.operation],
         identity,a.started,a.finished))
-    if type(parsed) is not adapter.Document:raise ValueError('source_document_rejected')
+    if type(parsed) is not adapter.Document:
+        raise SourceDocumentRejected(str(parsed.code) if type(parsed) is adapter.Failure else None)
     return parsed
 
 @validation.generation

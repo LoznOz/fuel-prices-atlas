@@ -53,6 +53,96 @@ def test_library_has_no_integration_dependency_including_lazy_imports():
     assert not violations
 
 
+def test_legacy_reservation_reuses_verified_accounting_without_extra_replay(tmp_path,monkeypatch):
+    monkeypatch.setattr(routine_storage,'PrivateDirectory',DiskDirectory)
+    store=routine_storage.Store(tmp_path/'QLD','QLD','account','connection',1,create=True)
+    original=store.scan
+    scans=[]
+    def observed_scan():
+        scans.append(1)
+        return original()
+    monkeypatch.setattr(store,'scan',observed_scan)
+    checks=[]
+    def guard(operation,at,state,charges):
+        checks.append((operation,len(state['pending']),len(charges)))
+    store.dispatch_guard=guard
+    try:
+        now=datetime(2028,2,28,7,tzinfo=UTC)
+        identity=store.reserve('prices',now,adapter.minimum_gap('QLD','prices'))
+        assert identity==1 and len(scans)==2  # State check plus independent append verification.
+        assert checks==[('prices',0,0)]
+        with pytest.raises(routine_storage.BudgetHold):
+            store.reserve('prices',now,adapter.minimum_gap('QLD','prices'))
+        assert len(store.charges())==1
+    finally:
+        store.close()
+
+
+@pytest.mark.parametrize('prior_replays',[False,True])
+async def test_slow_accounting_consumes_request_budget_without_network(tmp_path,monkeypatch,prior_replays):
+    """A deterministic scan-cost budget models the prior request-time replay."""
+    from yarl import URL
+    from custom_components.fuel_prices_atlas.routine_runtime import Host
+    monkeypatch.setattr(routine_storage,'PrivateDirectory',DiskDirectory)
+    monkeypatch.setattr(adapter.compliance,'require',lambda *a,**k:None)
+    now=datetime(2028,2,28,7,tzinfo=UTC)
+    store=routine_storage.Store(tmp_path/'QLD','QLD','account','connection',10,create=True)
+    scan=store.scan;scan_calls=[];budget={'active':False,'remaining':9}
+    def slow_scan():
+        scan_calls.append(1)
+        if budget['active']:
+            budget['remaining']-=1
+            if budget['remaining']<0:raise TimeoutError('synthetic request budget exhausted')
+        return scan()
+    monkeypatch.setattr(store,'scan',slow_scan)
+    if prior_replays:
+        def old_guard(*args):
+            store.read_accounting();store.charges()
+        store.dispatch_guard=old_guard
+        def old_handoff(at):
+            request=max(store.state()['pending'])
+            store.handoff(request,at)
+            return request
+        store.handoff_latest=old_handoff
+    async def io(fn,*args):return await asyncio.to_thread(fn,*args)
+    host=SimpleNamespace(generations={'QLD':0},enabled=lambda p:True,stores={'QLD':store},
+        io=io,clock=lambda:now,retry_after={},errors={},hass=SimpleNamespace(data={}),
+        qld_accounting_failure=lambda *args:None)
+    host.drained_io=Host.drained_io.__get__(host)
+    class Wire:
+        def request(self,method,url,*,middlewares,**kwargs):
+            async def send(request):
+                async def chunks(size):yield b'{"synthetic":true}'
+                return SimpleNamespace(status=200,headers={'Content-Type':'application/json'},
+                    content=SimpleNamespace(iter_chunked=chunks),close=lambda:None)
+            async def call(index,request):
+                if index==len(middlewares):return await send(request)
+                return await middlewares[index](request,lambda value:call(index+1,value))
+            @asynccontextmanager
+            async def response():
+                budget['active']=True
+                try:
+                    yield await call(0,SimpleNamespace(url=URL(url)))
+                finally:
+                    budget['active']=False
+            return response()
+    client=adapter.Client('QLD',ObservedSession(Wire(),host,'QLD'),store,
+        {adapter.FIELDS['QLD'][0]:'synthetic-secret'},host.drained_io,clock=lambda:now,enabled=True)
+    try:
+        if prior_replays:
+            with pytest.raises(adapter.AcquisitionError) as caught:
+                await client.acquire('prices')
+            assert caught.value.reason=='timeout'
+        else:
+            try:document=await client.acquire('prices')
+            except adapter.AcquisitionError as error:
+                pytest.fail(f'synthetic acquisition failed: {error.reason} at {error.stage}, status {error.http_status}; scans={len(scan_calls)}')
+            assert document.body==b'{"synthetic":true}'
+        assert len(store.charges())==1  # No retry or refund was introduced.
+    finally:
+        store.close()
+
+
 @pytest.mark.parametrize('provider',['QLD','VIC'])
 @pytest.mark.parametrize('case',['ok','401','stream','cancel','generation'])
 async def test_real_host_adapter_and_observed_session_preserve_journal(provider,case,tmp_path,monkeypatch):

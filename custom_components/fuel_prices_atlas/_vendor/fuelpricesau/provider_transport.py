@@ -11,13 +11,24 @@ from email.utils import parsedate_to_datetime
 from .timezones import _utc_instant as utc
 from .adapters import fuelwatch_wa as fuelwatch
 
+WA_VALIDATION_FAILURES=frozenset(('wa_response_period_conflict','wa_no_independent_price_rows',
+    'invalid_wa_rss_xml','unsupported_rss','invalid_wa_xml_encoding','xml_declarations_forbidden',
+    'invalid_wa_copyright','unreviewed_wa_scope'))
+
 OPERATIONS = {'QLD': ('brands', 'types', 'stations', 'prices'),
               'VIC': ('brands', 'types', 'stations', 'prices'),
               'WA': tuple(f'{p}-{d}' for p in fuelwatch.PRODUCTS for d in ('today', 'tomorrow'))}
 
 class AcquisitionError(Exception):
-    def __init__(self,code):
+    def __init__(self,code,*,stage=None,reason=None,http_status=None,content_type=None):
         self.code=code if code in ('invalid_auth','acquisition_failed','cancelled','clock_anomaly','not_authorized') else 'acquisition_failed'
+        # Only fixed vocabulary and an HTTP status cross the transport boundary.
+        # Never retain exception text, response content, URLs or credentials.
+        self.stage=stage if stage in ('preflight','connection_or_headers','response_metadata','body_stream','body_finalisation') else None
+        self.reason=reason if reason in ('http_status_rejected','content_type_rejected','body_size_limit',
+            'body_read_error','timeout','connection_error','processing_error',*WA_VALIDATION_FAILURES) else None
+        self.http_status=http_status if type(http_status) is int and 100<=http_status<=599 else None
+        self.content_type=content_type if content_type in ('json','xml','other','missing') else None
         super().__init__(self.code)
 
 ORIGINS={'QLD':'https://fppdirectapi-prod.fuelpricesqld.com.au','VIC':'https://api.fuel.service.vic.gov.au',
@@ -94,7 +105,7 @@ class Client:
         self._observe('acquire_entered')
         code=None;result=None
         stage='preflight'
-        reason=None
+        reason=None;http_status=None;content_type=None
         try:
             async with self.lock:
                 if not self.enabled:raise AcquisitionError('not_authorized')
@@ -140,6 +151,7 @@ class Client:
                     **({'lifecycle':lifecycle} if lifecycle is not None and wa_day is None else {})) as response:
                     stage='response_metadata'
                     if not called:raise AcquisitionError('acquisition_failed')
+                    http_status=response.status
                     if wa_day is not None and lifecycle is not None:
                         at=utc(self.clock())
                         await lifecycle.response(response.status,at,retry_after(response.headers,at))
@@ -147,6 +159,8 @@ class Client:
                     if response.status in (401,403):raise AcquisitionError('invalid_auth')
                     if response.status!=200:raise AcquisitionError('acquisition_failed')
                     content=response.headers.get('Content-Type','').split(';')[0].strip().lower()
+                    content_type=('json' if content=='application/json' else 'xml' if content in
+                        ('application/rss+xml','application/xml','text/xml') else 'other' if content else 'missing')
                     allowed=('application/rss+xml','application/xml','text/xml') if self.provider=='WA' else ('application/json',)
                     if content not in allowed:
                         reason='content_type_rejected'
@@ -193,9 +207,15 @@ class Client:
                     raise
                 await lifecycle.fail(stage,error,reason)
             code=error.code if isinstance(error,AcquisitionError) else 'acquisition_failed'
+            if reason is None:
+                reason=(error.args[0] if self.provider=='WA' and type(error) is ValueError and
+                    len(error.args)==1 and type(error.args[0]) is str and error.args[0] in WA_VALIDATION_FAILURES else
+                    'timeout' if isinstance(error,TimeoutError) else
+                    'body_read_error' if stage=='body_stream' else
+                    'connection_error' if isinstance(error,OSError) else 'processing_error')
         if code is not None:
             self.enabled=False
-            raise AcquisitionError(code)
+            raise AcquisitionError(code,stage=stage,reason=reason,http_status=http_status,content_type=content_type)
         return result
     def replace(self,values):
         if self.lock.locked():raise AcquisitionError('not_authorized')

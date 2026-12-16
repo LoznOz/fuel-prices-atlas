@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — v0.2.0b6.dev3 corrective development
+
+- Associate displayed processing diagnostics with the corresponding most recent
+  acquisition request; an older incident is no longer presented as its cause.
+- Stop presenting an unclassified older HTTP 200 failure as a confirmed validation
+  rejection. Capture and report additional safe, attempt-bound acquisition and
+  validation facts across the existing provider paths.
+- Reuse verified journal state during reservation and handoff to remove repeated
+  full accounting replays without removing the separate append integrity check.
+- Correct issue-dialog navigation icon and checkbox sizing, replace unrelated
+  Help, and offer an issue-specific sanitised report and reporting links.
+- Queensland's physical acquisition failure remains under investigation; this
+  diagnostic correction does not establish its cause or authorise recovery.
+
 ## Unreleased — v0.2.0b6.dev2 candidate
 
 - Prevent a routine-status and catalogue lock inversion that could indefinitely

@@ -9,6 +9,9 @@ Preserve domain, entity identities, storage compatibility, provider provenance,
 accounting, compliance, privacy and geography-neutral connector metadata.
 
 Record impact, affected components and verification scope before implementation.
+Challenge the necessity of work before optimising it, reassess delivery
+dependencies during execution, and verify the outcome the user consumes. Reuse
+applicable evidence and validated fixtures; finish authorised work autonomously.
 Use synthetic offline fixtures; no live provider requests or production changes.
 Exercise relevant cancellation, unload/reload, replacement, overlapping work,
 atomic persistence, interruption/replay, deterministic failure and safe recovery.

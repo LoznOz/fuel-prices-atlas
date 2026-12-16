@@ -849,6 +849,8 @@ function fpaInstallAtlasUx(Panel){
   this.closePlaceEditor(false);
   const dialog=this.el('dialog','');dialog.className='place-editor navigation-dialog issue-dialog';
   const editor=this.placeEditor={dialog,user:this.userId,server:this.server,cancelled:false,trigger:this.shadowRoot.activeElement};
+  const toolbar=this.el('div','',dialog);toolbar.className='category-help-toolbar';
+  this.settingHelp(toolbar,dialog,'Each issue remains listed until its underlying cause is resolved. Other providers can continue to work.\n\nOpen diagnostics shows the recorded source state. Review provider access opens settings only for an access or authorisation issue. Dismiss notification hides the current Home Assistant notification but does not fix the issue. Remind later hides it temporarily; the reminder uses the selected interval, or one hour when Only new faults is selected.\n\nNotification preferences affect Home Assistant notifications, not the underlying issue, provider safeguards or saved prices. Close returns to FPA.');
   const title=this.el('h2','FPA issues',dialog);title.id='fpa-issues-title';dialog.setAttribute('aria-labelledby',title.id);
   this.el('p','Other eligible providers continue to work. Dismissing a notification keeps an unresolved issue in this list.',dialog);
   const content=this.el('div','',dialog),message=this.el('p','',dialog);message.setAttribute('role','status');
@@ -865,15 +867,40 @@ function fpaInstallAtlasUx(Panel){
     const section=this.el('section','',content);section.className='operational-issue';section.dataset.severity=issue.severity;
     this.el('h3',issue.provider+' · '+issue.title,section);
     for(const text of [issue.cause,issue.impact,issue.remedy])this.el('p',text,section);
-    const review=this.button(issue.target==='station_associations'?'Review station associations':'Review update details',section,()=>{
+    const accessIssue=/:((credential_review_required)|(authentication_failure)|(consent_expired))$/.test(issue.id||'');
+    const review=this.button(issue.target==='station_associations'?'Review station associations':accessIssue?'Review provider access':'Open diagnostics',section,()=>{
      this.closePlaceEditor(false);
      if(issue.target==='station_associations'){this.showSection('settings');this.favouriteSettings.open=true;this.favouriteSettings.querySelector('summary')?.focus();}
-     else{this.showSection('sources');this.openProviderOptions(issue.provider);}
+     else if(accessIssue&&this._hass?.user?.is_admin){this.showSection('sources');this.openProviderOptions(issue.provider);}
+     else{this.showSection('settings');this.supportSettings.open=true;this.supportSettings.querySelector('summary')?.focus();}
     });
-    if(this._hass?.user?.is_admin)for(const [action,label]of [['acknowledge','Acknowledge'],['dismiss','Dismiss notification'],['remind','Remind later']])this.button(label,section,()=>act({id:issue.id,action}));
-    else review.textContent='View source details';
+    if(this._hass?.user?.is_admin)for(const [action,label]of [['dismiss','Dismiss notification'],['remind','Remind later']])this.button(label,section,()=>act({id:issue.id,action}));
+    else if(accessIssue)review.textContent='Open diagnostics';
     if(issue.dismissed)this.el('p','Notification dismissed. The issue is still unresolved.',section);
     if(issue.remind_at)this.el('p','Reminder after '+this.presentation().instant(issue.remind_at),section);
+    const source=['NSW','ACT','TAS','QLD','VIC','WA','NT','Station'].includes(issue.provider)?issue.provider:null;
+    if(source){
+     this.el('p',this._hass?.user?.is_admin?'Need help? Download the sanitised report, review it, then attach it to a new issue. Do not include credentials or private provider responses.':'Need help? Ask a Home Assistant administrator to download the sanitised issue report. Review it before attaching it to an issue.',section);
+     if(this._hass?.user?.is_admin)this.button('Download issue report',section,async()=>{
+      try{
+       const value=await this.api('support',{profile:false});if(!this.currentEditor(editor))return;
+       const account=['ACT','TAS'].includes(source)?'NSW':source;
+       const report={schema:'fpa.issue.support.v1',generated_utc:value.generated_utc,provider:source,
+        versions:value.health_performance?.versions||{},
+        acquisition:value.provider_api_activity?.[account]||null,
+        availability:value.cache_data_quality?.[source]||null,
+        recovery:value.background_updates_recovery?.[source]||null,
+        station_identity:source==='Station'?value.integration_environment?.station_identity||null:undefined};
+       const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+       const link=this.link('Download issue report',url,section);link.download='fpa-issue-'+source.toLowerCase()+'.json';link.click();link.remove();
+       setTimeout(()=>URL.revokeObjectURL(url),1000);message.textContent='Report downloaded. Review it before attaching it to an issue.';
+      }catch{if(this.currentEditor(editor))message.textContent='The report could not be prepared. Existing provider settings are unchanged.';}
+     });
+     const reportLink=this.link('Open GitHub issue form','https://github.com/LoznOz/fuel-prices-atlas/issues/new?title='+encodeURIComponent('FPA '+source+' issue'),section);
+     reportLink.target='_blank';reportLink.rel='noopener noreferrer';
+     const guide=this.link('Reporting instructions','https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/DIAGNOSTICS_AND_SUPPORT.md',section);
+     guide.target='_blank';guide.rel='noopener noreferrer';
+    }
    }
    if(this._hass?.user?.is_admin){
     const preferences=this.issueData?.preferences||{notifications:true,reminder_minutes:0};
@@ -885,10 +912,6 @@ function fpaInstallAtlasUx(Panel){
    }
   };
   render();
-  const help=this.el('details','',dialog);help.className='category-help';this.el('summary','Help',help);
-  this.el('p','Orange means attention is needed. Red indicates a significant fault. Each issue is associated with its source and cause. The bell remains visible while any issue is unresolved, including after acknowledgement, dismissal or a reminder. FPA clears the indicator when the underlying issue resolves and hides the bell when the unresolved count is zero.',help);
-  this.el('p','HTTP transport, validation, accepted storage and usable published prices are separate stages. A successful HTTP response alone does not establish usable prices. Review the source details for the last completed stage and applicable recovery action.',help);
-  this.el('p','Normal initial acquisition, scheduled publication, ordinary Tomorrow timing where offered (for example WA FuelWatch) and automatic transient recovery do not create fault notifications. Intentionally disabled updates and routine station changes are also excluded. Notification preferences govern reminders and do not override provider permissions or FPA request accounting.',help);
   this.button('Close',dialog,()=>this.closePlaceEditor());
   dialog.addEventListener('cancel',event=>{event.preventDefault();this.closePlaceEditor();});dialog.showModal();
  },
@@ -952,7 +975,7 @@ function fpaInstallAtlasUx(Panel){
    this.rowAction('Manage configured providers',credentials,()=>this.openProviderSetup('manage'));
   }else this.el('p','Ask a Home Assistant administrator to configure or reconnect a provider.',credentials);
   if(this._hass?.user?.is_admin)this.buildBackupSettings(page);
-  const advanced=this.settingsCategory(page,'Diagnostics & support');
+  const advanced=this.supportSettings=this.settingsCategory(page,'Diagnostics & support');
   this.buildSupportCentre(advanced);
  },
  buildRequestSafety(parent){
@@ -1745,7 +1768,13 @@ function fpaInstallAtlasUx(Panel){
    }
    this.el('p',"Confirm that you agree to the supplier's conditions, or select Cancel if you do not. You can read the conditions by selecting the link above. Without acceptance, fuel station information from this provider is not available to you through this integration.",body);
    this.el('p',copy.review_prompt?'Confirm saves this connection’s acceptance and returns to your unsaved Routine updates draft. Review and submit Routine updates to apply it.':'Confirm saves acceptance for this connection. Configure and apply Routine updates separately; acceptance does not enable acquisition or establish usable prices.',body);
-  }else for(const key of ['permission_gap','estimate','credential_instruction','connection_help'])if(copy[key])this.el('p',copy[key],body);
+  }else{
+   for(const key of ['permission_gap','credential_instruction','connection_help'])if(copy[key])this.el('p',copy[key],body);
+   if(copy.default_price_minutes&&copy.default_catalogue_hours&&copy.default_rolling_limit)
+    this.el('p',`Provider defaults: prices every ${copy.default_price_minutes} minutes; catalogue every ${copy.default_catalogue_hours} hours; local rolling limit ${copy.default_rolling_limit}. The form shows the saved values. To restore a default, enter it and save; existing request accounting is retained.`,body);
+   else if(copy.default_rolling_limit)this.el('p',`The default local rolling limit is ${copy.default_rolling_limit}. The form shows the saved value. To restore the default, enter it and save; existing request accounting is retained.`,body);
+   if(copy.estimate){const technical=this.el('details','',body);this.el('summary','Advanced request estimate',technical);this.el('p',copy.estimate,technical);}
+  }
   const labels={price_minutes:'Price update interval (minutes)',catalogue_hours:'Catalogue update interval (hours)',rolling_limit:'FPA rolling request limit',resume_after_review:'Resume updates after reviewing the recorded hold',enabled:'Enable routine updates'};
   const fieldLabel=field=>confirming&&field.name==='acknowledge'?'I agree to comply with supplier terms and conditions':labels[field.name]||field.name.replaceAll('_',' ');
   const fieldHelper=field=>({price_minutes:'Minimum time between routine price checks, subject to provider limits and existing authority.',catalogue_hours:'Minimum time between station catalogue checks. Searches use saved records.',rolling_limit:'Local FPA request ceiling for the rolling window. This does not report or replenish a provider account quota.',resume_after_review:'Use only after reviewing the cause and supported recovery instructions. Accounting and recovery limits remain enforced.',enabled:'Off pauses acquisition. Eligible saved prices keep their existing expiry rules.'})[field.name]||'';
@@ -1825,6 +1854,17 @@ function fpaInstallAtlasUx(Panel){
   const progress=item.recovery_attempts_used>0?`${item.recovery_attempts_used} recovery attempts used. ${item.recovery_attempts_remaining} remain for this episode.`:null;
   return [mode,permission,item.explanation,item.last_verified_stage_explanation,evidence,counts,cause,replay,item.data_impact,progress,date,item.next_action].filter(Boolean);
  },
+ renderSupportDetails(parent,value,depth=0){
+  if(value===null||typeof value!=='object'){this.el('span',value===null?'Unavailable':String(value),parent);return;}
+  if(depth>=4){this.el('span','Further details are in the downloaded report.',parent);return;}
+  const entries=Object.entries(value);if(!entries.length){this.el('span','None recorded',parent);return;}
+  const list=this.el('dl','',parent);list.className='provider-summary';
+  for(const [key,item]of entries.slice(0,40)){
+   this.el('dt',key.replaceAll('_',' '),list);const detail=this.el('dd','',list);
+   this.renderSupportDetails(detail,item,depth+1);
+  }
+  if(entries.length>40)this.el('p','Additional details are in the downloaded report.',parent);
+ },
  buildSupportCentre(parent){
   const centre=this.el('section','',parent);centre.className='support-centre section-card';
   const overview=this.el('div','',centre);
@@ -1859,8 +1899,8 @@ function fpaInstallAtlasUx(Panel){
     }
     if(key==='provider_api_activity')this.sectionLink('View Provider API activity in Stats','stats',box);
     if(key==='health_performance')this.el('p','Setup timings measure elapsed work and waits. Some stages are part of larger stages. Event-loop lag was not measured.',box);
-    const details=this.el('details','',box);this.el('summary','Technical details',details);
-    this.el('pre',JSON.stringify(data,null,2),details);
+    const details=this.el('details','',box);this.el('summary',categories[i]+' details',details);
+    this.renderSupportDetails(details,data);
    });
   };
   const load=async(profile=false)=>{if(loading)return;loading=true;try{const result=await this.api('support',{profile});if(!centre.isConnected)return;value=result;render();status.textContent='Sanitised snapshot ready. No provider request was made.';}catch{status.textContent='Support snapshot unavailable.';}finally{loading=false;}};
@@ -1871,8 +1911,8 @@ function fpaInstallAtlasUx(Panel){
   const errors=this.el('input','',this.el('label','Filter diagnostic error categories',centre));errors.type='search';errors.placeholder='Provider or category';errors.setAttribute('aria-label','Filter safe error categories');
   const filtered=this.el('p','',centre);filtered.setAttribute('role','status');errors.addEventListener('input',()=>{const term=errors.value.toLowerCase(),items=value?.troubleshooting_support?.recent_safe_errors||[];const selected=items.filter(e=>(e.provider+' '+e.category).toLowerCase().includes(term));filtered.textContent=selected.length?selected.map(e=>e.provider+': '+e.category).join(' · '):'No matching safe error categories.';});
   const links=this.el('nav','',centre);links.className='support-links';links.setAttribute('aria-label','Support resources');
-  this.link('Home Assistant logs','/config/logs',links);this.link('Documentation (repository access required)','https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/DIAGNOSTICS_AND_SUPPORT.md',links);this.link('Report an issue (repository access required)','https://github.com/LoznOz/fuel-prices-atlas/issues',links);
-  this.el('p','Repository links are currently private. If you do not have access, use the installation guide supplied with your build. No guaranteed support response is offered. Review diagnostics before sharing; never include credentials, private provider responses or backups.',centre);
+  this.link('Home Assistant logs','/config/logs',links);this.link('Documentation','https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/DIAGNOSTICS_AND_SUPPORT.md',links);this.link('Report an issue','https://github.com/LoznOz/fuel-prices-atlas/issues',links);
+  this.el('p','Review diagnostics before sharing; never include credentials, private provider responses or backups. No guaranteed support response is offered.',centre);
  }
  });
 }
@@ -1888,7 +1928,7 @@ const FPA_ATLAS_STYLE=`
 #find .search>form>.advanced{flex-basis:100%}
 .station-address{overflow-wrap:anywhere;line-height:1.5}.address-region{display:inline-block;max-width:100%;vertical-align:top}
 .source-terms-link{display:inline-block;margin-inline-end:.75em}
-.issue-bell[hidden]{display:none!important}.issue-bell{min-width:44px;min-height:44px;margin-inline:8px;font-size:1rem}.issue-bell[data-severity=warning]{color:var(--fpa-amber,#a65000)}.issue-bell[data-severity=error]{color:#c62828}.search-issue,.operational-issue{padding:12px;margin-block:8px;border-inline-start:4px solid #a65000;line-height:1.5;max-width:75ch}.search-issue[data-severity=error],.operational-issue[data-severity=error]{border-color:#c62828}.operational-issue button{margin:4px}.issue-dialog{max-width:850px}.map-location-tools{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}.map-location-tools label{flex:1 1 240px}.map-location-tools>div{flex-basis:100%}
+.issue-bell[hidden]{display:none!important}.issue-bell{min-width:44px;min-height:44px;margin-inline:8px;font-size:1rem}.issue-bell[data-severity=warning]{color:var(--fpa-amber,#a65000)}.issue-bell[data-severity=error]{color:#c62828}.search-issue,.operational-issue{padding:12px;margin-block:8px;border-inline-start:4px solid #a65000;line-height:1.5;max-width:75ch}.search-issue[data-severity=error],.operational-issue[data-severity=error]{border-color:#c62828}.operational-issue button{margin:4px}.issue-dialog{max-width:850px}.issue-dialog input[type=checkbox]{flex:none;width:20px;height:20px;min-height:20px;padding:0}.map-location-tools{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}.map-location-tools label{flex:1 1 240px}.map-location-tools>div{flex-basis:100%}
 :host [hidden],.notice:empty,.error:empty,.detail:empty,.end:empty{display:none!important}
 #overview{max-width:none}
 .overview-results,.results{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--station-min,230px),100%),1fr));gap:8px;align-items:stretch}
@@ -2110,19 +2150,19 @@ dialog>.ha-exit{margin-inline-start:8px}
 .extrema-results .atlas-quote .is-delayed{grid-column:1;grid-row:2;white-space:normal;justify-self:start}
 .extrema-results .atlas-quote:has(.is-delayed) .card-navigation{grid-column:2;grid-row:1 / span 2}
 .extrema-show-prices{margin-top:8px}
-header .nav-icon,dialog>.nav-icon,.provider-dialog-heading>.nav-icon,.station-heading-row .nav-icon{
+header .nav-icon,dialog>.nav-icon,.location-dialog-actions>.nav-icon,.provider-dialog-heading>.nav-icon,.station-heading-row .nav-icon{
  display:inline-grid;place-items:center;position:relative;isolation:isolate;
  flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;box-sizing:border-box;
  padding:0;border:0;border-radius:8px;background:transparent;color:white;box-shadow:none
 }
-header .nav-icon:hover,dialog>.nav-icon:hover,.provider-dialog-heading>.nav-icon:hover,.station-heading-row .nav-icon:hover{background:transparent;color:white}
+header .nav-icon:hover,dialog>.nav-icon:hover,.location-dialog-actions>.nav-icon:hover,.provider-dialog-heading>.nav-icon:hover,.station-heading-row .nav-icon:hover{background:transparent;color:white}
 .nav-icon::before{content:'';position:absolute;inset:7px;z-index:-1;border-radius:50%;background:#000}
 .nav-icon .fpa-icon{display:block;width:20px;height:20px;stroke-width:2.4}
 .nav-icon:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .station-heading-row h2:focus{outline:none}
 @media(forced-colors:active){
  .nav-icon::before{background:ButtonFace;border:1px solid ButtonText}
- header .nav-icon,dialog>.nav-icon,.provider-dialog-heading>.nav-icon,.station-heading-row .nav-icon{color:ButtonText}
+ header .nav-icon,dialog>.nav-icon,.location-dialog-actions>.nav-icon,.provider-dialog-heading>.nav-icon,.station-heading-row .nav-icon{color:ButtonText}
  .nav-icon:focus-visible{outline-color:Highlight}
 }
 #find .result-tools{margin-bottom:14px}

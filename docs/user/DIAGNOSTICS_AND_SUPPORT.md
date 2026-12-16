@@ -7,15 +7,14 @@ a provider request or automatically repeat the pending local request.
 Open **Settings → Diagnostics & support**. This reads a sanitised local snapshot;
 it does not request provider prices. Health, API activity, cache quality, automatic
 updates, environment and troubleshooting explain the current state. Expand
-Technical details for stages, accounting, HTTP results, exclusions and recovery.
+each section's details for stages, accounting, HTTP results, exclusions and recovery.
 **Updates eligible from** is the earliest eligibility, not promised completion.
 
 Copy support summary copies the sanitised snapshot. Download sanitised diagnostics
 prepares JSON and text; review them before sharing. Measure cached-data performance
 runs local work only. Home Assistant logs opens the instance logs. Contextual Help
-explains the current screen. Repository documentation and Issues require access
-while private; Page not found can mean missing permission. No formal support
-service or response time is promised.
+explains the current screen. Repository documentation and Issues are public.
+No formal support service or response time is promised.
 
 ## Prices unavailable or stale
 
@@ -37,12 +36,30 @@ confirm **Live pump price & availability**.
 ## Issues and notifications
 
 The Home bell appears for unresolved issues. Select it for cause, impact and next
-action. Acknowledge, Dismiss and Remind later change review preferences; they do
-not resolve a source fault. Administrators can configure native notifications and
-no repeat/hourly/daily reminders. Ordinary scheduled waits, disabled updates,
+action. Dismiss notification and Remind later change notification preferences;
+they do not resolve a source fault. Published builds may also show Acknowledge,
+which has the same notification effect as Dismiss. Administrators can configure native notifications and
+no repeat/hourly/daily reminders. Remind later uses the chosen interval, or one
+hour when only new faults are selected. Ordinary scheduled waits, disabled updates,
 initial catalogue discovery and routine name/brand changes are not faults.
 
 ### Prepared correction — not yet a published beta
+
+The corrective development candidate associates processing details with the
+same recorded acquisition request. If the latest request has no recorded
+processing detail, its cause remains unknown; an earlier request's details are
+not presented as the latest cause. This change has not yet been released.
+Native diagnostics label the scope of legacy connection and original finite-grant
+state separately from routine updates. An enabled routine configuration does not
+by itself mean that a request is currently permitted or that prices are available.
+In the corrective candidate, each support section presents its details as labelled
+fields; the downloadable JSON retains the full sanitised report.
+
+From an issue, **Download issue report** prepares a sanitised report for the
+affected provider without making a provider request. Review the downloaded JSON,
+then select **Open GitHub issue form**, describe what happened and attach the
+report. Do not include credentials, private provider responses or backups. The
+issue dialog's reporting and Help changes are also unreleased.
 
 The next consolidation distinguishes an update still running from an interrupted
 update whose outcome needs review. A pending reservation while the current owner

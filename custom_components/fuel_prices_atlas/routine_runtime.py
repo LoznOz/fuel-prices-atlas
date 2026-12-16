@@ -48,13 +48,12 @@ class ObservedSession:
         async def observe(request,handler):
             nonlocal called
             if called or not permitted():raise ValueError('routine_dispatch_not_authorized')
-            called=True;store=host.stores[p];pending=(await host.io(store.state))['pending']
-            if not pending:raise ValueError('routine_reservation_required')
-            identity=max(pending)
+            called=True;store=host.stores[p]
             persist=host.drained_io if p in ('NSW','VIC','QLD','NT') else host.io
-            try:await persist(store.handoff,identity,host.clock())
+            try:identity=await persist(store.handoff_latest,host.clock())
             except Exception as error:
-                if p=='QLD':host.qld_accounting_failure('handoff',error)
+                if p=='QLD' and not (type(error) is ValueError and error.args==('routine_reservation_required',)):
+                    host.qld_accounting_failure('handoff',error)
                 raise
             if not permitted():raise ValueError('routine_dispatch_not_authorized')
             response=await handler(request)
@@ -327,7 +326,7 @@ class Host:
             if store is not None:store.close()
             raise
         old=self.stores.get(p);self.stores[p]=store
-        store.dispatch_guard=lambda op,at:self.recheck_dispatch(p,op,at)
+        store.dispatch_guard=lambda op,at,state,charges:self.recheck_dispatch(p,op,at,state,charges)
         if old is not None:old.close()
         self.seed_verified[p]=True
         self.errors.pop(p,None)
@@ -650,10 +649,11 @@ class Host:
         self.seed_verified[p]=self.stores[p].origin['seed']==expected
         if not self.seed_verified[p]:raise ValueError('routine_original_accounting_changed')
 
-    def recheck_dispatch(self,p,op,at):
+    def recheck_dispatch(self,p,op,at,state=None,charges=None):
         self.verify_seed(p)
         if not self.enabled(p):raise BudgetHold('routine_dispatch_not_authorized')
-        store=self.stores[p];state,charges=store.read_accounting()
+        store=self.stores[p]
+        if state is None or charges is None:state,charges=store.read_accounting()
         if sum(utc(at)-timedelta(days=31)<stamp<=utc(at) for _,stamp in charges)>=self.effective_ceiling(p):
             raise BudgetHold('routine_personal_budget_exhausted')
         if any(e['kind']=='response' and e.get('server_not_before') and
@@ -906,7 +906,7 @@ class Host:
                             elif any(v!='accepted' for v in statuses):outcome='partial_jurisdiction_retained'
                         else:
                             self.refreshing[p]=op
-                            if p=='VIC':stage='acquisition'
+                            stage='acquisition'
                             document=await client.acquire(op,lifecycle=trace) if trace else await client.acquire(op)
                             if p=='VIC':
                                 from .vic_beta import advance
@@ -918,11 +918,15 @@ class Host:
                                 await trace.record('validation_started')
                                 value=await self.vic_io(lambda:advance(old,document,evidence=evidence,detected_at=utc(self.clock())))
                             else:
+                                stage='document_validation'
                                 await self.io(snapshots.validate_document,p,document)
                             if p!='VIC':
+                                stage='cache_load'
                                 old=(await self.io(store.load_cache)) or ()
                                 docs={d.envelope.operation:d for d in old};docs[op]=document;value=tuple(docs.values())
-                                if set(docs)==set(POLICIES[p]['operations']):await self.io(snapshots.build_qld,value)
+                                if set(docs)==set(POLICIES[p]['operations']):
+                                    stage='bundle_validation'
+                                    await self.io(snapshots.build_qld,value)
                             else:
                                 processing=vic_lifecycle.accepted(document,evidence)
                                 await trace.record('validation_completed',**vic_lifecycle.validation_fields(processing))
@@ -950,6 +954,22 @@ class Host:
                             if processing is None:processing=audit_processing
                         state=await self.io(store.state);current=set(state['pending'])-before
                         statuses=[v for k,v in state['responses'].items() if k in current]
+                        if p=='QLD':
+                            # Fixed-vocabulary metadata only: never log or store
+                            # exception strings, headers, credentials or bodies.
+                            from .failure_evidence import describe
+                            processing=describe(p,op,stage,error)
+                            if len(current)==1:processing['request_id']=next(iter(current))
+                            if processing['http_status'] is None and statuses:
+                                processing['http_status']=statuses[-1]
+                            processing['last_verified_stage']=(
+                                'body_complete' if document is not None else
+                                'headers_received' if statuses else
+                                'handoff' if any(i in state['handoffs'] for i in current) else
+                                'reservation' if current else 'preflight')
+                            import logging
+                            try:logging.getLogger(__name__).warning('FPA acquisition failure: %s',processing)
+                            except Exception:pass  # Logging must not interrupt accounting.
                         if p=='VIC':
                             from .vic_beta import failure
                             if trace.failure and trace.failure['failed_stage']=='body_persistence':
@@ -981,6 +1001,18 @@ class Host:
                                 processing['original_retained']=original_retained
                                 processing['response_envelope']=document.envelope.public()
                                 processing['retention_verification']='persistent_readback_sha256' if original_retained else 'not_verified'
+                        if p in ('NSW','VIC') and processing is not None:
+                            processing['request_ids']=sorted(current)
+                            # These values come from each connector's closed
+                            # diagnostic vocabulary; do not log response shapes,
+                            # exception messages or retained source material.
+                            safe={'provider':p,'operation':op,'request_ids':sorted(current),
+                                'stage':processing.get('validation_stage'),
+                                'reason_code':processing.get('reason_code') or processing.get('diagnostic_code'),
+                                'exception_type':processing.get('exception_type')}
+                            import logging
+                            try:logging.getLogger(__name__).warning('FPA acquisition failure: %s',safe)
+                            except Exception:pass
                         if statuses and statuses[-1] in (401,403):hold='invalid_auth';outcome='invalid_auth'
                         if p=='VIC' and statuses and statuses[-1] in (301,302,303,307,308,400,404):hold='request_rejected'
                         if p=='VIC' and (stage in ('original_retention','cache_load')
@@ -1399,7 +1431,12 @@ class Host:
             if p=='NT':result[p]['nt_batch_progress']=self.nt_batch_progress(result[p]['recovery'])
             result[p]['credentials_validated_in_process']=p in self.validated
             result[p]['runtime_error']=self.errors.get(p)
-            result[p]['last_processing_diagnostic']=next((v['processing_diagnostic'] for v in reversed(state['cycles']) if 'processing_diagnostic' in v),None)
+            # A newer failed or pending request may have no processing record.
+            # Never present an older request's record as the newer one's cause.
+            from .support import processing_for_request
+            latest_request=(latest[0] if latest else None) if p in ('QLD','WA','NT') else next(
+                (i for i,event in reversed_events(state) if event['kind']=='reserve'),None)
+            result[p]['last_processing_diagnostic']=processing_for_request(state,latest_request)
             if p=='NSW':
                 result[p]['request_states']='NSW|TAS'
                 result[p]['operation_reservations']={op:historical_operations.get(op,{}).get('charged',0)+sum(e['kind']=='reserve' and e.get('endpoint_operation',e.get('operation'))==op for e in state['events']) for op in POLICIES[p]['operations']}

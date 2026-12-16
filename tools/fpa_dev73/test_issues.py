@@ -4,6 +4,14 @@ from custom_components.fuel_prices_atlas import operational_issues as issues
 from tools.provider_validation.test_identity_registry_runtime import instance
 
 
+def test_exhausted_recovery_explains_expiry_and_distinguishes_provider_quota():
+    value=issues.classify('QLD',{'automatic_updates_configured':True,'cache_state':'expired',
+        'recovery':{'state':'retry_limit_reached','action':'hold'}})
+    assert 'separate from the provider account quota' in value['cause']
+    assert 'expired' in value['impact'] and 'Download the issue report' in value['remedy']
+    assert value['automatic_recovery'] is False
+
+
 @pytest.mark.parametrize('details',[
     {'automatic_updates_configured':False,'cache_state':'expired'},
     {'cache_state':'missing','recovery':{'state':'initial_acquisition','action':'wait'}},

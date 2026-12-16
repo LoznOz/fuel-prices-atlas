@@ -259,7 +259,7 @@ async def attach(hass,installation):
 
 async def options_step(flow,user_input=None):
     import voluptuous as vol
-    from .routine_policy import KEY,OPTION,POLICIES,parse
+    from .routine_policy import KEY,OPTION,POLICIES,parse,defaults
     from .routine_options import native_input, advanced_fields
     entry=flow.config_entry
     current=parse('WA',entry.options.get(OPTION))
@@ -296,6 +296,7 @@ async def options_step(flow,user_input=None):
         'Saving with updates off schedules no requests.')
     current = getattr(flow, '_routine_review_draft', current)
     return flow.async_show_form(step_id='wa_dormant',errors=errors,
-        description_placeholders={'permission_gap':PERMISSION_GAP,'estimate':explanation},
+        description_placeholders={'permission_gap':PERMISSION_GAP,'estimate':explanation,
+            'default_rolling_limit':str(defaults('WA')['rolling_limit'])},
         data_schema=vol.Schema({vol.Required('enabled',default=current['enabled']):bool,
             vol.Optional('advanced', default={}): advanced_fields('WA', current)}))

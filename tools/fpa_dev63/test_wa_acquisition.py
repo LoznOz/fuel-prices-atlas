@@ -126,6 +126,9 @@ async def test_retry_and_server_hold_survive_restart(journal):
     state, charges = journal.read_accounting()
     assert state['responses'] == {1: 503} and len(charges) == 1
     assert state['cycles'][0]['outcome'] == 'retryable_http'
+    failure=state['cycles'][0]['processing_diagnostic']
+    assert failure['request_id']==1 and failure['reason_code']=='http_status_rejected'
+    assert failure['http_status']==503 and failure['last_verified_stage']=='headers_received'
     feed.now += timedelta(hours=6)
     restarted = feed.engine(journal)
     await restarted.tick()
@@ -151,7 +154,11 @@ async def test_deterministic_failure_is_held_without_replacing_previous_cache(jo
     feed.selections['tomorrow'] = 200, {}, rss(item(day='2028-02-29'))
     engine = feed.engine(journal)
     await engine.tick()
-    assert journal.state()['hold'] == 'wa_acquisition_review'
+    state=journal.state()
+    assert state['hold'] == 'wa_acquisition_review'
+    failure=state['cycles'][-1]['processing_diagnostic']
+    assert failure['reason_code']=='wa_response_period_conflict'
+    assert failure['lifecycle_outcome']=='validation_rejected'
     assert engine.snapshot.rows[0].raw_source_time == '2028-02-29'
     feed.now += timedelta(hours=7)
     await feed.engine(journal).tick()
@@ -348,7 +355,7 @@ async def test_two_providers_acquire_with_independent_journals_and_restore(monke
     from homeassistant.helpers import dispatcher
     from custom_components.fuel_prices_atlas import fuelcheck_storage, provider_compliance, routine_runtime, wa_cache
     from custom_components.fuel_prices_atlas.routine_policy import OPTION, defaults
-    from synthetic_qld import SyntheticQLDSession
+    from tools.visual_review.synthetic_qld import SyntheticQLDSession
 
     directory = run_path(str(Path(__file__).resolve().parents[1] / 'fpa_vic_station_drift' / 'disk_fixture.py'))['DiskDirectory']
     monkeypatch.setattr(routine_storage, 'PrivateDirectory', directory)
@@ -412,6 +419,36 @@ async def test_two_providers_acquire_with_independent_journals_and_restore(monke
         assert len(wa_charges) == len(feed.requests)
         assert host.stores['QLD'].origin['account'] != host.stores['WA'].origin['account']
         qld_rows, wa_rows = host.snapshots['QLD'].rows, host.snapshots['WA'].rows
+        # A populated installation receives headers, then the body stream fails.
+        # Verify the real host records this attempt's cause and keeps old data.
+        original_request=qld_feed.request
+        @asynccontextmanager
+        async def interrupted_request(*args,**kwargs):
+            async with original_request(*args,**kwargs) as response:
+                async def chunks(_size):
+                    raise TimeoutError('synthetic private detail must not be recorded')
+                    yield b''
+                response.content=SimpleNamespace(iter_chunked=chunks)
+                yield response
+        qld_feed.request=interrupted_request
+        feed.now+=timedelta(minutes=qld.options[OPTION]['price_minutes']+1)
+        await host.tick()
+        qld_state,qld_charges=host.stores['QLD'].read_accounting()
+        wa_state,wa_charges=host.stores['WA'].read_accounting()
+        failure=qld_state['cycles'][-1]['processing_diagnostic']
+        assert failure['reason_code']=='timeout' and failure['http_status']==200
+        assert failure['last_verified_stage']=='headers_received'
+        assert failure['request_id'] in qld_state['cycles'][-1]['requests']
+        assert 'synthetic private detail' not in repr(qld_state)
+        from custom_components.fuel_prices_atlas import support
+        activity,recovery=support.routine_facts(host,[])
+        report=support.project({},versions={},activity=activity,recovery=recovery)
+        reported=report['background_updates_recovery']['QLD']['last_processing_failure']
+        assert reported['reason_code']=='timeout' and reported['http_status']==200
+        assert 'synthetic private detail' not in repr(report)
+        assert host.snapshots['QLD'].rows==qld_rows
+        assert all(row in host.snapshots['WA'].rows for row in wa_rows)
+        wa_rows=host.snapshots['WA'].rows
     finally:
         host.close()
     qld.options[OPTION] = {**qld.options[OPTION], 'enabled': False}

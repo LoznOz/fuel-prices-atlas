@@ -519,9 +519,11 @@ class Store:
             archive=state.get('archived_usage')
             if archive is not None and datetime.fromisoformat(archive['through'])>=now-timedelta(days=92):
                 raise BudgetHold('routine_compacted_clock_untrusted')
+            # state() already verified the complete journal under this same
+            # lock. Replaying it again here adds no newer authorised event.
+            charges=self._charges(state['events'])
             guard=getattr(self,'dispatch_guard',None)
-            scheduling=guard(operation,now) if guard is not None else None
-            charges=self.charges()
+            scheduling=guard(operation,now,state,charges) if guard is not None else None
             if any(at>now for op,at in charges):raise BudgetHold('routine_future_clock')
             if sum(now-WINDOW<at<=now for op,at in charges)>=self.ceiling:raise BudgetHold('routine_rolling_budget_exhausted')
             if self.provider in ('VIC','QLD','WA','NT'):
@@ -552,6 +554,17 @@ class Store:
             if request not in state['pending'] or request in state['handoffs']:raise StorageError('routine_handoff_conflict')
             self._append('handoff',at,request=request,
                 verify_write='transport_guard' in state['pending'][request])
+
+    def handoff_latest(self,at):
+        """Select and record the pending request from one verified locked state."""
+        with self.io.locked():
+            state=self.state()
+            if not state['pending']:raise ValueError('routine_reservation_required')
+            request=max(state['pending'])
+            if request in state['handoffs']:raise StorageError('routine_handoff_conflict')
+            self._append('handoff',at,request=request,
+                verify_write='transport_guard' in state['pending'][request])
+            return request
 
     def _pretransport_candidate(self,state,now,*,cohort_verified,owner_active):
         """Adapt a complete private-journal replay to the shared pure predicate."""
