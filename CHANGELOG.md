@@ -9,6 +9,9 @@
   validation facts across the existing provider paths.
 - Reuse verified journal state during reservation and handoff to remove repeated
   full accounting replays without removing the separate append integrity check.
+- Keep the cumulative network request deadline separate from durable local
+  accounting and validation; preserve provider limits and drain in-flight writes
+  before returning cancellation. Local work has a separate bounded wait.
 - Correct issue-dialog navigation icon and checkbox sizing, replace unrelated
   Help, and offer an issue-specific sanitised report and reporting links.
 - Queensland's physical acquisition failure remains under investigation; this

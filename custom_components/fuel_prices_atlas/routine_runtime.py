@@ -23,6 +23,8 @@ from .fuelcheck_runtime import HOST as FAMILY
 from .provider_runtime import HOST as INDEPENDENT
 from .local_installation import KEY as INSTALLATION
 from ._vendor.nsw_tas_fuel.diagnostics import parse_retry_after
+from .core_bridge import core_module
+network_budget=core_module('network_budget')
 
 def serialized(method):
     @wraps(method)
@@ -50,17 +52,20 @@ class ObservedSession:
             if called or not permitted():raise ValueError('routine_dispatch_not_authorized')
             called=True;store=host.stores[p]
             persist=host.drained_io if p in ('NSW','VIC','QLD','NT') else host.io
-            try:identity=await persist(store.handoff_latest,host.clock())
+            try:identity=await network_budget.local_io(persist(store.handoff_latest,host.clock()))
             except Exception as error:
                 if p=='QLD' and not (type(error) is ValueError and error.args==('routine_reservation_required',)):
                     host.qld_accounting_failure('handoff',error)
+                if p=='NSW' and isinstance(error,network_budget.LocalOperationTimeout):
+                    from ._vendor.nsw_tas_fuel.client import NSWFuelApiClientLocalProcessingError
+                    raise NSWFuelApiClientLocalProcessingError('local handoff timed out') from None
                 raise
             if not permitted():raise ValueError('routine_dispatch_not_authorized')
             response=await handler(request)
             retry=parse_retry_after(response.headers.get('Retry-After'))
             received=utc(host.clock())
             try:
-                await persist(store.response,identity,response.status,received,received+timedelta(seconds=retry) if retry is not None else None)
+                await network_budget.local_io(persist(store.response,identity,response.status,received,received+timedelta(seconds=retry) if retry is not None else None))
             except (Exception, asyncio.CancelledError) as error:
                 if p=='VIC':
                     if not isinstance(error,asyncio.CancelledError):
@@ -76,13 +81,18 @@ class ObservedSession:
                 elif p=='QLD':
                     if not isinstance(error,asyncio.CancelledError):host.qld_accounting_failure('response',error)
                     response.close()
+                elif p=='NSW':
+                    response.close()
+                    if isinstance(error,network_budget.LocalOperationTimeout):
+                        from ._vendor.nsw_tas_fuel.client import NSWFuelApiClientLocalProcessingError
+                        raise NSWFuelApiClientLocalProcessingError('local response accounting timed out') from None
                 raise
             if retry is not None:host.retry_after[p]=max(host.retry_after.get(p,0),retry)
             return response
         kwargs['middlewares']=(*previous,observe)
         if kwargs.get('allow_redirects') is not False:raise ValueError('routine_redirects_forbidden')
         acquisition(self.host.hass)
-        return self.session.request(*args,**kwargs)
+        return network_budget.Session(self.session).request(*args,**kwargs)
 
 class View:
     def __init__(self,host,legacy):self.routine=host;self.legacy=legacy
@@ -469,7 +479,7 @@ class Host:
     def _client(self,p):
         entry=self.entry(p);store=self.stores[p]
         if p=='NSW':
-            from ._vendor.nsw_tas_fuel.client import NSWFuelApiClient
+            from ._vendor.nsw_tas_fuel.client import NSWFuelApiClient,NSWFuelApiClientLocalProcessingError
             values=entry.data['credentials']
             client=NSWFuelApiClient(self._session(p),values['client_id'],values['client_secret'])
             generation=self.generations.get(p,0)
@@ -485,7 +495,16 @@ class Host:
                     store.reserve(kind,self.clock(),gap,
                         guarded_transport=kind in POLICIES[p].get('pretransport_operations',()))
                     self.cached_states[p]=store.state()
-            client.claim_full_transport(reserve,executor=self.hass.async_add_executor_job)
+            async def reserve_bounded(callback,*args):
+                try:return await network_budget.local_io(self.drained_io(callback,*args))
+                except network_budget.LocalOperationTimeout:
+                    raise NSWFuelApiClientLocalProcessingError('local operation timed out') from None
+            async def process_bounded(callback,*args):
+                try:return await network_budget.local_thread(callback,*args)
+                except network_budget.LocalOperationTimeout:
+                    raise NSWFuelApiClientLocalProcessingError('local operation timed out') from None
+            client.claim_full_transport(reserve,executor=reserve_bounded,
+                processing_executor=process_bounded)
         else:
             from .provider_transport import Client
             persist=self.drained_io if p in ('VIC','QLD') else self.io
@@ -816,7 +835,7 @@ class Host:
 
             def client():
                 session=self.session_factory('WA') if self.session_factory else async_get_clientsession(self.hass)
-                return Client('WA',session,store,{},self.drained_io,clock=self.clock,enabled=True)
+                return Client('WA',network_budget.Session(session),store,{},self.drained_io,clock=self.clock,enabled=True)
 
             engine=self.wa_engine=Engine(store,client,self.drained_io,self.clock,authorisation,
                 POLICIES['WA']['operations'],cache=Cache(self.hass,entry.data['connection_id']))
@@ -892,7 +911,10 @@ class Host:
                                 if error is None:shape=diagnostic.structure(text)
                                 else:processing=diagnostic.failure(op,stage,error,shape)
                             stage='acquisition'
-                            document=await client.async_combined_document(op,observe_document=observe)
+                            # OAuth and data are separately charged HTTP requests,
+                            # but share one cumulative acquisition network budget.
+                            async with network_budget.acquisition(30):
+                                document=await client.async_combined_document(op,observe_document=observe)
                             stage='clock_validation'
                             finished=utc(self.clock())
                             if finished<started or time.monotonic()<mono:raise ValueError('routine_clock_conflict')

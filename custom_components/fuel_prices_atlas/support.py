@@ -211,6 +211,8 @@ def existing_failure(value,provider):
             'unsupported_combined_shape':('A supported combined response structure','The response structure was not supported.'),
             'unsupported_reference_shape':('A supported reference response structure','The reference structure was not supported.'),
             'response_json_invalid':('A valid response document','The response could not be decoded as valid JSON.'),
+            'local_processing_timeout':('Local accounting or processing to finish within its bounded wait',
+                'The local wait expired; any durable worker must finish draining before ownership is released.'),
             'authentication_rejected':('Provider access to be accepted','The provider rejected authentication.')}
         expected,observed=rules.get(reason,('An accepted source response and successful processing.',
             'The recorded processing result is '+reason.replace('_',' ')+'.'))
@@ -241,12 +243,26 @@ def existing_failure(value,provider):
             'next_action':'Review this request and its recovery status before another attempt.'}
     if provider=='NT':
         reasons={'response_body_empty':('A nonempty provider response body','The response body was empty.'),
-            'response_body_exceeds_limit':('A response within the configured operation limit','The response exceeded that limit.')}
+            'response_body_exceeds_limit':('A response within the configured operation limit','The response exceeded that limit.'),
+            'nt_reference_envelope':('A valid NT reference envelope','The reference envelope was invalid.'),
+            'nt_reference_rejected':('A usable NT reference catalogue','The reference catalogue was rejected.'),
+            'nt_fuel_mapping_conflict':('Fuel metadata to match the reviewed mapping','A fuel mapping conflicted with the reviewed mapping.'),
+            'nt_price_envelope':('A valid NT price envelope','The price envelope was invalid.'),
+            'nt_catalogue_after_price':('Reference data acquired before prices','The reference catalogue was acquired after the price request began.'),
+            'nt_outlet_scope_conflict':('Returned outlets to match the requested outlet set','The returned outlet set differed from the requested set.'),
+            'nt_price_shape_rejected':('A supported outlet-price structure','The outlet-price structure was rejected.'),
+            'nt_price_payload_rejected':('An acceptable price payload','The price payload failed validation.'),
+            'nt_cohort_incomplete':('A complete set of price batches','The price batch cohort was incomplete.'),
+            'nt_cohort_time_order':('Price batches in acquisition order','The cohort acquisition times were out of order.'),
+            'nt_cohort_without_usable_observations':('At least one usable or explicitly unavailable observation','The cohort contained neither.'),
+            'nt_price_outside_supported_range':('A price within the supported numeric range','The price was outside the supported range.'),
+            'nt_pending_cohort_invalid':('A pending cohort within the expected batch count','The pending cohort exceeded the expected batch count.')}
         reason=value.get('reason_code')
         if type(reason) is not str or reason not in reasons:return None
         expected,observed=reasons[reason]
         return {'provider':'NT','reason_code':reason,'request_ids':requests,
-            'processing_stage':'acquisition','expected_condition':expected,'observed_condition':observed,
+            'processing_stage':'validation' if reason.startswith('nt_') else 'acquisition',
+            'expected_condition':expected,'observed_condition':observed,
             'next_action':'Review this request and its recovery status before another attempt.'}
     return None
 

@@ -286,8 +286,10 @@ class Engine:
             # Refresh the durable charge projection before handoff. A cancelled
             # reservation remains charged and holds the connector for review.
             try:
-                request_id = await host.drained_io(partial(self.store.reserve,operation,utc(host.clock()),SPACING,
-                    guarded_transport=operation in POLICIES['NT']['pretransport_operations']))
+                from .core_bridge import core_module
+                request_id = await core_module('network_budget').local_io(host.drained_io(partial(
+                    self.store.reserve,operation,utc(host.clock()),SPACING,
+                    guarded_transport=operation in POLICIES['NT']['pretransport_operations'])))
             except BudgetHold:
                 return
             host.refreshing['NT'] = operation
@@ -314,7 +316,9 @@ class Engine:
                             'request_rejected':'http_status_rejected','invalid_auth':'http_status_rejected'}.get(error.code)
                     except (aiohttp.ClientConnectionError, aiohttp.ClientPayloadError, TimeoutError) as error:
                         outcome = 'transport_failure'
-                        failure_reason = ('timeout' if isinstance(error,TimeoutError) else
+                        from .core_bridge import core_module
+                        failure_reason = ('local_operation_timeout' if isinstance(error,core_module('network_budget').LocalOperationTimeout) else
+                            'timeout' if isinstance(error,TimeoutError) else
                             'body_read_error' if isinstance(error,aiohttp.ClientPayloadError) else 'connection_error')
                     except ValueError as error:
                         outcome, hold = 'validation_rejected', 'request_rejected'

@@ -89,6 +89,10 @@ class NSWFuelApiClientDataError(NSWFuelApiClientError):
     """No usable typed native acquisition; raw provider text is never exposed."""
 
 
+class NSWFuelApiClientLocalProcessingError(NSWFuelApiClientError):
+    """Bounded local accounting or processing did not complete in time."""
+
+
 def _native_data_error() -> NSWFuelApiClientDataError:
     error = NSWFuelApiClientDataError("FuelCheck native document validation failed")
     error.native_rejections = NativeRejections(
@@ -207,6 +211,7 @@ class NSWFuelApiClient:
         self._token_reuses = 0
         self._dispatch_reservation = None
         self._dispatch_executor = None
+        self._processing_executor = None
         self._controlled_selector = None
         self._controlled_counts = {}
         self._full_lock = asyncio.Lock()
@@ -241,12 +246,14 @@ class NSWFuelApiClient:
             self._http_request_counts["retries"] += 1
             state.retries += 1
 
-    def claim_full_transport(self, durable_reservation, *, executor=None) -> None:
+    def claim_full_transport(self, durable_reservation, *, executor=None, processing_executor=None) -> None:
         """Single owner; no guard replacement, unguarded API or credential export."""
-        if self._dispatch_reservation is not None or not callable(durable_reservation):
+        if (self._dispatch_reservation is not None or not callable(durable_reservation)
+                or processing_executor is not None and not callable(processing_executor)):
             raise ValueError('FuelCheck client already owned or invalid reservation')
         self._dispatch_reservation = durable_reservation
         self._dispatch_executor = executor
+        self._processing_executor = processing_executor
 
     @_detach_error_chain
     async def async_full_document(self, selector: str) -> NativeDocument:
@@ -418,9 +425,15 @@ class NSWFuelApiClient:
 
                     try:
                         if _typed_native:
-                            text = await response.text(encoding="utf-8")
-                            validate_json_nesting(text)
-                            result = NativeDocument.parse(text).data
+                            def parse_token(value):
+                                if isinstance(value,bytes):value=value.decode('utf-8')
+                                validate_json_nesting(value)
+                                return NativeDocument.parse(value).data
+                            if self._processing_executor is not None:
+                                raw = await response.read()
+                                result = await self._processing_executor(parse_token,raw)
+                            else:
+                                result = parse_token(await response.text(encoding="utf-8"))
                         elif "application/json" in response.content_type:
                             result = await response.json()
                         else:
@@ -536,7 +549,12 @@ class NSWFuelApiClient:
         async def _parse_response(response: ClientResponse) -> Any:
             if _response_loader is not None and 200 <= response.status < 300:
                 try:
-                    text = await response.text(encoding="utf-8")
+                    if self._processing_executor is not None:
+                        raw = await response.read()
+                        def decode_and_load(value):return _response_loader(value.decode('utf-8'))
+                        return await self._processing_executor(decode_and_load,raw)
+                    else:
+                        text = await response.text(encoding="utf-8")
                 except UnicodeError:
                     if _typed_native:
                         raise _native_data_error() from None

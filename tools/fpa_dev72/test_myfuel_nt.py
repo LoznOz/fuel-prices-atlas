@@ -401,6 +401,11 @@ async def test_wrong_scope_held_and_last_good_retained(app):
     assert host.cached_states['NT']['hold'] == 'request_rejected'
     assert host.cached_states['NT']['cycles'][-1]['processing_diagnostic']['last_verified_stage'] == 'download_completed'
     assert host.cached_states['NT']['cycles'][-1]['processing_diagnostic']['reason_code'] == 'nt_outlet_scope_conflict'
+    activity,recovery=support.routine_facts(host,())
+    report=support.project({'NT':{}},versions={},activity=activity,recovery=recovery)
+    failure=report['background_updates_recovery']['NT']['last_processing_failure']
+    assert failure['reason_code']=='nt_outlet_scope_conflict'
+    assert 'returned outlet set differed' in failure['observed_condition']
     feed.advance(minutes=720)
     await step(feed, host)
     assert len(feed.calls) == 6

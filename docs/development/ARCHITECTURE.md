@@ -123,6 +123,26 @@ Saving access details, validation, agreement, acquisition authority, enabled
 updates and usable prices are distinct. Unknown reuse rights do not default to
 unrestricted permission. No search, map selection or Help action calls providers.
 
+### Cumulative network and local-work deadlines — owner approval, 16 December 2026
+
+The acquisition owner gives each provider operation one cumulative 30-second
+network budget. FuelCheck's OAuth and data requests share the same budget for
+one combined acquisition; the deadline does not restart between network stages.
+The session wrapper pauses that budget only for explicitly identified local
+accounting, durable journal writes and local document processing. Existing
+connection and socket-specific limits remain in force. Local asynchronous work
+has a separate 60-second wait; a timed-out or cancelled durable worker must
+drain before its owner releases the operation, so this is not a hard guarantee
+that a blocked filesystem worker will terminate within 60 seconds. A local
+timeout is diagnosed separately from a network timeout.
+
+Reservations remain charged and durable before handoff; recorded responses,
+provider limits, compliance checks, holds and recovery authority remain intact.
+No deadline change grants a retry or a provider request. Budget state belongs to
+the acquisition task: child tasks cannot pause another task's deadline. The
+earlier physical QLD exception was not recorded, so the journal timing supports
+the timeout mechanism without proving the particular historical exception.
+
 Core uses exact canonical fuels, eligibility and ranking over retained local data.
 Fixed Home and client-specific current/saved/temporary origins coexist. Denied,
 stale, inaccurate or unavailable GPS falls back to manual map selection. Directions

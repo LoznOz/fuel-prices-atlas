@@ -68,3 +68,12 @@ def test_successful_connector_outcomes_are_not_reported_as_failures():
         'reason_code':'vic_snapshot_accepted'},'VIC') is None
     assert support.existing_failure({'schema':'fpa.processing.diagnostic.v1',
         'diagnostic_code':'success'},'NSW') is None
+
+
+def test_fuelcheck_local_timeout_is_not_reported_as_network_timeout():
+    from custom_components.fuel_prices_atlas import processing_diagnostics
+    from custom_components.fuel_prices_atlas._vendor.nsw_tas_fuel.client import NSWFuelApiClientLocalProcessingError
+    value=processing_diagnostics.failure('full','acquisition',NSWFuelApiClientLocalProcessingError('synthetic detail'))
+    safe=support.existing_failure(value,'NSW')
+    assert safe['reason_code']=='local_processing_timeout'
+    assert 'synthetic detail' not in repr(safe)

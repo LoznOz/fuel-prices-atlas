@@ -11,14 +11,15 @@
     "lossless.py": "39ef5ecad755efc999d1b6da2661b7b95794580448921e5d47af3bc43b09a3b2",
     "native_batch.py": "c1ffd95f4ec397437f2544e887c173eaf9f224af267f90445ddb40480a8721cb"
   },
-  "native_packaged_client_sha256": "76a4a60fd42933c0048763722435317e40a4a0628d7787ed021252a9d23bc97c",
+  "native_packaged_client_sha256": "291b56f71b7a6e25ebbaa555f2bcdf38e318300c4dc1454d920a1b7993df2aea",
   "changes": [
     "guarded public full-document/full-batch/OAuth boundary",
     "single durable pre-dispatch owner",
     "no retry/redirect",
     "monotonic token expiry",
     "absolute native acquisition validation",
-    "runtime-only credential replacement"
+    "runtime-only credential replacement",
+    "cumulative network timeout separated from bounded local accounting and processing"
   ],
   "requirements": [
     "tzdata==2026.5"

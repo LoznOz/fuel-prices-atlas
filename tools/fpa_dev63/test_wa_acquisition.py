@@ -147,6 +147,27 @@ async def test_retry_and_server_hold_survive_restart(journal):
     assert len(feed.requests) == 2
 
 
+async def test_wa_slow_local_accounting_does_not_consume_network_budget(journal,monkeypatch):
+    from custom_components.fuel_prices_atlas.core_bridge import core_module
+    budget=core_module('network_budget');original=budget.operation
+    @asynccontextmanager
+    async def scaled(seconds):
+        assert seconds==30
+        async with original(0.10):yield
+    monkeypatch.setattr(budget,'operation',scaled)
+    feed=Feed()
+    async def slow_io(function,*args,**kwargs):
+        await asyncio.sleep(0.15)
+        return function(*args,**kwargs)
+    engine=Engine(journal,lambda:Client('WA',budget.Session(feed),journal,{},slow_io,
+        clock=lambda:feed.now,enabled=True),slow_io,lambda:feed.now,
+        lambda:feed.authorization,('11-tomorrow',))
+    await engine.tick()
+    assert engine.status=='success' and len(feed.requests)==1
+    state,charges=journal.read_accounting()
+    assert len(charges)==1 and len(state['responses'])==1 and not state['pending']
+
+
 async def test_deterministic_failure_is_held_without_replacing_previous_cache(journal):
     feed = Feed()
     await feed.engine(journal).tick()

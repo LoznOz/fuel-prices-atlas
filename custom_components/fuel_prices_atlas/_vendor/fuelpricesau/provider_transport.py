@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
 from .timezones import _utc_instant as utc
 from .adapters import fuelwatch_wa as fuelwatch
+from . import network_budget
 
 WA_VALIDATION_FAILURES=frozenset(('wa_response_period_conflict','wa_no_independent_price_rows',
     'invalid_wa_rss_xml','unsupported_rss','invalid_wa_xml_encoding','xml_declarations_forbidden',
@@ -26,7 +27,7 @@ class AcquisitionError(Exception):
         # Never retain exception text, response content, URLs or credentials.
         self.stage=stage if stage in ('preflight','connection_or_headers','response_metadata','body_stream','body_finalisation') else None
         self.reason=reason if reason in ('http_status_rejected','content_type_rejected','body_size_limit',
-            'body_read_error','timeout','connection_error','processing_error',*WA_VALIDATION_FAILURES) else None
+            'body_read_error','timeout','local_operation_timeout','connection_error','processing_error',*WA_VALIDATION_FAILURES) else None
         self.http_status=http_status if type(http_status) is int and 100<=http_status<=599 else None
         self.content_type=content_type if content_type in ('json','xml','other','missing') else None
         super().__init__(self.code)
@@ -109,7 +110,7 @@ class Client:
         try:
             async with self.lock:
                 if not self.enabled:raise AcquisitionError('not_authorized')
-                await self.persist(self.compliance_check)
+                await network_budget.local_io(self.persist(self.compliance_check))
                 url,params=request_definition(self.provider,operation)
                 wa_day=None
                 if self.provider=='WA':
@@ -122,24 +123,24 @@ class Client:
                 async def reserve(request,handler):
                     nonlocal called,started,tick
                     if called or not self.enabled or str(request.url.origin())!=ORIGINS[self.provider]:raise AcquisitionError('not_authorized')
-                    await self.persist(self.compliance_check)
+                    await network_budget.local_io(self.persist(self.compliance_check))
                     called=True
                     started=utc(self.clock());tick=self.monotonic()
                     if wa_day is not None and fuelwatch.request_day(operation,started)!=wa_day:
                         raise AcquisitionError('not_authorized')
                     if wa_day is not None and lifecycle is not None and not lifecycle.active():
                         raise AcquisitionError('not_authorized')
-                    request_id=await self.persist(self.store.reserve,operation,started,minimum_gap(self.provider,operation))
+                    request_id=await network_budget.local_io(self.persist(self.store.reserve,operation,started,minimum_gap(self.provider,operation)))
                     if lifecycle is not None:
                         lifecycle.request_id = request_id
                     if not self.enabled:raise AcquisitionError('not_authorized')
-                    await self.persist(self.compliance_check)
+                    await network_budget.local_io(self.persist(self.compliance_check))
                     if wa_day is not None and (
                         not self.enabled or fuelwatch.request_day(operation,self.clock())!=wa_day
                     ):raise AcquisitionError('not_authorized')
                     if wa_day is not None and lifecycle is not None:
                         if not lifecycle.active():raise AcquisitionError('not_authorized')
-                        await lifecycle.handoff(utc(self.clock()))
+                        await network_budget.local_io(lifecycle.handoff(utc(self.clock())))
                         if not lifecycle.active() or not self.enabled or fuelwatch.request_day(operation,self.clock())!=wa_day:
                             raise AcquisitionError('not_authorized')
                     return await handler(request)
@@ -154,7 +155,7 @@ class Client:
                     http_status=response.status
                     if wa_day is not None and lifecycle is not None:
                         at=utc(self.clock())
-                        await lifecycle.response(response.status,at,retry_after(response.headers,at))
+                        await network_budget.local_io(lifecycle.response(response.status,at,retry_after(response.headers,at)))
                     if response.status!=200:reason='http_status_rejected'
                     if response.status in (401,403):raise AcquisitionError('invalid_auth')
                     if response.status!=200:raise AcquisitionError('acquisition_failed')
@@ -168,7 +169,7 @@ class Client:
                     raw=bytearray()
                     stage='body_stream'
                     if lifecycle is not None:
-                        await lifecycle.record('download_started')
+                        await network_budget.local_io(lifecycle.record('download_started'))
                     try:
                         async for chunk in response.content.iter_chunked(65536):
                             raw.extend(chunk)
@@ -177,39 +178,42 @@ class Client:
                                 raise AcquisitionError('acquisition_failed')
                     except (Exception, asyncio.CancelledError):
                         if lifecycle is not None:
-                            await lifecycle.record('download_interrupted', byte_count=len(raw))
+                            await network_budget.local_io(lifecycle.record('download_interrupted', byte_count=len(raw)))
                         raise
                     finished=utc(self.clock())
                     stage='body_finalisation'
                     if not self.enabled:raise AcquisitionError('cancelled')
                     if self.monotonic()<tick or finished<started:raise AcquisitionError('clock_anomaly')
                     # Credentials must never be reflected into an original body/store.
-                    if lifecycle is None and any(v.encode() in raw for v in self.values.values()):raise AcquisitionError('acquisition_failed')
+                    with network_budget.local_work():
+                        if lifecycle is None and any(v.encode() in raw for v in self.values.values()):raise AcquisitionError('acquisition_failed')
                     if self.provider=='WA':
-                        result=await self.persist(self._wa_document,operation,raw,started,finished)
+                        result=await network_budget.local_io(self.persist(self._wa_document,operation,raw,started,finished))
                         if not self.enabled:raise AcquisitionError('cancelled')
                         if lifecycle is not None:
-                            result=await self.persist(lifecycle.retain_download,result)
+                            result=await network_budget.local_io(self.persist(lifecycle.retain_download,result))
                     elif lifecycle is None:
-                        await self.persist(self.compliance_check)
-                        result=self.document_factory(operation,bytes(raw),started,finished)
+                        await network_budget.local_io(self.persist(self.compliance_check))
+                        with network_budget.local_work():
+                            result=self.document_factory(operation,bytes(raw),started,finished)
                     else:
                         def retain():
                             self.compliance_check()
                             document=self._document(operation,raw,started,finished)
                             return lifecycle.retain_download(document)
-                        result=await self.persist(retain)
+                        result=await network_budget.local_io(self.persist(retain))
         except asyncio.CancelledError:
             self.enabled=False;raise
         except Exception as error:
             if lifecycle is not None:
                 if isinstance(error,self.passthrough_errors):
                     raise
-                await lifecycle.fail(stage,error,reason)
+                await network_budget.local_io(lifecycle.fail(stage,error,reason))
             code=error.code if isinstance(error,AcquisitionError) else 'acquisition_failed'
             if reason is None:
                 reason=(error.args[0] if self.provider=='WA' and type(error) is ValueError and
                     len(error.args)==1 and type(error.args[0]) is str and error.args[0] in WA_VALIDATION_FAILURES else
+                    'local_operation_timeout' if isinstance(error,network_budget.LocalOperationTimeout) else
                     'timeout' if isinstance(error,TimeoutError) else
                     'body_read_error' if stage=='body_stream' else
                     'connection_error' if isinstance(error,OSError) else 'processing_error')
