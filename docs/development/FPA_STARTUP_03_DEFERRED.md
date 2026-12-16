@@ -1549,6 +1549,16 @@ and recovery before any architectural implementation. Record readiness and
 verification-preparation costs separately from the behavior being verified.
 
 
+## Corrective candidate — retained public engineering summary
+
+The dev3 corrective candidate reduces repeated verified journal replay during
+reservation and handoff, improves request-correlated sanitised diagnostics, and
+adds issue reporting and Help corrections. Controlled offline tests demonstrate
+the timeout exposure and preserve charged accounting and existing data. The
+historical physical exception was not recorded and remains unconfirmed. Native
+hosted verification, source-bound packaging gates and physical acceptance are
+still required; no public release or production operation is implied.
+
 ### FPA-ARCH-01 closure — owner acceptance, 6 December 2026
 
 The owner reports all eleven physical HAOS checks passed and accepts FPA-ARCH-01:
