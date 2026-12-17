@@ -1579,10 +1579,9 @@ onboarding change, provider call or HAOS action by Codex is part of this release
 
 Owner recovered and reaffirmed these previously approved requirements on
 17 December 2026. Phase 1 for DIAG, UI-DIAG and DATETIME; implementation is in
-progress on dev5, with current source uncommitted and no final candidate or
-physical acceptance. The dev4 exact-source and limited physical evidence is above.
-For each requirement, the reconciliation immediately above records existing work
-and remaining evidence; no item is closed solely by synthetic testing.
+progress on dev5; final candidate verification and physical acceptance remain open.
+The entries below record existing work and remaining evidence; no item is closed
+solely by synthetic testing.
 
 ### FPA-UI-DIAG-01 — Operational status and price availability
 
@@ -1783,3 +1782,164 @@ WA has a separate review control, but null bindings do not establish universal
 provider compliance. Per-use release and activation gates remain. BETA-07/08,
 provider-specific recovery limits, actual physical performance and applicable owner
 approvals remain outstanding; no provider request or operational action is implied.
+
+
+## FPA-UX-01 — recovery interaction acceptance
+
+The physical acceptance feedback establishes a complete absence of acknowledgement,
+progress, explanation, authorisation result and eventual recovery outcome in the
+observed journey. The interface appeared potentially locked up. This is a failure
+of the approved requirement, not a minor refinement. Acceptance requires immediate
+acknowledgement, visible processing feedback, explicit authorisation result,
+meaningful ongoing recovery status and confirmation of the eventual outcome.
+Distinguish recorded authorisation from successful acquisition and publication,
+show failure or unknown outcomes honestly, investigate the observed delay and
+correct any established performance defect. Preserve the successful recovery
+mechanism, accounting, provider controls and data. Dev5 implements a candidate
+correction; exact-source hosted and owner physical acceptance remain outstanding.
+
+## ED-32 — substantive retention and recovery criteria
+
+ED-32 intended retention and recovery details retained from the existing local
+12 December owner-decision checkpoint: preserve active or staged independent
+last-good data, WA publication slots, NT cohorts and VIC reference/namespace
+requirements; retain original bodies and trusted evidence for open, interrupted,
+held or ambiguous episodes until checked closure; after closure retain compact
+provenance and accounting and retire originals only after all current, recovery,
+identity, rights, backup/rollback and audit dependencies are cleared. A digest
+cannot reconstruct or independently revalidate the original. Preserve existing
+favourite identity/history and HA Recorder separately; do not use hypothetical
+future imports to justify unbounded catalogues. Keep exact applicable rolling
+charges, pending and holds, schedules, 90-day daily views, lifetime aggregates,
+seed and consent/permission evidence; no inferred provider reset or invented TTL.
+Follow per-provider rights and notices; unknown rights do not become permission.
+
+The intended transaction and acceptance protect pre-handoff durable accounting,
+atomic verified source/pointer publication, origin and account checks, generation
+and reachability revalidation before deletion, bounded crash-resumable work, and
+versioned checked checkpoint plus bounded tail. Post-readiness maintenance should
+be off-loop, bounded, avoid active operations and stop on unload; failures must
+fail safely without budget bypass. Migration must validate a stable graph, build
+and verify v2 without destroying v1, switch authority atomically and retain
+post-cutover charges. Rollback after new charges requires a tested current-data
+reconciliation or fail-closed downgrade, not simply restoring a stale backup.
+Separate owner approval for actual migration and eventual retirement remains.
+Verify multi-provider partial/failed acquisition, all retention and identity
+boundaries, crash/interruption, accounting, corrupt data, concurrency, rollback,
+startup and performance, then establish physical benefits. These are substantive
+requirements and outstanding acceptance obligations, not authorisation to operate
+on live data. The detailed assessment and owner decisions are retained in the local evidence record.
+
+## Targeted operational activation and delivery reconciliation — 17 December
+
+This is a focused review of the existing records and dev4 source c70aed2, not a
+full codebase audit. Physical installation is the owner's reported dev4. Local
+origin/main is last known at public b5 3e456db; a fresh GitHub read is blocked by
+sandbox networking, so remote current state is not independently established.
+Absence of a later owner question is not acceptance, cancellation or closure.
+
+* ED-32 / STORAGE-02 — objective, implementation, physical evidence, omitted
+  activation, approval boundary, dissatisfaction and mandatory b6 gate are detailed
+  immediately above. Confirmed delivery/acceptance deficiency: explicit checkpoint
+  and retirement functions exist but no product callers were found; physical v2
+  paths reported absent or inaccessible. Synthetic 88%-plus savings have no
+  demonstrated physical counterpart. Record had stated separate approval, but the
+  owner reasonably understood benefits were operational; why the dependency was
+  not resolved or communicated clearly is unknown. Prepare exact bounded activation,
+  ongoing-versus-legacy and rollback plan; obtain necessary separate owner approval
+  and physical outcome acceptance before b6 release readiness.
+* FPA-PROVIDER-COMPLIANCE-01 — objective: per-provider assessment and shared
+  enforcement, unknown rights never defaulting to unrestricted use. Dev4 contains
+  declared QLD/VIC/NT policies and enforcement, but registry bindings for NSW, ACT,
+  TAS and WA are explicit null; routine acquisition and several display/lookup paths
+  skip the integrated policy check for a null binding. WA has a separate personal-use
+  review gate; null is explicitly labelled not compliance clearance. Thus universal
+  shared enforcement is not fully integrated for those providers, not proof of any
+  provider terms breach or absence of all safeguards. This limitation was identified
+  in the standing compliance instructions; the record does not establish that its
+  practical release consequence was clearly communicated at dev4 handoff. Complete
+  provider-specific assessments and connector-declared shared enforcement or
+  document a justified compliant exception, with owner decisions for unresolved
+  rights and material policy/security changes. It is an intended-use activation and
+  release gate; do not issue provider requests or silently treat null as clearance.
+* BETA-07/08 — objective and criteria are retained as outstanding, but their
+  substantive definitions and closure evidence are absent from the reviewed register
+  and local owner-request record. An earlier checkpoint explicitly recorded this
+  uncertainty; whether the owner was informed is not established. This is a
+  requirements-management gap, not evidence the features were cancelled or built.
+  Owner wording/location requested; map actual implementation and acceptance before
+  claiming b6 readiness. No implementation or approval inference in the interim.
+* FPA-GEO-SEARCH-01 — objective: meaningful locality/address selection and an
+  honest local search boundary. The recorded 6 December investigation found only
+  matching against retained station names/addresses; dev4 source still labels and
+  implements station-point lookup, plus manual map selection. A reported physical
+  search passed within that scope, not general locality/geocoding acceptance. The
+  distinction was recorded previously, but whether the owner understood the precise
+  limitation is not established. A live external geocoding service entails a separate
+  privacy/service decision; retain this open and reconcile the approved b6 criterion
+  before release. No unapproved network use.
+* FPA-UNCERTAIN-03 — objective: safe recovery of interrupted operations without
+  duplicate requests or erased charges. The 7 December approved D2 subset is wired
+  in dev4: newly attested pre-transport NT and shared FuelCheck operations can be
+  reconciled with checked evidence and retained charges. Broader handed-off, legacy,
+  ambiguous and compound cases intentionally remain held; existing records report
+  this distinction and owner awareness of each case is not established. Preserve
+  the hold; any broader automatic recovery needs operation-specific evidence,
+  applicable policy approval and lifecycle tests. Do not label the whole requirement
+  complete on D2 evidence; assess any b6 criterion separately.
+* Performance / persistence — objective: lower restoration and request-processing
+  cost while preserving validation and accounting. D1 and dev3 reuse reductions are
+  present in the candidate and have scoped synthetic evidence; dev4 physical HAOS
+  stability and QLD recovery are reported, but physical component-specific savings
+  have not been measured. The archived records explicitly limited synthetic claims,
+  though whether the owner received that distinction consistently is unknown.
+  Canonical persistence/restoration and broader startup/runtime work are agreed Phase
+  3, not proof of an implemented performance guarantee. Measure affected HAOS
+  outcomes when authorised and avoid claims based on synthetic timings alone.
+* Native administration and provider initial activation — historical records say
+  an early draft was unwired. Current dev4 source wires NativeAdministrationMixin,
+  backup/restore entry and initial activation into the HA config flow; later native
+  browser and candidate verification are recorded. Therefore the old unwired-draft
+  statement is superseded, not an additional dormant implementation. Physical
+  acceptance across all devices/providers remains incomplete; any acquisition still
+  follows existing consent and accounting. No new approval is required merely to
+  recognise existing wiring; retain applicable physical/provider gates.
+* Development infrastructure / security — CI-EFFICIENCY and native-review records
+  contain historical proposal and activation states; dev4 branch contains targeted
+  workflow files. The official main at 7767df16a6bd7c3a8d8f6e111cac410155e05453
+  was verified to contain targeted-native.yml; the older local b5 tracking record
+  is stale. Workflow presence alone does not prove the remaining CI objectives or
+  security decisions are complete. Existing
+  agreed Phase 2 work, exact workflow/security approvals and main protection remain;
+  do not call a branch proposal integrated on main. The checkpoint records an owner-
+  accepted temporary FPA-SECURITY-01 risk and outstanding response, but the current
+  status and terms of that acceptance require verification rather than assuming
+  closure. Workflow promotion or security-policy changes retain explicit approval.
+
+These findings include known deferrals and genuine completeness gaps; they do not
+establish additional undiscovered omissions. Continue dev5 product corrections;
+record exact source and evidence, prepare protected actions for review, and hold
+b6 release on the mandatory storage gate, unresolved provider compliance, required
+acceptance, Overview approval and explicit release approval. This review itself made
+no live provider request, HAOS change, migration, deletion, merge or release.
+
+
+## FPA-GOV-01 — requirements traceability deficiency
+
+The absence of substantive approved acceptance criteria from the authoritative
+register is a confirmed governance deficiency; the owner had to reconstruct
+requirements from historical discussions. The permanent SOP now requires each
+approved requirement's definition, criteria, approval and phase, implementation
+status, verification evidence and outstanding obligations, and the four-stage
+outcome standard. Maintain history and the complete approved substance while
+keeping owner-specific operational evidence in its private local record. No broad
+governance audit is implied by this correction.
+
+Dev5 collection reconciliation: 1,429 collected cases retain all 1,409 dev4
+cases and add 20 recovery, notification, diagnostic and timestamp cases. The
+canonical inventory SHA-256 is
+`80a56b201a782992950c13c3ff514ac6763b2c0184c38e59e6f8b3a3c5d544fa`.
+The first hosted runtime executed all 1,429 cases and 21 subtests successfully,
+but receipt export correctly rejected the previous collection fingerprint. The
+fingerprint is updated to the reviewed complete collection; no case is removed and
+no gate is relaxed. A corrected source-bound hosted result remains required.
