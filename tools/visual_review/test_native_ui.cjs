@@ -481,7 +481,8 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     await dialog().getByRole('checkbox',{name:'I reviewed any interrupted request; retain its charge and authorise one recovery attempt if permitted'}).press('Space');
     await submit();await step('routine_recovery_result');
     await dialog().getByText(/Automatic updates are off/).waitFor();
-    await submit();await waitFor(()=>last?.type==='create_entry','recovery refusal acknowledged');await finish();
+    await dialog().getByRole('button',{name:'Done',exact:true}).last().click();
+    await waitFor(()=>last?.type==='create_entry','recovery refusal acknowledged');await finish();
     results.push({device,journey:'native recovery refusal explains disabled updates',outcome:'PASS'});
     row=await entryRow('QLD — Fuel Price Reporting');last=null;
     await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');

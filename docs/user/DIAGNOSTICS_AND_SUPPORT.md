@@ -46,6 +46,10 @@ If provider access was rejected, correct or review the connection credentials
 and access conditions first. Resolve any separate accounting hold through the
 native provider options, then use the issue review action. The confirmation
 records your review; it does not establish that the provider has accepted access.
+For a non-transient provider response or a processing or publication failure, inspect the reported cause and apply the
+appropriate correction before reviewing a further attempt. The review is not a
+claim that the software, source response or stored data has been verified fixed.
+Storage integrity and unresolved request holds require their own resolution.
 Read the explanation before authorising one attempt. FPA records the instruction,
 retains every earlier charge and checks the provider conditions, available local
 allowance, server deadlines and cooldown again before dispatch. Confirmation means

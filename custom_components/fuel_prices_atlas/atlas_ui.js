@@ -868,12 +868,15 @@ function fpaInstallAtlasUx(Panel){
      const recovery=domain.recovery,manual=recovery?.manual_recovery;
      if(manual?.state==='completed'&&manual.outcome==='published'&&recovery.price_state==='valid_current')
       this.el('p',name+': the last authorised recovery restored eligible prices.',content);
+     if(manual?.state==='superseded'&&recovery.price_state==='valid_current')
+      this.el('p',name+': eligible prices were restored before the authorised attempt was needed.',content);
     }
    }
    for(const issue of issues){
     const section=this.el('section','',content);section.className='operational-issue';section.dataset.severity=issue.severity;
     this.el('h3',issue.provider+' · '+issue.title,section);
     for(const text of [issue.cause,issue.impact,issue.remedy])this.el('p',text,section);
+    if(issue.next_permitted_attempt)this.el('p','Next permitted attempt: '+this.presentation().instant(issue.next_permitted_attempt)+'. Provider restrictions are checked again before dispatch.',section);
     const accessIssue=/:((credential_review_required)|(authentication_failure)|(consent_expired))$/.test(issue.id||'');
     const review=this.button(issue.target==='station_associations'?'Review station associations':accessIssue?'Review provider access':'Open diagnostics',section,()=>{
      this.closePlaceEditor(false);
@@ -887,25 +890,27 @@ function fpaInstallAtlasUx(Panel){
     if(issue.remind_at)this.el('p','Reminder after '+this.presentation().instant(issue.remind_at),section);
     const source=['NSW','ACT','TAS','QLD','VIC','WA','NT','Station'].includes(issue.provider)?issue.provider:null;
     if(source){
-     if(this._hass?.user?.is_admin&&[':retry_limit_reached',':repeated_validation_failure',':deterministic_validation_review',':authentication_failure',':credential_review_required'].some(s=>issue.id.endsWith(s))&&!issue.manual_recovery_pending&&(issue.manual_recovery_available===true||issue.manual_validation_review_available||issue.manual_authentication_review_available||issue.manual_combined_review_available)){
+     if(this._hass?.user?.is_admin&&[':retry_limit_reached',':repeated_validation_failure',':deterministic_validation_review',':authentication_failure',':credential_review_required',':processing_review_required'].some(s=>issue.id.endsWith(s))&&!issue.manual_recovery_pending&&(issue.manual_recovery_available===true||issue.manual_validation_review_available||issue.manual_authentication_review_available||issue.manual_combined_review_available||issue.manual_review_categories?.length)){
       const recovery=this.el('div','',section);
       this.button('Review a recovery attempt',recovery,()=>{
        recovery.replaceChildren();
-       const review=issue.manual_recovery_available===false&&(issue.manual_validation_review_available||issue.manual_combined_review_available);
-       const auth=issue.manual_recovery_available===false&&(issue.manual_authentication_review_available||issue.manual_combined_review_available);
+       const review=issue.manual_recovery_available===false&&(issue.manual_validation_review_available||issue.manual_combined_review_available||issue.manual_review_categories?.includes('validation'));
+       const auth=issue.manual_recovery_available===false&&(issue.manual_authentication_review_available||issue.manual_combined_review_available||issue.manual_review_categories?.includes('authentication'));
+       const processing=issue.manual_recovery_available===false&&issue.manual_review_categories?.includes('processing');
        if(review)this.el('p','A response failed validation. Review the diagnostic report and address the identified problem before continuing. Your confirmation records your review; FPA will validate the next response and cannot verify that the problem is corrected in advance.',recovery);
        if(auth)this.el('p','The provider rejected access. Review and correct the connection credentials or provider access conditions before continuing. Your confirmation records your review; only the provider can confirm access has been restored.',recovery);
-       if(!review&&!auth)this.el('p','FPA has stopped its automatic attempts. You may authorise one further attempt after the recovery cooldown and all provider restrictions. Each request remains counted; a failed attempt will not repeat automatically.',recovery);
-       this.button(review||auth?'I reviewed the failure; authorise one attempt':'Authorise one attempt',recovery,async()=>{
+       if(processing)this.el('p','A provider response, processing or publication failed. Review the diagnostic report and address its cause before continuing. Your confirmation records your review; FPA cannot confirm the problem is corrected in advance.',recovery);
+       if(!review&&!auth&&!processing)this.el('p','FPA has stopped its automatic attempts. You may authorise one further attempt after the recovery cooldown and all provider restrictions. Each request remains counted; a failed attempt will not repeat automatically.',recovery);
+       this.button(review||auth||processing?'I reviewed the failure; authorise one attempt':'Authorise one attempt',recovery,async()=>{
         try{
-         const result=await this.api('recovery_authorise',{provider:['ACT','TAS'].includes(source)?'NSW':source,...(review?{validation_reviewed:true}:{}),...(auth?{authentication_reviewed:true}:{})});
+         const result=await this.api('recovery_authorise',{provider:['ACT','TAS'].includes(source)?'NSW':source,...(review?{validation_reviewed:true}:{}),...(auth?{authentication_reviewed:true}:{}),...(processing?{processing_reviewed:true}:{})});
          if(!this.currentEditor(editor))return;
          recovery.replaceChildren();
          const when=result.next_permitted_attempt?this.presentation().instant(result.next_permitted_attempt):null;
          const text=result.accepted?(result.action!=='ready'&&result.action!=='wait'?(result.explanation||'Authorisation recorded; another restriction still prevents an attempt.'):(when?'Recovery authorised. The next attempt is permitted no earlier than '+when+'. Existing restrictions will be checked again before dispatch.':'Recovery authorised. FPA will check the next scheduler opportunity; existing restrictions still apply.')):
           (result.explanation||'Recovery is still blocked. Review the provider status before trying again.');
          this.el('p',text,recovery);
-        }catch{if(this.currentEditor(editor)){recovery.replaceChildren();this.el('p','The recovery request could not be recorded. No new attempt has been authorised.',recovery);}}
+        }catch{if(this.currentEditor(editor)){recovery.replaceChildren();this.el('p','The recovery result could not be confirmed. Refresh the issue status before trying again; an attempt may already have been authorised.',recovery);}}
        });
        this.button('Cancel',recovery,()=>render());
       });

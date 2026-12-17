@@ -1328,21 +1328,39 @@ class Host:
             if not await_update:
                 self.paused.discard(p)
 
-    async def authorise_recovery(self,p,*,validation_reviewed=False,authentication_reviewed=False):
-        result=await self._authorise_recovery(p,validation_reviewed=validation_reviewed,authentication_reviewed=authentication_reviewed)
+    async def review_accounting_and_authorise(self,p):
+        """Reconcile an explicitly reviewed NSW hold under the scheduler lock."""
+        async with lock_wait(self.hass,'routine_async_lock',self.lock):
+            if self.enabled(p):
+                store=self.stores[p]
+                def review():
+                    store.resume(self.clock())
+                    return store.state()
+                self.cached_states[p]=await self.drained_io(review)
+        return await self.authorise_recovery(p)
+
+    async def authorise_recovery(self,p,*,validation_reviewed=False,authentication_reviewed=False,processing_reviewed=False):
+        result=await self._authorise_recovery(p,validation_reviewed=validation_reviewed,authentication_reviewed=authentication_reviewed,processing_reviewed=processing_reviewed)
         if not hasattr(self,'manual_recovery_observations'):self.manual_recovery_observations={}
         self.manual_recovery_observations[p]={
             'observed_at':utc(self.clock()).isoformat(),
             'accepted':result.get('accepted',False),
             'state':result.get('state'), 'action':result.get('action'),
+            'previous_state':result.get('previous_state',result.get('state')),
             'reason':result.get('explanation'),
             'next_permitted_attempt':result.get('next_permitted_attempt'),
             'authorisation_id':result.get('authorisation_id'),
             'retention':'current runtime only; accepted authorisations are separately journalled',
         }
+        if result.get('accepted'):
+            try:
+                from homeassistant.helpers.dispatcher import async_dispatcher_send
+                async_dispatcher_send(self.hass,'fpa_fuelcheck_family_updated')
+            except Exception:
+                pass  # Diagnostic refresh cannot undo a durable authorisation.
         return result
 
-    async def _authorise_recovery(self,p,*,validation_reviewed=False,authentication_reviewed=False):
+    async def _authorise_recovery(self,p,*,validation_reviewed=False,authentication_reviewed=False,processing_reviewed=False):
         """Persist one explicit retry without changing any provider authority."""
         from . import manual_recovery as manual
         if p not in ('NSW','QLD','VIC'):
@@ -1364,23 +1382,26 @@ class Host:
                 selected=recovery.decision(self,p,state,charges,self.effective_ceiling(p),now)
                 marker=manual.inspect(state,p)
                 active=marker['grant'] is not None and marker['reservation'] is None
-                if not active and selected.state not in ('retry_limit_reached','repeated_validation_failure','deterministic_validation_review','authentication_failure'):
+                if not active and selected.state not in ('retry_limit_reached','repeated_validation_failure','deterministic_validation_review','authentication_failure','processing_review_required'):
                     return state,{'accepted':False,'state':selected.state,'explanation':selected.explanation,
                         'next_permitted_attempt':selected.public()['next_permitted_attempt']}
                 reviewed=(marker['reviewed_validation'] if active else
                     manual.validation_requests(state,p) if validation_reviewed else [])
                 auth=(marker['reviewed_authentication'] if active else
                     manual.authentication_requests(state,p) if authentication_reviewed else [])
-                reason=manual.ineligibility(state,p,reviewed,auth)
+                processing=(marker['reviewed_processing'] if active else
+                    manual.processing_requests(state,p) if processing_reviewed else [])
+                reason=manual.ineligibility(state,p,reviewed,auth,processing)
                 if reason:
                     return state,{'accepted':False,'state':'correction_or_review_required',
                         'explanation':reason}
-                grant,created=store.authorise_manual_recovery(now,reviewed,auth)
+                previous=selected.state
+                grant,created=store.authorise_manual_recovery(now,reviewed,auth,processing,previous if not active else None)
                 state,charges=store.read_accounting()
                 selected=recovery.decision(self,p,state,charges,self.effective_ceiling(p),now)
                 result=selected.public()
                 result.update(accepted=True,authorisation='recorded' if created else 'already_recorded',
-                              authorisation_id=grant)
+                              authorisation_id=grant,previous_state=previous)
                 if result['action'] not in ('ready','wait','reevaluate'):
                     result['explanation']='The authorisation is recorded, but another restriction still blocks the attempt: '+selected.explanation
                 return state,result

@@ -45,6 +45,29 @@ const out=process.argv[2];fs.mkdirSync(out,{recursive:true});
   assert.match(await access.innerText(),/only the provider can confirm access/);
   await access.getByRole('button',{name:'I reviewed the failure; authorise one attempt'}).click();
   assert.deepEqual((await page.evaluate(()=>window.recoveryCalls)).at(-1),{provider:'QLD',authentication_reviewed:true});
+  await page.evaluate(async()=>{panel.closePlaceEditor(false);window.issueFixture.issues[0].id='QLD:processing_review_required';
+   window.issueFixture.issues[0].manual_authentication_review_available=false;window.issueFixture.issues[0].manual_review_categories=['processing'];await panel.openIssues();});
+  const processing=root.locator('.issue-dialog');await processing.getByRole('button',{name:'Review a recovery attempt'}).click();
+  assert.match(await processing.innerText(),/provider response, processing or publication failed/);
+  await processing.getByRole('button',{name:'I reviewed the failure; authorise one attempt'}).click();
+  assert.deepEqual((await page.evaluate(()=>window.recoveryCalls)).at(-1),{provider:'QLD',processing_reviewed:true});
+  await page.evaluate(async()=>{panel.closePlaceEditor(false);window.issueFixture.issues[0]={id:'QLD:retry_limit_reached',provider:'QLD',
+   title:'Recovery authorised',severity:'warning',cause:'Waiting for the permitted time.',impact:'Saved prices expired.',remedy:'Wait for the outcome.',
+   target:'update_management',manual_recovery_pending:true,next_permitted_attempt:'2028-03-01T01:00:00+00:00'};await panel.openIssues();});
+  const pending=root.locator('.issue-dialog');await pending.getByText(/Next permitted attempt:/).waitFor();
+  assert.equal(await pending.getByRole('button',{name:'Review a recovery attempt'}).count(),0);
+  await page.evaluate(async()=>{panel.closePlaceEditor(false);Object.assign(window.issueFixture.issues[0],{
+   manual_recovery_pending:false,manual_recovery_available:true,next_permitted_attempt:null});
+   panel.api=(op,payload)=>op==='recovery_authorise'?Promise.reject(Error('synthetic lost response')):window.originalRecoveryApi(op,payload);await panel.openIssues();});
+  const uncertain=root.locator('.issue-dialog');await uncertain.getByRole('button',{name:'Review a recovery attempt'}).click();
+  await uncertain.getByRole('button',{name:'Authorise one attempt'}).click();
+  await uncertain.getByText(/result could not be confirmed/).waitFor();
+  assert.match(await uncertain.innerText(),/may already have been authorised/);
+  await page.evaluate(async()=>{panel.closePlaceEditor(false);window.issueFixture.issues=[];
+   panel.data.domains.QLD={recovery:{price_state:'valid_current',manual_recovery:{state:'completed',outcome:'published'}}};
+   panel.api=window.originalRecoveryApi;await panel.openIssues();});
+  const resolved=root.locator('.issue-dialog');await resolved.getByText('No unresolved operational issues.').waitFor();
+  await resolved.getByText(/last authorised recovery restored eligible prices/).waitFor();
   console.log(JSON.stringify({status:'PASS',journey:'rendered recovery review, confirmation and evaluated schedule'}));
   await ctx.close();
  }finally{await browser.close();}

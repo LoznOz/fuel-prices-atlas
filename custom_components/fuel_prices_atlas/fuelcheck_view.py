@@ -102,13 +102,14 @@ class Search(HomeAssistantView):
                     value=await issues.action(payload)
             elif message['operation']=='recovery_authorise':
                 if not user.is_admin:raise web.HTTPForbidden()
-                if not {'provider'}<=set(payload) or set(payload)-{'provider','validation_reviewed','authentication_reviewed'} or payload['provider'] not in ('NSW','QLD','VIC','WA','NT'):raise ValueError()
+                if not {'provider'}<=set(payload) or set(payload)-{'provider','validation_reviewed','authentication_reviewed','processing_reviewed'} or payload['provider'] not in ('NSW','QLD','VIC','WA','NT'):raise ValueError()
                 if 'validation_reviewed' in payload and payload['validation_reviewed'] is not True:raise ValueError()
                 if 'authentication_reviewed' in payload and payload['authentication_reviewed'] is not True:raise ValueError()
+                if 'processing_reviewed' in payload and payload['processing_reviewed'] is not True:raise ValueError()
                 from .routine_policy import KEY as ROUTINE
                 host=request.app['hass'].data.get(ROUTINE)
                 if host is None:raise ValueError()
-                value=await host.authorise_recovery(payload['provider'],validation_reviewed=payload.get('validation_reviewed',False),authentication_reviewed=payload.get('authentication_reviewed',False))
+                value=await host.authorise_recovery(payload['provider'],validation_reviewed=payload.get('validation_reviewed',False),authentication_reviewed=payload.get('authentication_reviewed',False),processing_reviewed=payload.get('processing_reviewed',False))
             elif message['operation']=='entity_mapping':
                 if not user.is_admin:raise web.HTTPForbidden()
                 if payload:raise ValueError()

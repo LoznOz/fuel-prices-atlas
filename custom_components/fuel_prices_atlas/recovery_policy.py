@@ -166,6 +166,7 @@ class Facts:
     manual_not_before:datetime|None=None
     manual_validation_reviewed:bool=False
     manual_authentication_reviewed:bool=False
+    manual_processing_reviewed:bool=False
 
 @dataclass(frozen=True)
 class Constraint:
@@ -273,7 +274,7 @@ def evaluate(policy,facts,now):
         state=health
     else:
         if used>=policy.max_recovery_attempts and not facts.manual_authorized:return result('retry_limit_reached',message='The finite recovery allowance for this missing-price episode is exhausted; no rollover or restart replenishes it.')
-        if last and last.outcome is Outcome.INTERNAL:return result('processing_review_required',message='An internal processing error needs correction; repeating provider requests is unlikely to help.')
+        if last and last.outcome is Outcome.INTERNAL and not facts.manual_processing_reviewed:return result('processing_review_required',message='An internal processing error needs correction; repeating provider requests is unlikely to help.')
         failed=[a for a in episode if a.outcome in (Outcome.VALIDATION,Outcome.PUBLICATION)]
         if len(failed)>=2 and not facts.manual_validation_reviewed:
             a,b=failed[-2:]

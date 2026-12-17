@@ -868,24 +868,30 @@ class Store:
                     **({'scheduling':scheduling} if scheduling else {}))
             self._append('resume',now)
 
-    def authorise_manual_recovery(self,now,reviewed_validation=(),reviewed_authentication=()):
+    def authorise_manual_recovery(self,now,reviewed_validation=(),reviewed_authentication=(),reviewed_processing=(),previous_state=None):
         """Record one user grant, or return the existing unconsumed grant."""
         from . import manual_recovery as manual
+        if previous_state is not None and (type(previous_state) is not str or previous_state not in manual.PRIOR_STATES):
+            raise StorageError('manual_previous_state_invalid')
         with self.io.locked():
             state=self.state()
             if reviewed_validation and list(reviewed_validation)!=manual.validation_requests(state,self.provider):
                 raise StorageError('manual_validation_review_changed')
             if reviewed_authentication and list(reviewed_authentication)!=manual.authentication_requests(state,self.provider):
                 raise StorageError('manual_authentication_review_changed')
-            if not manual.eligible(state,self.provider,reviewed_validation,reviewed_authentication):
+            if reviewed_processing and list(reviewed_processing)!=manual.processing_requests(state,self.provider):
+                raise StorageError('manual_processing_review_changed')
+            if not manual.eligible(state,self.provider,reviewed_validation,reviewed_authentication,reviewed_processing):
                 raise StorageError('manual_recovery_not_eligible')
             current=manual.inspect(state,self.provider)
             if current['grant'] is not None and current['reservation'] is None:
-                if current['reviewed_validation']!=list(reviewed_validation) or current['reviewed_authentication']!=list(reviewed_authentication):
+                if current['reviewed_validation']!=list(reviewed_validation) or current['reviewed_authentication']!=list(reviewed_authentication) or current['reviewed_processing']!=list(reviewed_processing):
                     raise StorageError('manual_validation_review_changed')
                 return current['grant'],False
             record={'schema':manual.SCHEMA,'episode':current['episode']}
             if reviewed_validation:record['reviewed_validation']=list(reviewed_validation)
             if reviewed_authentication:record['reviewed_authentication']=list(reviewed_authentication)
+            if reviewed_processing:record['reviewed_processing']=list(reviewed_processing)
+            if previous_state is not None:record['previous_state']=previous_state
             grant=self._append('resume',now,manual_recovery=record)
             return grant,True

@@ -3,7 +3,7 @@
 Only validated source-wide cache evidence is considered. Search requests, origins,
 fuel choices and radius never enter this module. Projection is memory-only.
 """
-from .routine_sequence import numbered_events,reversed_events
+from .routine_sequence import numbered_events,reversed_events,event_at
 from dataclasses import replace
 from datetime import datetime,timedelta
 from . import recovery_policy as m,provider_snapshots as s
@@ -133,7 +133,7 @@ def decision(host,p,state,charges,ceiling,now,*,history=None,restoring=False,man
     from . import manual_recovery as manual
     grant=manual.inspect(state,p)
     authorised=(grant['grant'] is not None and
-        (grant['reservation'] is None or grant['grant']==manual_inflight) and manual.eligible(state,p,grant['reviewed_validation'],grant['reviewed_authentication']))
+        (grant['reservation'] is None or grant['grant']==manual_inflight) and manual.eligible(state,p,grant['reviewed_validation'],grant['reviewed_authentication'],grant['reviewed_processing']))
     facts=m.Facts(domains(host,p,now),history['attempts'],history['refs'],enabled=options['enabled'],
         consent=(host.enabled(p,restoring=True) if restoring else host.enabled(p)) if options['enabled'] else True,pending=bool(state['pending']),
         authentication_hold=bool(state['hold']),clock_trusted=valid_clock and not any(at>now for _,at in charges),
@@ -141,8 +141,9 @@ def decision(host,p,state,charges,ceiling,now,*,history=None,restoring=False,man
         verified_price_cost=cost,legacy_unattributed_not_before=history['legacy'],provider_not_before=history['server'],
         local_failed_next_due=local_backoff,local_publication=local_publication,expired_validation_through=expired_through,
         preserve_recovery_budget=preserve_budget,manual_authorized=authorised,
-        manual_validation_reviewed=bool(authorised and grant['reviewed_validation']),
+        manual_validation_reviewed=bool(authorised and (grant['reviewed_validation'] or grant['reviewed_processing'])),
         manual_authentication_reviewed=bool(authorised and grant['reviewed_authentication']),
+        manual_processing_reviewed=bool(authorised and grant['reviewed_processing']),
         manual_not_before=((grant['previous_manual'] if manual_inflight else grant['last_manual'])+manual.COOLDOWN
             if authorised and (grant['previous_manual'] if manual_inflight else grant['last_manual']) else None))
     # Seed reservations remain accounting and operation floors even when older
@@ -236,24 +237,35 @@ def public(host,p,result,now):
         state=host.cached_states[p];marker=manual.latest(state)
         observation=getattr(host,'manual_recovery_observations',{}).get(p)
         if observation is not None:value['last_recovery_authorisation_observation']=observation.copy()
-        if result.state in ('retry_limit_reached','repeated_validation_failure','deterministic_validation_review','authentication_failure'):
+        if result.state in ('retry_limit_reached','repeated_validation_failure','deterministic_validation_review','authentication_failure','processing_review_required'):
             reason=manual.ineligibility(state,p)
             reviewed=manual.validation_requests(state,p)
             auth=manual.authentication_requests(state,p)
+            processing=manual.processing_requests(state,p)
             value['manual_recovery_eligibility']={'eligible':reason is None,'reason':reason,
                 'validation_review_available':bool(reviewed) and manual.ineligibility(state,p,reviewed) is None,
                 'authentication_review_available':bool(auth) and manual.ineligibility(state,p,(),auth) is None,
-                'combined_review_available':bool(auth and reviewed) and manual.ineligibility(state,p,reviewed,auth) is None}
+                'combined_review_available':bool(auth and reviewed) and manual.ineligibility(state,p,reviewed,auth) is None,
+                'review_categories':([name for name,ids in (('validation',reviewed),('authentication',auth),('processing',processing)) if ids]
+                    if (reviewed or auth or processing) and manual.ineligibility(state,p,reviewed,auth,processing) is None else [])}
         if marker['grant'] is not None:
             request=marker['reservation']
             completed=next((c for c in reversed(state['cycles']) if request in c['requests']),None) if request else None
+            current=manual.inspect(state,p)
+            superseded=request is None and current['grant']!=marker['grant']
+            reservation=event_at(state,request) if request is not None else None
+            response=(state['responses'].get(request) if completed and reservation and
+                reservation.get('endpoint_operation',reservation['operation'])==completed['operation'] else None)
             value['manual_recovery']={'authorisation_id':marker['grant'],'episode':marker['episode'],
-                'authorised_at':marker['recorded_at'],'request_id':request,'state':('completed' if completed else 'reserved' if request else 'authorised'),
-                'outcome':completed.get('scheduling',{}).get('acquisition_outcome') if completed else None,
+                'previous_state':marker['previous_state'],
+                'authorised_at':marker['recorded_at'],'request_id':request,'state':('superseded' if superseded else 'completed' if completed else 'reserved' if request else 'authorised'),
+                'outcome':('superseded_by_publication' if superseded else
+                    'unknown_outcome' if completed and completed.get('outcome')=='operator_reviewed_unknown_outcome_charges_retained' else
+                    completed.get('scheduling',{}).get('acquisition_outcome') if completed else None),
+                'http_status':response,
                 'scheduler_state':result.state,'scheduler_action':result.action,
                 'next_operation':result.operation,'next_permitted_attempt':value['next_permitted_attempt'],
                 'restriction':result.explanation}
-            current=manual.inspect(state,p)
             if current['last_manual'] is not None:
                 value['manual_recovery']['next_review_after']=(current['last_manual']+manual.COOLDOWN).isoformat()
     if p in ('VIC','QLD'):

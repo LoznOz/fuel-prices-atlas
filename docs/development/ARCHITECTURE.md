@@ -193,7 +193,7 @@ share one source-family transaction and accounting; WA daily publication and NT
 batch restrictions remain provider-specific. Known deterministic failures stay
 held pending verified correction or review; historical unknowns remain unknown.
 Diagnostics distinguish recorded authorisation, reservation and outcome.
-An explicit validation or authentication review confirmation is bound to existing failed
+An explicit validation, authentication or processing review confirmation is bound to existing failed
 request identities, not treated as proof of a fix; a new validation failure
 or access rejection requires a new review. An active accounting hold is never
 cleared by the new review action. Current-runtime rejected authorisation observations are

@@ -80,7 +80,7 @@ async def step(flow,user_input=None):
                     return await recovery_result(flow)
                 return flow.async_create_entry(title='',data={**flow.config_entry.options,OPTION:value})
             if p=='NSW' and user_input['resume_after_review'] and value==current:
-                result=await host.authorise_recovery(p)
+                result=await host.review_accounting_and_authorise(p)
                 flow._routine_recovery_result=(result,dict(flow.config_entry.options))
                 return await recovery_result(flow)
             host.paused.add(p)

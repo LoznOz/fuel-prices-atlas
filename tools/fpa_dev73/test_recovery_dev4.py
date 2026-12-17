@@ -28,7 +28,8 @@ async def test_native_authorisation_records_one_bounded_recovery(monkeypatch, sy
     directory=run_path(str(Path(__file__).resolve().parents[1]/'fpa_vic_station_drift'/'disk_fixture.py'))['DiskDirectory']
     monkeypatch.setattr(routine_storage,'PrivateDirectory',directory)
     monkeypatch.setattr(fuelcheck_storage,'PrivateDirectory',directory)
-    monkeypatch.setattr(dispatcher,'async_dispatcher_send',lambda *_:None)
+    notifications=[]
+    monkeypatch.setattr(dispatcher,'async_dispatcher_send',lambda *args:notifications.append(args))
     feed=Feed()
     class FixedDatetime(datetime):
         @classmethod
@@ -45,7 +46,7 @@ async def test_native_authorisation_records_one_bounded_recovery(monkeypatch, sy
         config=SimpleNamespace(path=lambda *parts:str(synthetic_ha_config.joinpath(*parts))),
         config_entries=SimpleNamespace(async_entries=lambda _:[entry]))
     hass.async_add_executor_job=feed.io
-    wire=SyntheticQLDSession(clock=lambda:feed.now)
+    wire=SyntheticQLDSession(clock=lambda:feed.now,station_count=256)
     host=routine_runtime.Host(hass,clock=lambda:feed.now,session_factory=lambda _:wire)
     host.running=True;hass.data[routine_runtime.KEY]=host
     try:
@@ -54,7 +55,7 @@ async def test_native_authorisation_records_one_bounded_recovery(monkeypatch, sy
             await host.tick()
             if 'QLD' in host.snapshots:break
             feed.now+=timedelta(minutes=1)
-        assert host.snapshots['QLD'].rows
+        assert len(host.snapshots['QLD'].rows)==256
         saved=host.snapshots['QLD'].rows
         original=wire.request
         @asynccontextmanager
@@ -79,9 +80,11 @@ async def test_native_authorisation_records_one_bounded_recovery(monkeypatch, sy
             async_create_entry=lambda **kw:dict(type='create_entry',**kw),
             async_show_form=lambda **kw:dict(type='form',**kw),_provider_options_copy=lambda:{})
         submitted={k:v for k,v in entry.options[OPTION].items() if k!='version'}|{'resume_after_review':True}
+        before_notifications=len(notifications)
         result=await routine_options.step(flow,submitted)
         assert result['type']=='form' and result['step_id']=='routine_recovery_result'
         assert 'Recovery authorised' in result['description_placeholders']['recovery_result']
+        assert any(args[-1]=='fpa_fuelcheck_family_updated' for args in notifications[before_notifications:])
         state,charges=host.stores['QLD'].read_accounting()
         after=recovery_runtime.decision(host,'QLD',state,charges,host.stores['QLD'].ceiling,feed.now)
         assert after.action in ('ready','wait')
@@ -89,6 +92,7 @@ async def test_native_authorisation_records_one_bounded_recovery(monkeypatch, sy
         assert len(wire.operations)==count_before and host.snapshots['QLD'].rows==saved
         status=recovery_runtime.public(host,'QLD',after,feed.now)
         assert status['manual_recovery']['state']=='authorised'
+        assert status['manual_recovery']['previous_state']=='retry_limit_reached'
         assert status['manual_recovery']['request_id'] is None
         again=await host.authorise_recovery('QLD')
         assert again['accepted'] is True and again['authorisation']=='already_recorded'
@@ -97,6 +101,8 @@ async def test_native_authorisation_records_one_bounded_recovery(monkeypatch, sy
         old.close()
         reopened=routine_storage.Store(path,'QLD','synthetic-account','synthetic-connection',ceiling,
                                       compliance_controls=controls)
+        from custom_components.fuel_prices_atlas import manual_recovery as manual
+        assert manual.latest(reopened.state())['previous_state']=='retry_limit_reached'
         reopened.dispatch_guard=lambda op,at,state,charges:host.recheck_dispatch('QLD',op,at,state,charges)
         host.stores['QLD']=reopened;host.cached_states['QLD']=reopened.state()
         restart=await host.authorise_recovery('QLD')
@@ -177,6 +183,10 @@ def test_manual_permission_never_overrides_source_constraints(provider):
     reviewed=replace(auth_facts,manual_authentication_reviewed=True)
     assert p.evaluate(policy,reviewed,now).action=='ready'
     assert p.evaluate(policy,replace(reviewed,authentication_hold=True),now).state=='authentication_failure'
+    internal=p.Attempt(operation,now-timedelta(hours=2),p.Outcome.INTERNAL,p.Purpose.RECOVERY)
+    internal_facts=replace(facts,attempts=attempts+(internal,))
+    assert p.evaluate(policy,internal_facts,now).state=='processing_review_required'
+    assert p.evaluate(policy,replace(internal_facts,manual_processing_reviewed=True),now).action=='ready'
     assert p.evaluate(policy,replace(facts,pending=True),now).state=='uncertain_request'
     assert p.evaluate(policy,replace(facts,consent=False),now).state=='consent_required'
     assert p.evaluate(policy,replace(facts,budget=p.Budget(0)),now).state=='budget_constrained'
@@ -226,6 +236,75 @@ def test_authentication_review_never_clears_a_hold_or_future_failure():
     assert not manual.eligible(state,'QLD',(),manual.authentication_requests(state,'QLD'))
 
 
+def test_reference_success_does_not_hide_unresolved_price_failure():
+    from custom_components.fuel_prices_atlas import manual_recovery as manual
+    state={'pending':{},'hold':None,'events':[],'responses':{},'cycles':[
+        {'operation':'prices','at':'2028-03-01T00:00:00+00:00','outcome':'processing_or_transport_failure',
+         'requests':[1],'scheduling':{'acquisition_outcome':'transport_failure'}},
+        {'operation':'brands','at':'2028-03-01T01:00:00+00:00','outcome':'success','requests':[2]}]}
+    assert manual.eligible(state,'QLD')
+    state['cycles'].append({'operation':'prices','at':'2028-03-01T02:00:00+00:00',
+        'outcome':'processing_or_transport_failure','requests':[3],
+        'scheduling':{'acquisition_outcome':'internal_processing_failure'}})
+    assert not manual.eligible(state,'QLD')
+    reviewed=manual.processing_requests(state,'QLD')
+    assert reviewed==[3] and manual.eligible(state,'QLD',(),(),reviewed)
+    state['hold']='storage_integrity'
+    assert not manual.eligible(state,'QLD',(),(),reviewed)
+    state['hold']=None;state['cycles'][-1]['scheduling']['acquisition_outcome']='http_failure';state['responses'][3]=400
+    assert not manual.eligible(state,'QLD') and manual.eligible(state,'QLD',(),(),manual.processing_requests(state,'QLD'))
+    state['cycles'].append({'operation':'prices','at':'2028-03-01T03:00:00+00:00','outcome':'invalid_auth',
+        'requests':[4],'hold':'invalid_auth','scheduling':{'acquisition_outcome':'authentication_failure'}})
+    state['responses'][4]=401
+    assert not manual.eligible(state,'QLD',(),(),manual.processing_requests(state,'QLD'))
+    assert manual.eligible(state,'QLD',(),manual.authentication_requests(state,'QLD'),manual.processing_requests(state,'QLD'))
+
+
+def test_processing_review_is_persisted_and_bound_to_failed_request(monkeypatch,synthetic_ha_config):
+    from custom_components.fuel_prices_atlas import manual_recovery as manual
+    directory=run_path(str(Path(__file__).resolve().parents[1]/'fpa_vic_station_drift'/'disk_fixture.py'))['DiskDirectory']
+    monkeypatch.setattr(routine_storage,'PrivateDirectory',directory)
+    path=synthetic_ha_config/'.storage'/'qld-review';now=datetime(2028,3,1,tzinfo=UTC)
+    store=routine_storage.Store(path,'QLD','synthetic-account','synthetic-connection',100,create=True)
+    try:
+        request=store.reserve('prices',now,timedelta(0))
+        store.handoff(request,now)
+        store.complete([request],'prices','processing_or_transport_failure',now,now,
+            scheduling={'acquisition_outcome':'internal_processing_failure'})
+        with pytest.raises(fuelcheck_storage.StorageError):store.authorise_manual_recovery(now)
+        grant,created=store.authorise_manual_recovery(now,(),(),[request])
+        assert created and store.authorise_manual_recovery(now,(),(),[request])==(grant,False)
+    finally:store.close()
+    reopened=routine_storage.Store(path,'QLD','synthetic-account','synthetic-connection',100)
+    try:
+        state=reopened.state();marker=manual.inspect(state,'QLD')
+        assert marker['grant']==grant and marker['reviewed_processing']==[request]
+        assert len(reopened.charges())==1 and not state['pending']
+        reopened.dispatch_guard=lambda *_:{'manual_grant':grant}
+        reserved=reopened.reserve('prices',now+timedelta(hours=2),timedelta(0))
+    finally:reopened.close()
+    interrupted=routine_storage.Store(path,'QLD','synthetic-account','synthetic-connection',100)
+    try:
+        state=interrupted.state();marker=manual.inspect(state,'QLD')
+        assert marker['reservation']==reserved and reserved in state['pending']
+        with pytest.raises(fuelcheck_storage.StorageError):
+            interrupted.authorise_manual_recovery(now+timedelta(hours=3),(),(),[request])
+        assert len(interrupted.charges())==2
+    finally:interrupted.close()
+    nsw_path=synthetic_ha_config/'.storage'/'nsw-review'
+    nsw=routine_storage.Store(nsw_path,'NSW','synthetic-account','synthetic-connection',100,create=True)
+    try:
+        identity=nsw.reserve('full',now,timedelta(0));nsw.handoff(identity,now);nsw.response(identity,401,now)
+        nsw.complete([identity],'full','invalid_auth',now,now,hold='invalid_auth',
+            scheduling={'acquisition_outcome':'authentication_failure'})
+        with pytest.raises(fuelcheck_storage.StorageError):nsw.authorise_manual_recovery(now,(),[identity])
+        nsw.resume(now)
+        grant,created=nsw.authorise_manual_recovery(now,(),[identity])
+        assert created and manual.inspect(nsw.state(),'NSW')['reviewed_authentication']==[identity]
+        assert len(nsw.charges())==1
+    finally:nsw.close()
+
+
 @pytest.mark.asyncio
 async def test_changed_nsw_settings_do_not_silently_claim_recovery():
     current={**defaults('NSW'),'enabled':False}
@@ -243,6 +322,24 @@ async def test_changed_nsw_settings_do_not_silently_claim_recovery():
     result=await routine_options.step(flow,submitted)
     assert result['step_id']=='routine_recovery_result'
     assert 'Recovery was not authorised' in result['description_placeholders']['recovery_result']
+
+
+@pytest.mark.asyncio
+async def test_nsw_review_reconciles_accounting_before_authorisation(monkeypatch):
+    calls=[]
+    @asynccontextmanager
+    async def lock(*_):
+        calls.append('lock');yield
+    monkeypatch.setattr(routine_runtime,'lock_wait',lock)
+    store=SimpleNamespace(resume=lambda now:calls.append('resume'),state=lambda:{'pending':{}})
+    async def io(call):return call()
+    async def authorise(provider):
+        calls.append('authorise');return {'accepted':False,'state':'retry_limit_reached'}
+    host=SimpleNamespace(hass=object(),lock=object(),enabled=lambda p:True,stores={'NSW':store},
+        clock=lambda:datetime.now(UTC),drained_io=io,cached_states={},authorise_recovery=authorise)
+    result=await routine_runtime.Host.review_accounting_and_authorise(host,'NSW')
+    assert calls==['lock','resume','authorise'] and result['state']=='retry_limit_reached'
+    assert host.cached_states['NSW']=={'pending':{}}
 
 
 def test_nsw_oauth_and_full_share_one_manual_authorisation():
@@ -271,6 +368,16 @@ def test_nsw_oauth_and_full_share_one_manual_authorisation():
     assert result.action=='ready' and result.operation=='full' and result.attempts_used==3
     assert manual.inspect(state,'NSW')['reservation']==len(events)
     assert recovery_runtime.decision(host,'NSW',state,charges,100,now).state=='retry_limit_reached'
+    oauth_id=len(events)
+    finish={'kind':'finish','at':now.isoformat(),'operation':'full','requests':[oauth_id],
+        'outcome':'processing_or_transport_failure','hold':None,
+        'scheduling':{'purpose':'recovery','acquisition_outcome':'transport_failure'}}
+    events.append(finish);cycles.append(finish);state['responses'][oauth_id]=200
+    host.cached_states={'NSW':state};host.refreshing={}
+    decision=recovery_runtime.decision(host,'NSW',state,charges,100,now)
+    recorded=recovery_runtime.public(host,'NSW',decision,now)['manual_recovery']
+    assert recorded['request_id']==oauth_id and recorded['outcome']=='transport_failure'
+    assert recorded['http_status'] is None  # OAuth 200 is not the full-data response.
 
 
 def test_issue_stays_open_until_prices_are_restored():
@@ -280,11 +387,57 @@ def test_issue_stays_open_until_prices_are_restored():
                     'manual_recovery':{'state':'authorised'}}}
     pending=operational_issues.classify('QLD',details)
     assert pending['id']=='QLD:retry_limit_reached' and pending['manual_recovery_pending']
+    details['cache_state']='acquired_cache'
+    assert operational_issues.classify('QLD',details)['title']=='Recovery authorised'
+    details['cache_state']='expired'
+    details['automatic_updates_configured']=False
+    assert 'off' in operational_issues.classify('QLD',details)['remedy']
+    details['automatic_updates_configured']=True
+    details['recovery']['manual_recovery'].update(scheduler_action='wait',next_permitted_attempt='2028-03-01T01:00:00+00:00')
+    assert operational_issues.classify('QLD',details)['next_permitted_attempt']=='2028-03-01T01:00:00+00:00'
+    details['recovery']['manual_recovery'].update(scheduler_action='hold',restriction='Provider consent is required.')
+    blocked=operational_issues.classify('QLD',details)
+    assert 'blocked' in blocked['cause'] and blocked['remedy']=='Provider consent is required.'
     details['recovery']['manual_recovery']['state']='reserved'
     details['recovery']['state']='uncertain_request';details['acquisition_in_progress']=True
     assert operational_issues.classify('QLD',details)['title']=='Recovery in progress'
+    details['acquisition_in_progress']=False
+    interrupted=operational_issues.classify('QLD',details)
+    assert interrupted['id']=='QLD:uncertain_request' and 'still counted' in interrupted['cause']
     details['recovery']={'state':'retry_limit_reached','action':'hold',
-                         'manual_recovery':{'state':'completed'}}
-    assert operational_issues.classify('QLD',details)['id']=='QLD:retry_limit_reached'
+                         'manual_recovery':{'state':'completed','outcome':'transport_failure','http_status':200}}
+    failed=operational_issues.classify('QLD',details)
+    assert failed['id']=='QLD:retry_limit_reached' and 'transport or response' in failed['cause'] and 'HTTP status was 200' in failed['cause']
+    for outcome,word in (('failed_validation','validation'),('authentication_failure','rejected access'),
+                         ('rate_limited','rate-limited'),('internal_processing_failure','processing failure'),
+                         ('failed_publication','did not publish'),('reference_staged','reference data'),
+                         ('unknown_outcome','outcome is not established'),('published','some data')):
+        details['recovery']['manual_recovery']['outcome']=outcome
+        assert word in operational_issues.classify('QLD',details)['cause']
     details['cache_state']='acquired_cache';details['recovery']={'state':'valid_current','action':'wait'}
     assert operational_issues.classify('QLD',details) is None
+
+
+def test_waiting_grant_is_not_reused_after_independent_publication():
+    from custom_components.fuel_prices_atlas import manual_recovery as manual
+    at='2028-03-01T00:00:00+00:00';later='2028-03-01T01:00:00+00:00'
+    events=[{'kind':'resume','at':at,'manual_recovery':{'schema':manual.SCHEMA,'episode':'no_published_generation'}},
+        {'kind':'reserve','at':later,'operation':'prices'},
+        {'kind':'finish','at':later,'operation':'prices','requests':[2],'outcome':'success','cache':{},
+         'scheduling':{'purpose':'normal','acquisition_outcome':'published','published_members':['QLD']}}]
+    state={'events':events,'cycles':[events[-1]],'pending':{},'hold':None,'responses':{2:200}}
+    host=SimpleNamespace(cached_states={'QLD':state},refreshing={})
+    result=SimpleNamespace(state='valid_current',action='wait',operation='prices',affected_members=(),
+        explanation='Current prices available.',public=lambda:{'next_permitted_attempt':None})
+    value=recovery_runtime.public(host,'QLD',result,datetime.fromisoformat(later))
+    assert value['manual_recovery']['state']=='superseded'
+    assert value['manual_recovery']['outcome']=='superseded_by_publication'
+    assert manual.inspect(state,'QLD')['grant'] is None
+    events=[events[0],{'kind':'reserve','at':later,'operation':'prices','recovery_reservation':{'manual_grant':1}},
+        {'kind':'finish','at':later,'operation':'prices','requests':[2],
+         'outcome':'operator_reviewed_unknown_outcome_charges_retained','cache':None,
+         'scheduling':{'acquisition_outcome':'transport_failure'}}]
+    state={'events':events,'cycles':[events[-1]],'pending':{},'hold':None,'responses':{2:200}}
+    host.cached_states['QLD']=state
+    value=recovery_runtime.public(host,'QLD',result,datetime.fromisoformat(later))
+    assert value['manual_recovery']['outcome']=='unknown_outcome'

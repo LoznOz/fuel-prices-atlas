@@ -19,6 +19,18 @@ HOLD_TEXT = {
 
 ISSUE_STATES = (*HOLD_TEXT, 'acquisition_review', 'expired_prices')
 
+MANUAL_OUTCOME = {
+    'transport_failure':'The last authorised attempt failed during transport or response handling.',
+    'http_failure':'The last authorised attempt received an unsuccessful provider response.',
+    'rate_limited':'The provider rate-limited the last authorised attempt.',
+    'authentication_failure':'The provider rejected access during the last authorised attempt.',
+    'failed_validation':'The last authorised response did not pass validation.',
+    'failed_publication':'The last authorised attempt did not publish accepted prices.',
+    'internal_processing_failure':'The last authorised attempt encountered a processing failure.',
+    'reference_staged':'The last authorised attempt updated reference data, but did not restore prices.',
+    'unknown_outcome':'The last authorised attempt was interrupted and its outcome is not established.',
+}
+
 
 def _connection_scope(provider):
     """Use the connector's declared regions and existing accounting owner."""
@@ -46,23 +58,30 @@ def classify(provider, details, enabled=True):
                     target='station_associations',evidence='Accepted station continuity and saved consumer associations')
     recovery = details.get('recovery') or {}
     state = recovery.get('state')
-    if (not enabled or details.get('automatic_updates_configured') is False or
-            state == 'operator_disabled'):
-        return None
+    manual=recovery.get('manual_recovery') or {}
+    disabled=(not enabled or details.get('automatic_updates_configured') is False or state=='operator_disabled')
+    if disabled and manual.get('state') not in ('authorised','reserved'):return None
+    if disabled and manual.get('state')=='authorised':
+        manual={**manual,'scheduler_action':'hold','restriction':'Updates or the provider are off. Enable them before the authorised attempt can proceed.'}
     if details.get('credential_status') in ('invalid_auth', 'rejected') or details.get('fetch_status') == 'invalid_auth':
         state = 'credential_review_required'
     # A reservation is pending throughout an ordinary transaction. Only the
     # active runtime owner can identify that work as progressing; stale refresh
     # labels, cache availability and elapsed time confer no such authority.
-    manual=recovery.get('manual_recovery') or {}
-    if manual.get('state') in ('authorised','reserved') and details.get('cache_state') in ('expired','expired_acquisition','missing'):
+    if manual.get('state')=='authorised' or manual.get('state')=='reserved' and details.get('acquisition_in_progress') is True:
         waiting=manual.get('state')=='authorised'
+        blocked=waiting and manual.get('scheduler_action') not in (None,'ready','wait','reevaluate')
         return dict(id=provider+':retry_limit_reached',provider=provider,severity='warning',
             title='Recovery authorised' if waiting else 'Recovery in progress',
-            cause=('One reviewed attempt is waiting for its permitted time.' if waiting else 'The reviewed attempt is in progress.'),
-            impact='Saved prices remain unavailable until a valid update is published. Other eligible sources continue to work.',
-            automatic_recovery=False,remedy='Wait for the recorded outcome; the issue remains open until recovery succeeds.',
-            target='update_management',evidence='Recorded recovery authorisation and scheduler state',manual_recovery_pending=True)
+            cause=('One reviewed attempt is blocked by another restriction.' if blocked else 'One reviewed attempt is waiting for its permitted time.' if waiting else 'The reviewed attempt is in progress.'),
+            impact=('Saved prices remain unavailable until a valid update is published. Other eligible sources continue to work.'
+                if details.get('cache_state') in ('expired','expired_acquisition','missing') else
+                'Existing prices remain subject to their usual eligibility and expiry rules.'),
+            automatic_recovery=False,remedy=(manual.get('restriction') if blocked and manual.get('restriction') else 'Wait for the recorded outcome; the issue remains open until recovery succeeds.'),
+            target='update_management',evidence='Recorded recovery authorisation and scheduler state',manual_recovery_pending=True,
+            next_permitted_attempt=manual.get('next_permitted_attempt') if waiting else None)
+    if manual.get('state')=='reserved' and details.get('acquisition_in_progress') is not True:
+        state='uncertain_request'
     if state=='uncertain_request' and details.get('acquisition_in_progress') is True:
         return None
     if state in HOLD_TEXT:
@@ -73,8 +92,11 @@ def classify(provider, details, enabled=True):
                 remedy='Review the recovery action to authorise one further attempt. All charges and provider restrictions remain in force.'
             elif eligibility.get('reason'):
                 remedy=eligibility['reason']
-            if manual.get('state')=='completed' and manual.get('outcome')!='published':
-                cause='The last authorised attempt did not restore prices. All previous requests remain counted.'
+        if manual.get('state')=='completed':
+            cause=(('The last authorised attempt published some data, but required prices remain unavailable.' if manual.get('outcome')=='published' else
+                MANUAL_OUTCOME.get(manual.get('outcome'),'The last authorised attempt did not establish restored prices.'))+' All previous requests remain counted.')
+            status=manual.get('http_status')
+            if type(status) is int and 100<=status<=599:cause+=' Its recorded HTTP status was '+str(status)+'.'
         severity = 'warning' if state=='consent_expired' else 'error'
     elif recovery.get('operator_intervention_required') is True:
         state = 'acquisition_review'
@@ -98,7 +120,8 @@ def classify(provider, details, enabled=True):
                 manual_recovery_available=(recovery.get('manual_recovery_eligibility') or {}).get('eligible'),
                 manual_validation_review_available=(recovery.get('manual_recovery_eligibility') or {}).get('validation_review_available',False),
                 manual_authentication_review_available=(recovery.get('manual_recovery_eligibility') or {}).get('authentication_review_available',False),
-                manual_combined_review_available=(recovery.get('manual_recovery_eligibility') or {}).get('combined_review_available',False))
+                manual_combined_review_available=(recovery.get('manual_recovery_eligibility') or {}).get('combined_review_available',False),
+                manual_review_categories=(recovery.get('manual_recovery_eligibility') or {}).get('review_categories',[]))
 
 
 class Issues:
