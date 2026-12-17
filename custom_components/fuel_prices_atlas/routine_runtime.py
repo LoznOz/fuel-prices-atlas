@@ -683,19 +683,26 @@ class Host:
         if chosen is None or not chosen.affected_members or chosen.mode=='normal' and chosen.operation=='reference':return None
         # The maintained client owns one OAuth + full transaction. Only its
         # current OAuth reservation is exempt from the uncertain-cycle hold.
+        manual_inflight=None
         if p=='NSW' and op=='full':
             own={r:e for r,e in state['pending'].items() if e['operation']=='oauth'}
             if own and len(own)==len(state['pending']):
+                manual_inflight=next(((e.get('recovery_reservation') or {}).get('manual_grant') for e in own.values()),None)
                 state={**state,'pending':{}}
                 oauth_times={datetime.fromisoformat(e['at']) for e in own.values()}
                 charges=[(kind,t) for kind,t in charges if not (kind=='oauth' and t in oauth_times)]
-        fresh=recovery.decision(self,p,state,charges,store.ceiling,utc(at))
+        fresh=recovery.decision(self,p,state,charges,store.ceiling,utc(at),manual_inflight=manual_inflight)
         if fresh.action!='ready' or op not in (fresh.operation,'oauth' if p=='NSW' and fresh.operation=='full' else fresh.operation):
             raise BudgetHold('routine_recovery_constraint_changed')
+        from . import manual_recovery as manual
+        grant=manual.inspect(state,p)
+        manual_id=(grant['grant'] if fresh.attempts_used>=recovery.policy(p,self.options(p)).max_recovery_attempts
+                   and (grant['reservation'] is None or grant['grant']==manual_inflight) else None)
         return dict(schema='fpa.recovery.schedule.v1',purpose=fresh.mode,
             recovery_episode=next((c.get('scheduling',{}).get('recovery_episode') for c in reversed(state['cycles'])
                 if c.get('scheduling',{}).get('recovery_episode')),utc(at).isoformat()),
-            attempts_used=fresh.attempts_used+int(fresh.mode=='recovery'))
+            attempts_used=fresh.attempts_used+int(fresh.mode=='recovery'),
+            **({'manual_grant':manual_id} if manual_id is not None else {}))
 
     @serialized
     def due(self,p,now):
@@ -1320,6 +1327,67 @@ class Host:
                 raise
             if not await_update:
                 self.paused.discard(p)
+
+    async def authorise_recovery(self,p,*,validation_reviewed=False,authentication_reviewed=False):
+        result=await self._authorise_recovery(p,validation_reviewed=validation_reviewed,authentication_reviewed=authentication_reviewed)
+        if not hasattr(self,'manual_recovery_observations'):self.manual_recovery_observations={}
+        self.manual_recovery_observations[p]={
+            'observed_at':utc(self.clock()).isoformat(),
+            'accepted':result.get('accepted',False),
+            'state':result.get('state'), 'action':result.get('action'),
+            'reason':result.get('explanation'),
+            'next_permitted_attempt':result.get('next_permitted_attempt'),
+            'authorisation_id':result.get('authorisation_id'),
+            'retention':'current runtime only; accepted authorisations are separately journalled',
+        }
+        return result
+
+    async def _authorise_recovery(self,p,*,validation_reviewed=False,authentication_reviewed=False):
+        """Persist one explicit retry without changing any provider authority."""
+        from . import manual_recovery as manual
+        if p not in ('NSW','QLD','VIC'):
+            return {'accepted':False,'state':'provider_specific_policy',
+                'explanation':'This provider uses its own publication or batch rules. Review its update status; those limits remain in force.'}
+        async with lock_wait(self.hass,'routine_async_lock',self.lock):
+            if not self.enabled(p):
+                if p in self.errors:reason='Stored provider evidence or configuration needs review before a request.'
+                elif p in self.paused:reason='Provider settings are being applied. Wait for them to finish, then try again.'
+                elif p not in self.stores or p not in self.cached_states:reason='The provider journal is not ready. Wait for setup or review storage diagnostics.'
+                elif not self.options(p)['enabled']:reason='Automatic updates are off. Enable them before authorising recovery.'
+                elif not self.seed_verified.get(p,False):reason='Original request accounting has not been verified. Review storage diagnostics.'
+                else:reason='Provider consent, connection availability or another acquisition safeguard is not satisfied. Review provider access and data-use status.'
+                return {'accepted':False,'state':'provider_not_ready',
+                    'explanation':reason}
+            store=self.stores[p]; now=utc(self.clock())
+            def apply():
+                state,charges=store.read_accounting()
+                selected=recovery.decision(self,p,state,charges,self.effective_ceiling(p),now)
+                marker=manual.inspect(state,p)
+                active=marker['grant'] is not None and marker['reservation'] is None
+                if not active and selected.state not in ('retry_limit_reached','repeated_validation_failure','deterministic_validation_review','authentication_failure'):
+                    return state,{'accepted':False,'state':selected.state,'explanation':selected.explanation,
+                        'next_permitted_attempt':selected.public()['next_permitted_attempt']}
+                reviewed=(marker['reviewed_validation'] if active else
+                    manual.validation_requests(state,p) if validation_reviewed else [])
+                auth=(marker['reviewed_authentication'] if active else
+                    manual.authentication_requests(state,p) if authentication_reviewed else [])
+                reason=manual.ineligibility(state,p,reviewed,auth)
+                if reason:
+                    return state,{'accepted':False,'state':'correction_or_review_required',
+                        'explanation':reason}
+                grant,created=store.authorise_manual_recovery(now,reviewed,auth)
+                state,charges=store.read_accounting()
+                selected=recovery.decision(self,p,state,charges,self.effective_ceiling(p),now)
+                result=selected.public()
+                result.update(accepted=True,authorisation='recorded' if created else 'already_recorded',
+                              authorisation_id=grant)
+                if result['action'] not in ('ready','wait','reevaluate'):
+                    result['explanation']='The authorisation is recorded, but another restriction still blocks the attempt: '+selected.explanation
+                return state,result
+            state,result=await self.drained_io(apply)
+            self.cached_states[p]=state
+            self.next_check.pop(p,None)
+            return result
 
     def detach(self,entry):
         p=next((p for p,v in POLICIES.items() if v['service']==entry.data.get('service')),None)

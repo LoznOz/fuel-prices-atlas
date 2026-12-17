@@ -407,6 +407,10 @@ class FPAOptionsFlow(NativeAdministrationMixin, ConsumerFlowMixin, OptionsFlow):
         from .routine_options import step
         return await step(self,user_input)
 
+    async def async_step_routine_recovery_result(self,user_input=None):
+        from .routine_options import recovery_result
+        return await recovery_result(self,user_input)
+
     async def async_step_wa_dormant(self,user_input=None):
         from .wa_support import options_step
         return await options_step(self,user_input)

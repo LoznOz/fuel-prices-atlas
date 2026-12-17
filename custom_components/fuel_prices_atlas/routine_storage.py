@@ -867,3 +867,25 @@ class Store:
                     outcome='operator_reviewed_unknown_outcome_charges_retained',next_due=utc(now).isoformat(),hold=None,cache=None,
                     **({'scheduling':scheduling} if scheduling else {}))
             self._append('resume',now)
+
+    def authorise_manual_recovery(self,now,reviewed_validation=(),reviewed_authentication=()):
+        """Record one user grant, or return the existing unconsumed grant."""
+        from . import manual_recovery as manual
+        with self.io.locked():
+            state=self.state()
+            if reviewed_validation and list(reviewed_validation)!=manual.validation_requests(state,self.provider):
+                raise StorageError('manual_validation_review_changed')
+            if reviewed_authentication and list(reviewed_authentication)!=manual.authentication_requests(state,self.provider):
+                raise StorageError('manual_authentication_review_changed')
+            if not manual.eligible(state,self.provider,reviewed_validation,reviewed_authentication):
+                raise StorageError('manual_recovery_not_eligible')
+            current=manual.inspect(state,self.provider)
+            if current['grant'] is not None and current['reservation'] is None:
+                if current['reviewed_validation']!=list(reviewed_validation) or current['reviewed_authentication']!=list(reviewed_authentication):
+                    raise StorageError('manual_validation_review_changed')
+                return current['grant'],False
+            record={'schema':manual.SCHEMA,'episode':current['episode']}
+            if reviewed_validation:record['reviewed_validation']=list(reviewed_validation)
+            if reviewed_authentication:record['reviewed_authentication']=list(reviewed_authentication)
+            grant=self._append('resume',now,manual_recovery=record)
+            return grant,True

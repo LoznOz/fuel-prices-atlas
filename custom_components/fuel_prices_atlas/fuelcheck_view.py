@@ -12,7 +12,7 @@ from .status_projection import async_status
 from .settings_backup_view import SettingsBackup
 
 MANIFEST=Path(__file__).with_name('manifest.json')
-PANEL_ASSET_VERSION='v0.2.0b6.dev3'
+PANEL_ASSET_VERSION='v0.2.0b6.dev4'
 PANEL_REGISTERED = '_fpa_atlas_panel_registered'
 PANEL_ASSETS_REGISTERED = '_fpa_atlas_panel_assets_registered'
 PANEL_PATH = 'fuel-prices-atlas'
@@ -100,6 +100,15 @@ class Search(HomeAssistantView):
                 else:
                     if not user.is_admin:raise web.HTTPForbidden()
                     value=await issues.action(payload)
+            elif message['operation']=='recovery_authorise':
+                if not user.is_admin:raise web.HTTPForbidden()
+                if not {'provider'}<=set(payload) or set(payload)-{'provider','validation_reviewed','authentication_reviewed'} or payload['provider'] not in ('NSW','QLD','VIC','WA','NT'):raise ValueError()
+                if 'validation_reviewed' in payload and payload['validation_reviewed'] is not True:raise ValueError()
+                if 'authentication_reviewed' in payload and payload['authentication_reviewed'] is not True:raise ValueError()
+                from .routine_policy import KEY as ROUTINE
+                host=request.app['hass'].data.get(ROUTINE)
+                if host is None:raise ValueError()
+                value=await host.authorise_recovery(payload['provider'],validation_reviewed=payload.get('validation_reviewed',False),authentication_reviewed=payload.get('authentication_reviewed',False))
             elif message['operation']=='entity_mapping':
                 if not user.is_admin:raise web.HTTPForbidden()
                 if payload:raise ValueError()

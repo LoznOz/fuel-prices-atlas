@@ -411,10 +411,15 @@
             "data": {
               "catalogue_hours": "Update fuel station information every (hours)",
               "rolling_limit": "FPA request limit per 31 days",
-              "resume_after_review": "I reviewed the hold; retain uncertain charges and permit the next scheduled request"
+              "resume_after_review": "I reviewed any interrupted request; retain its charge and authorise one recovery attempt if permitted"
             }
           }
         }
+      },
+      "routine_recovery_result": {
+        "title": "Recovery outcome",
+        "description": "{recovery_result}",
+        "submit": "Done"
       },
       "provider_details": {
         "title": "{options_provider} — Connection Settings",

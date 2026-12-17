@@ -862,7 +862,14 @@ function fpaInstallAtlasUx(Panel){
    content.replaceChildren();
    const issues=this.issueData?.issues||[];
    if(this.issuesUnavailable)this.el('p','The issue status could not be read. Provider searches continue. Review Advanced & diagnostics before assuming all issues are resolved.',content);
-   else if(!issues.length)this.el('p','No unresolved operational issues.',content);
+   else if(!issues.length){
+    this.el('p','No unresolved operational issues.',content);
+    for(const [name,domain]of Object.entries(this.data?.domains||{})){
+     const recovery=domain.recovery,manual=recovery?.manual_recovery;
+     if(manual?.state==='completed'&&manual.outcome==='published'&&recovery.price_state==='valid_current')
+      this.el('p',name+': the last authorised recovery restored eligible prices.',content);
+    }
+   }
    for(const issue of issues){
     const section=this.el('section','',content);section.className='operational-issue';section.dataset.severity=issue.severity;
     this.el('h3',issue.provider+' · '+issue.title,section);
@@ -880,6 +887,29 @@ function fpaInstallAtlasUx(Panel){
     if(issue.remind_at)this.el('p','Reminder after '+this.presentation().instant(issue.remind_at),section);
     const source=['NSW','ACT','TAS','QLD','VIC','WA','NT','Station'].includes(issue.provider)?issue.provider:null;
     if(source){
+     if(this._hass?.user?.is_admin&&[':retry_limit_reached',':repeated_validation_failure',':deterministic_validation_review',':authentication_failure',':credential_review_required'].some(s=>issue.id.endsWith(s))&&!issue.manual_recovery_pending&&(issue.manual_recovery_available===true||issue.manual_validation_review_available||issue.manual_authentication_review_available||issue.manual_combined_review_available)){
+      const recovery=this.el('div','',section);
+      this.button('Review a recovery attempt',recovery,()=>{
+       recovery.replaceChildren();
+       const review=issue.manual_recovery_available===false&&(issue.manual_validation_review_available||issue.manual_combined_review_available);
+       const auth=issue.manual_recovery_available===false&&(issue.manual_authentication_review_available||issue.manual_combined_review_available);
+       if(review)this.el('p','A response failed validation. Review the diagnostic report and address the identified problem before continuing. Your confirmation records your review; FPA will validate the next response and cannot verify that the problem is corrected in advance.',recovery);
+       if(auth)this.el('p','The provider rejected access. Review and correct the connection credentials or provider access conditions before continuing. Your confirmation records your review; only the provider can confirm access has been restored.',recovery);
+       if(!review&&!auth)this.el('p','FPA has stopped its automatic attempts. You may authorise one further attempt after the recovery cooldown and all provider restrictions. Each request remains counted; a failed attempt will not repeat automatically.',recovery);
+       this.button(review||auth?'I reviewed the failure; authorise one attempt':'Authorise one attempt',recovery,async()=>{
+        try{
+         const result=await this.api('recovery_authorise',{provider:['ACT','TAS'].includes(source)?'NSW':source,...(review?{validation_reviewed:true}:{}),...(auth?{authentication_reviewed:true}:{})});
+         if(!this.currentEditor(editor))return;
+         recovery.replaceChildren();
+         const when=result.next_permitted_attempt?this.presentation().instant(result.next_permitted_attempt):null;
+         const text=result.accepted?(result.action!=='ready'&&result.action!=='wait'?(result.explanation||'Authorisation recorded; another restriction still prevents an attempt.'):(when?'Recovery authorised. The next attempt is permitted no earlier than '+when+'. Existing restrictions will be checked again before dispatch.':'Recovery authorised. FPA will check the next scheduler opportunity; existing restrictions still apply.')):
+          (result.explanation||'Recovery is still blocked. Review the provider status before trying again.');
+         this.el('p',text,recovery);
+        }catch{if(this.currentEditor(editor)){recovery.replaceChildren();this.el('p','The recovery request could not be recorded. No new attempt has been authorised.',recovery);}}
+       });
+       this.button('Cancel',recovery,()=>render());
+      });
+     }
      this.el('p',this._hass?.user?.is_admin?'Need help? Download the sanitised report, review it, then attach it to a new issue. Do not include credentials or private provider responses.':'Need help? Ask a Home Assistant administrator to download the sanitised issue report. Review it before attaching it to an issue.',section);
      if(this._hass?.user?.is_admin)this.button('Download issue report',section,async()=>{
       try{
@@ -896,9 +926,9 @@ function fpaInstallAtlasUx(Panel){
        setTimeout(()=>URL.revokeObjectURL(url),1000);message.textContent='Report downloaded. Review it before attaching it to an issue.';
       }catch{if(this.currentEditor(editor))message.textContent='The report could not be prepared. Existing provider settings are unchanged.';}
      });
-     const reportLink=this.link('Open GitHub issue form','https://github.com/LoznOz/fuel-prices-atlas/issues/new?title='+encodeURIComponent('FPA '+source+' issue'),section);
+     const reportLink=this.link('Open GitHub issue form','https://github.com/LoznOz/fuel-prices-atlas/issues/new?title='+encodeURIComponent('FPA '+source+' issue'),this.el('p','',section));
      reportLink.target='_blank';reportLink.rel='noopener noreferrer';
-     const guide=this.link('Reporting instructions','https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/DIAGNOSTICS_AND_SUPPORT.md',section);
+     const guide=this.link('Reporting instructions','https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/DIAGNOSTICS_AND_SUPPORT.md',this.el('p','',section));
      guide.target='_blank';guide.rel='noopener noreferrer';
     }
    }
@@ -1660,7 +1690,7 @@ function fpaInstallAtlasUx(Panel){
     ['Price update interval (minutes)',d.price_minutes+' by default; '+p.minimum_minutes+'–1440 allowed. Smaller values check more frequently, subject to provider restrictions.'],
     ['Catalogue update interval (hours)',d.catalogue_hours+' by default; 24–720 allowed. Controls reference refresh, not search-triggered requests.'],
     ['FPA rolling request limit',d.rolling_limit+' by default; 1–'+p.maximum_ceiling+' allowed within existing authority. Local 31-day safeguards count reservations, including unknown outcomes; this is not a provider account quota.'],
-    ['Resume updates after reviewing the recorded hold','Off by default. Use only after reviewing source diagnostics, recovery guidance and remaining authority. It does not reset accounting.']];
+    ['Authorise one reviewed recovery attempt','Off by default. A recovery attempt retains all charges and remains subject to provider restrictions and cooldowns.']];
    for(const [label,text]of fields)this.el('li',label+' — '+text+' Required native settings use the current saved value when already configured.',list);
    if(p.provider==='WA')this.el('p','FuelWatch uses fixed daily scheduling; its form does not offer price or catalogue interval fields. It also has a separate explicit activation switch and personal-use confirmation; both must permit acquisition. RSS requests still follow existing limits, spacing and holds. The native form shows the current activation state.',body);
    this.el('p','Faster intervals do not override consent, provider permission, request spacing, server holds or existing accounting. Lowering a local limit restricts later dispatch without erasing charges or resetting recovery.',body);
@@ -1775,9 +1805,9 @@ function fpaInstallAtlasUx(Panel){
    else if(copy.default_rolling_limit)this.el('p',`The default local rolling limit is ${copy.default_rolling_limit}. The form shows the saved value. To restore the default, enter it and save; existing request accounting is retained.`,body);
    if(copy.estimate){const technical=this.el('details','',body);this.el('summary','Advanced request estimate',technical);this.el('p',copy.estimate,technical);}
   }
-  const labels={price_minutes:'Price update interval (minutes)',catalogue_hours:'Catalogue update interval (hours)',rolling_limit:'FPA rolling request limit',resume_after_review:'Resume updates after reviewing the recorded hold',enabled:'Enable routine updates'};
+  const labels={price_minutes:'Price update interval (minutes)',catalogue_hours:'Catalogue update interval (hours)',rolling_limit:'FPA rolling request limit',resume_after_review:'Authorise one reviewed recovery attempt',enabled:'Enable routine updates'};
   const fieldLabel=field=>confirming&&field.name==='acknowledge'?'I agree to comply with supplier terms and conditions':labels[field.name]||field.name.replaceAll('_',' ');
-  const fieldHelper=field=>({price_minutes:'Minimum time between routine price checks, subject to provider limits and existing authority.',catalogue_hours:'Minimum time between station catalogue checks. Searches use saved records.',rolling_limit:'Local FPA request ceiling for the rolling window. This does not report or replenish a provider account quota.',resume_after_review:'Use only after reviewing the cause and supported recovery instructions. Accounting and recovery limits remain enforced.',enabled:'Off pauses acquisition. Eligible saved prices keep their existing expiry rules.'})[field.name]||'';
+  const fieldHelper=field=>({price_minutes:'Minimum time between routine price checks, subject to provider limits and existing authority.',catalogue_hours:'Minimum time between station catalogue checks. Searches use saved records.',rolling_limit:'Local FPA request ceiling for the rolling window. This does not report or replenish a provider account quota.',resume_after_review:'Authorise one attempt only after review. Existing charges, cooldowns, quotas and provider restrictions remain in force.',enabled:'Off pauses acquisition. Eligible saved prices keep their existing expiry rules.'})[field.name]||'';
   const values={};
   for(const field of flow.data_schema||[])if(field.default!==undefined||field.description?.suggested_value!==undefined)values[field.name]=field.default??field.description.suggested_value;
   if(['routine_updates','wa_dormant'].includes(flow.step_id)&&editor.routineDraft){

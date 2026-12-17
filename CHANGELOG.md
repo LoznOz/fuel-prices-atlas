@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — v0.2.0b6.dev4 recovery correction
+
+- Offer one explicitly authorised recovery attempt after the automatic allowance
+  is exhausted, with a durable single-use reservation and the existing accounting,
+  provider restrictions and cooldowns retained. Historical charges are not reset.
+- Show the evaluated recovery result in native settings and the FPA Issues dialog;
+  retain an active issue while the authorised attempt is waiting or in progress.
+- Add correlated recovery authorisation and outcome to sanitised diagnostics.
+  Known deterministic faults remain held for correction or review. Physical HAOS
+  acceptance and the original unrecorded Queensland exception remain outstanding.
+
 ## Unreleased — v0.2.0b6.dev3 corrective development
 
 - Associate displayed processing diagnostics with the corresponding most recent

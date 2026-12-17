@@ -54,10 +54,27 @@ def classify(provider, details, enabled=True):
     # A reservation is pending throughout an ordinary transaction. Only the
     # active runtime owner can identify that work as progressing; stale refresh
     # labels, cache availability and elapsed time confer no such authority.
+    manual=recovery.get('manual_recovery') or {}
+    if manual.get('state') in ('authorised','reserved') and details.get('cache_state') in ('expired','expired_acquisition','missing'):
+        waiting=manual.get('state')=='authorised'
+        return dict(id=provider+':retry_limit_reached',provider=provider,severity='warning',
+            title='Recovery authorised' if waiting else 'Recovery in progress',
+            cause=('One reviewed attempt is waiting for its permitted time.' if waiting else 'The reviewed attempt is in progress.'),
+            impact='Saved prices remain unavailable until a valid update is published. Other eligible sources continue to work.',
+            automatic_recovery=False,remedy='Wait for the recorded outcome; the issue remains open until recovery succeeds.',
+            target='update_management',evidence='Recorded recovery authorisation and scheduler state',manual_recovery_pending=True)
     if state=='uncertain_request' and details.get('acquisition_in_progress') is True:
         return None
     if state in HOLD_TEXT:
         title, cause, remedy = HOLD_TEXT[state]
+        if state=='retry_limit_reached':
+            eligibility=recovery.get('manual_recovery_eligibility') or {}
+            if eligibility.get('eligible') is True:
+                remedy='Review the recovery action to authorise one further attempt. All charges and provider restrictions remain in force.'
+            elif eligibility.get('reason'):
+                remedy=eligibility['reason']
+            if manual.get('state')=='completed' and manual.get('outcome')!='published':
+                cause='The last authorised attempt did not restore prices. All previous requests remain counted.'
         severity = 'warning' if state=='consent_expired' else 'error'
     elif recovery.get('operator_intervention_required') is True:
         state = 'acquisition_review'
@@ -77,7 +94,11 @@ def classify(provider, details, enabled=True):
     return dict(id=provider + ':' + state, provider=provider, severity=severity, title=title,
                 cause=cause, impact=impact+' Other eligible sources continue to work.',
                 automatic_recovery=False, remedy=remedy, target='update_management',
-                evidence='Existing provider status and retained recovery accounting')
+                evidence='Existing provider status and retained recovery accounting',
+                manual_recovery_available=(recovery.get('manual_recovery_eligibility') or {}).get('eligible'),
+                manual_validation_review_available=(recovery.get('manual_recovery_eligibility') or {}).get('validation_review_available',False),
+                manual_authentication_review_available=(recovery.get('manual_recovery_eligibility') or {}).get('authentication_review_available',False),
+                manual_combined_review_available=(recovery.get('manual_recovery_eligibility') or {}).get('combined_review_available',False))
 
 
 class Issues:

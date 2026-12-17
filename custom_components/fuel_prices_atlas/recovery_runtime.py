@@ -105,7 +105,7 @@ def journal_facts(state,p,pol):
         if e['kind']=='response' and e.get('server_not_before'))) if v is not None],default=None)
     return dict(refs=refs,legacy=legacy,server=server,attempts=attempts(state,p))
 
-def decision(host,p,state,charges,ceiling,now,*,history=None,restoring=False):
+def decision(host,p,state,charges,ceiling,now,*,history=None,restoring=False,manual_inflight=None):
     options=host.options(p);pol=policy(p,options)
     history=journal_facts(state,p,pol) if history is None else history
     active=[at for _,at in charges if now-WINDOW<at<=now]
@@ -130,13 +130,21 @@ def decision(host,p,state,charges,ceiling,now,*,history=None,restoring=False):
         local_publication=m.LocalPublication(datetime.fromisoformat(envelope['finished']),
                                              datetime.fromisoformat(replay['resolved_through']))
     local_backoff=datetime.fromisoformat(latest['next_due']) if latest and latest['outcome']!='success' else None
+    from . import manual_recovery as manual
+    grant=manual.inspect(state,p)
+    authorised=(grant['grant'] is not None and
+        (grant['reservation'] is None or grant['grant']==manual_inflight) and manual.eligible(state,p,grant['reviewed_validation'],grant['reviewed_authentication']))
     facts=m.Facts(domains(host,p,now),history['attempts'],history['refs'],enabled=options['enabled'],
         consent=(host.enabled(p,restoring=True) if restoring else host.enabled(p)) if options['enabled'] else True,pending=bool(state['pending']),
         authentication_hold=bool(state['hold']),clock_trusted=valid_clock and not any(at>now for _,at in charges),
         budget=m.Budget(max(0,ceiling-len(active)),min((at+WINDOW for at in active),default=None)),
         verified_price_cost=cost,legacy_unattributed_not_before=history['legacy'],provider_not_before=history['server'],
         local_failed_next_due=local_backoff,local_publication=local_publication,expired_validation_through=expired_through,
-        preserve_recovery_budget=preserve_budget)
+        preserve_recovery_budget=preserve_budget,manual_authorized=authorised,
+        manual_validation_reviewed=bool(authorised and grant['reviewed_validation']),
+        manual_authentication_reviewed=bool(authorised and grant['reviewed_authentication']),
+        manual_not_before=((grant['previous_manual'] if manual_inflight else grant['last_manual'])+manual.COOLDOWN
+            if authorised and (grant['previous_manual'] if manual_inflight else grant['last_manual']) else None))
     # Seed reservations remain accounting and operation floors even when older
     # test grants have no finish events. They do not become publication evidence.
     result=m.evaluate(pol,facts,now)
@@ -223,6 +231,31 @@ def evidence(host,p,decision,op,outcome,at,retry_after,value,document,processing
 def public(host,p,result,now):
     value=result.public();label=LABELS.get(p,p)
     value['evaluated_at']=now.isoformat()
+    if p in ('NSW','QLD','VIC') and p in host.cached_states:
+        from . import manual_recovery as manual
+        state=host.cached_states[p];marker=manual.latest(state)
+        observation=getattr(host,'manual_recovery_observations',{}).get(p)
+        if observation is not None:value['last_recovery_authorisation_observation']=observation.copy()
+        if result.state in ('retry_limit_reached','repeated_validation_failure','deterministic_validation_review','authentication_failure'):
+            reason=manual.ineligibility(state,p)
+            reviewed=manual.validation_requests(state,p)
+            auth=manual.authentication_requests(state,p)
+            value['manual_recovery_eligibility']={'eligible':reason is None,'reason':reason,
+                'validation_review_available':bool(reviewed) and manual.ineligibility(state,p,reviewed) is None,
+                'authentication_review_available':bool(auth) and manual.ineligibility(state,p,(),auth) is None,
+                'combined_review_available':bool(auth and reviewed) and manual.ineligibility(state,p,reviewed,auth) is None}
+        if marker['grant'] is not None:
+            request=marker['reservation']
+            completed=next((c for c in reversed(state['cycles']) if request in c['requests']),None) if request else None
+            value['manual_recovery']={'authorisation_id':marker['grant'],'episode':marker['episode'],
+                'authorised_at':marker['recorded_at'],'request_id':request,'state':('completed' if completed else 'reserved' if request else 'authorised'),
+                'outcome':completed.get('scheduling',{}).get('acquisition_outcome') if completed else None,
+                'scheduler_state':result.state,'scheduler_action':result.action,
+                'next_operation':result.operation,'next_permitted_attempt':value['next_permitted_attempt'],
+                'restriction':result.explanation}
+            current=manual.inspect(state,p)
+            if current['last_manual'] is not None:
+                value['manual_recovery']['next_review_after']=(current['last_manual']+manual.COOLDOWN).isoformat()
     if p in ('VIC','QLD'):
         state=host.cached_states[p];cycles=state['cycles']
         latest=cycles[-1] if cycles else None
@@ -254,7 +287,8 @@ def public(host,p,result,now):
         seconds=max(0,(result.permitted_at-now).total_seconds())
         minutes=max(1,int((seconds+59)//60))
         interval=('1 minute' if minutes==1 else str(minutes)+' minutes')
-        message=label+' prices temporarily unavailable. Automatic recovery attempt '+('is due.' if seconds==0 else 'scheduled in '+interval+'.')
+        manual_pending=value.get('manual_recovery',{}).get('state')=='authorised'
+        message=label+' prices temporarily unavailable. '+('Your authorised' if manual_pending else 'Automatic')+' recovery attempt '+('is due.' if seconds==0 else 'scheduled in '+interval+'.')
     elif result.affected_members:message=label+' recovery paused; '+result.explanation
     else:
         restored=any(c.get('scheduling',{}).get('purpose')=='recovery' and c.get('scheduling',{}).get('published_members')

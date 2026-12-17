@@ -13,10 +13,10 @@ const out=process.argv[2],engine=process.argv[3]||'chromium';fs.mkdirSync(out,{r
   await page.evaluate(async()=>{
    window.savedIssueApi=panel.api.bind(panel);
    panel.api=(op,payload)=>op==='support'?Promise.resolve({generated_utc:'2028-02-28T07:00:00Z',
-    health_performance:{versions:{fpa:'v0.2.0b6.dev3'}},provider_api_activity:{QLD:{last_http_status:200},VIC:{last_http_status:401}},
+    health_performance:{versions:{fpa:'v0.2.0b6.dev4'}},provider_api_activity:{QLD:{last_http_status:200},VIC:{last_http_status:401}},
     cache_data_quality:{QLD:{cache_state:'expired'},VIC:{cache_state:'acquired_cache'}},
-    background_updates_recovery:{QLD:{recovery_state:'retry_limit_reached'},VIC:{recovery_state:'available'}}}):window.savedIssueApi(op,payload);
-   window.issueFixture={issues:[{id:'QLD:synthetic',provider:'QLD',title:'Prices unavailable',severity:'error',
+    background_updates_recovery:{QLD:{recovery_state:'retry_limit_reached'},VIC:{recovery_state:'available'}}}):op==='recovery_authorise'?Promise.resolve({accepted:true,action:'wait',next_permitted_attempt:'2028-02-28T08:00:00Z'}):window.savedIssueApi(op,payload);
+   window.issueFixture={issues:[{id:'QLD:retry_limit_reached',provider:'QLD',title:'Prices unavailable',severity:'error',manual_recovery_available:true,
     cause:'No verified cause.',impact:'Saved prices have expired.',remedy:'Contact support.',target:'provider'}],
     preferences:{notifications:true,reminder_minutes:0}};
    await panel.openIssues();
@@ -34,6 +34,9 @@ const out=process.argv[2],engine=process.argv[3]||'chromium';fs.mkdirSync(out,{r
   let reportText='';for await(const chunk of await download.createReadStream())reportText+=chunk;
   const issueReport=JSON.parse(reportText);assert.equal(issueReport.provider,'QLD');
   assert.equal(issueReport.recovery.recovery_state,'retry_limit_reached');assert.doesNotMatch(reportText,/VIC/);
+  await issueDialog.getByRole('button',{name:'Review a recovery attempt'}).click();
+  await issueDialog.getByRole('button',{name:'Authorise one attempt'}).click();
+  await issueDialog.getByText(/Recovery authorised\. The next attempt is permitted no earlier than/).waitFor();
   assert.match(await issueDialog.getByRole('link',{name:'Open GitHub issue form'}).getAttribute('href'),/github\.com\/LoznOz\/fuel-prices-atlas\/issues\/new/);
   if(device==='phone'||device==='desktop')await page.screenshot({path:path.join(out,theme+'-'+device+'-issues.png'),fullPage:true});
   await issueDialog.getByRole('button',{name:'Dismiss notification',exact:true}).click();

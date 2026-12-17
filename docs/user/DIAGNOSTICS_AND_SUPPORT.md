@@ -35,6 +35,28 @@ confirm **Live pump price & availability**.
 
 ## Issues and notifications
 
+For an exhausted automatic recovery allowance on NSW, Queensland or Victoria,
+an administrator can open the issue and select **Review a recovery attempt**.
+If a recorded response failed validation, first review the issue report and
+address its identified problem. The separate confirmation records that review;
+it does not assert that FPA has verified a correction. A subsequent response
+must still pass all normal validation. If the report does not identify a
+correction, seek assistance before authorising another attempt.
+If provider access was rejected, correct or review the connection credentials
+and access conditions first. Resolve any separate accounting hold through the
+native provider options, then use the issue review action. The confirmation
+records your review; it does not establish that the provider has accepted access.
+Read the explanation before authorising one attempt. FPA records the instruction,
+retains every earlier charge and checks the provider conditions, available local
+allowance, server deadlines and cooldown again before dispatch. Confirmation means
+the instruction was recorded; prices are restored only after successful publication.
+The issue remains open while the attempt waits or runs. A later failed attempt
+requires another explicit review and is subject to at least the existing one-hour
+cooldown. Known validation, access or integrity problems require correction or
+review rather than repeated downloads. WA and NT keep their own publication and
+batch restrictions. No recovery action requests a provider automatically merely
+by viewing diagnostics.
+
 The Home bell appears for unresolved issues. Select it for cause, impact and next
 action. Dismiss notification and Remind later change notification preferences;
 they do not resolve a source fault. Published builds may also show Acknowledge,

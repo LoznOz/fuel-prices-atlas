@@ -74,7 +74,15 @@ async def step(flow,user_input=None):
             if p in ('VIC','QLD'):
                 await host.apply_provider_options(p,value,first=first,resume=user_input['resume_after_review'],
                                              await_update=first or value!=current)
+                if user_input['resume_after_review']:
+                    result=await host.authorise_recovery(p)
+                    flow._routine_recovery_result=(result,{**flow.config_entry.options,OPTION:value})
+                    return await recovery_result(flow)
                 return flow.async_create_entry(title='',data={**flow.config_entry.options,OPTION:value})
+            if p=='NSW' and user_input['resume_after_review'] and value==current:
+                result=await host.authorise_recovery(p)
+                flow._routine_recovery_result=(result,dict(flow.config_entry.options))
+                return await recovery_result(flow)
             host.paused.add(p)
             store=await flow.hass.async_add_executor_job(lambda:host.prepare(p,value,first=first))
             if user_input['resume_after_review']:
@@ -100,6 +108,23 @@ def accounting_summary(p,current):
     worst=estimate.get('worst_case_cold_dispatches',estimate.get('total'))
     summary=f"Up to {worst} scheduled dispatches in 31 days under the conservative estimate; local rolling ceiling {current['rolling_limit']}. Every attempted operation spends allowance, including validation where applicable. This is not provider-account remaining telemetry."
     return summary
+
+
+async def recovery_result(flow,user_input=None):
+    """Show the evaluated scheduler outcome before finishing the native flow."""
+    saved=getattr(flow,'_routine_recovery_result',None)
+    if saved is None:return flow.async_abort(reason='routine_configuration_rejected')
+    result,data=saved
+    if user_input is not None:
+        flow._routine_recovery_result=None
+        return flow.async_create_entry(title='',data=data)
+    when=result.get('next_permitted_attempt')
+    message=(result.get('explanation') if result.get('accepted') and result.get('action') not in ('ready','wait') else
+             ('Recovery authorised. The next attempt is permitted no earlier than '+when+'. All restrictions will be checked again.' if when else
+             'Recovery authorised. FPA will check the next scheduler opportunity; all restrictions remain in force.')
+             if result.get('accepted') else result.get('explanation','Recovery is still blocked. Review the provider status.'))
+    return flow.async_show_form(step_id='routine_recovery_result',data_schema=vol.Schema({}),
+                                description_placeholders={'recovery_result':message})
 
 def routine_form(flow,current,errors,summary):
     p=provider(flow.config_entry)

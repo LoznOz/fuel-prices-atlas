@@ -76,8 +76,8 @@ def test_legacy_http_200_does_not_claim_unobserved_validation_failure():
 
 def test_legacy_uncertain_cause_does_not_remove_exhausted_retry_hold():
     at=datetime(2028,2,28,tzinfo=timezone.utc)
-    state={'events':[{'kind':'reserve','operation':'prices','at':at.isoformat()}],
-        'responses':{1:200}, 'cycles':[{'requests':[1],
+    state={'events':[{'kind':'reserve','operation':'prices','at':at.isoformat()}], 'pending':{}, 'hold':None,
+        'responses':{1:200}, 'cycles':[{'requests':[1], 'operation':'prices', 'at':at.isoformat(),
         'outcome':'processing_or_transport_failure',
         'scheduling':{'acquisition_outcome':'failed_validation'}}]}
     host=SimpleNamespace(cached_states={'QLD':state},refreshing={})

@@ -183,6 +183,22 @@ local allowance is not government quota telemetry. Never rewind immutable charge
 for rollback. Separate transient transport failures from deterministic software,
 permission and validation defects. Preserve eligible data and bound safe retries.
 
+Owner-approved recovery policy, 16 December 2026: an exhausted automatic episode
+does not reset on restart or review. An informed administrator may record a
+single-use manual authorisation for a safely retryable failure. Its reservation
+consumes the authorisation durably and remains charged; an additional attempt
+requires a fresh action and the existing one-hour cooldown. All consent, provider
+floors, server deadlines, quota and integrity checks still apply. NSW/ACT/TAS
+share one source-family transaction and accounting; WA daily publication and NT
+batch restrictions remain provider-specific. Known deterministic failures stay
+held pending verified correction or review; historical unknowns remain unknown.
+Diagnostics distinguish recorded authorisation, reservation and outcome.
+An explicit validation or authentication review confirmation is bound to existing failed
+request identities, not treated as proof of a fix; a new validation failure
+or access rejection requires a new review. An active accounting hold is never
+cleared by the new review action. Current-runtime rejected authorisation observations are
+labelled as volatile; accepted grants are separately recorded in the journal.
+
 Generation-scoped validation reuse is synchronous and thread/task owned. It clears
 on completion, error and cancellation; copied or expired scopes cannot confer
 trust. Reuse decoder-minted immutable documents only with exact source cohort and
