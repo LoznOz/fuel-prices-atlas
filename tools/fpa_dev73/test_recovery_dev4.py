@@ -226,6 +226,25 @@ def test_authentication_review_never_clears_a_hold_or_future_failure():
     assert not manual.eligible(state,'QLD',(),manual.authentication_requests(state,'QLD'))
 
 
+@pytest.mark.asyncio
+async def test_changed_nsw_settings_do_not_silently_claim_recovery():
+    current={**defaults('NSW'),'enabled':False}
+    entry=SimpleNamespace(data={'service':'fuelcheck'},options={OPTION:current})
+    service=routine_options.POLICIES['NSW']['service'];entry.data['service']=service
+    store=SimpleNamespace(resume=lambda now:None)
+    host=SimpleNamespace(paused=set(),clients={},prepare=lambda *a,**k:store,clock=lambda:datetime.now(UTC))
+    async def io(call,*args):return call(*args)
+    hass=SimpleNamespace(data={routine_options.KEY:host},async_add_executor_job=io)
+    flow=SimpleNamespace(config_entry=entry,hass=hass,
+        async_create_entry=lambda **kw:dict(type='create_entry',**kw),
+        async_show_form=lambda **kw:dict(type='form',**kw),_provider_options_copy=lambda:{})
+    submitted={k:v for k,v in current.items() if k!='version'}
+    submitted['price_minutes']=current['price_minutes']+1;submitted['resume_after_review']=True
+    result=await routine_options.step(flow,submitted)
+    assert result['step_id']=='routine_recovery_result'
+    assert 'Recovery was not authorised' in result['description_placeholders']['recovery_result']
+
+
 def test_nsw_oauth_and_full_share_one_manual_authorisation():
     from custom_components.fuel_prices_atlas import manual_recovery as manual
     now=datetime(2028,3,2,tzinfo=UTC);events=[];cycles=[];charges=[]

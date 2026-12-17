@@ -472,6 +472,17 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
      const entries=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});
      return entries.some(entry=>entry.entry_id===providerEntry.entry_id&&entry.state==='loaded');
     },'paused provider reloaded');
+    // Exercise the real native recovery confirmation while acquisition is
+    // disabled. This must explain the refusal rather than imply an attempt.
+    row=await entryRow('QLD — Fuel Price Reporting');last=null;
+    await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
+    await dialog().getByText('Automatic fuel-price updates',{exact:true}).click();await step('routine_updates');
+    await dialog().getByText('Advanced',{exact:true}).click();
+    await dialog().getByRole('checkbox',{name:'I reviewed any interrupted request; retain its charge and authorise one recovery attempt if permitted'}).press('Space');
+    await submit();await step('routine_recovery_result');
+    await dialog().getByText(/Automatic updates are off/).waitFor();
+    await submit();await waitFor(()=>last?.type==='create_entry','recovery refusal acknowledged');await finish();
+    results.push({device,journey:'native recovery refusal explains disabled updates',outcome:'PASS'});
     row=await entryRow('QLD — Fuel Price Reporting');last=null;
     await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
     await dialog().getByText('Automatic fuel-price updates',{exact:true}).click();await step('routine_updates');

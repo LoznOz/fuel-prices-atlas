@@ -88,6 +88,11 @@ async def step(flow,user_input=None):
             if user_input['resume_after_review']:
                 await flow.hass.async_add_executor_job(store.resume,host.clock())
             host.clients.pop(p,None)
+            if user_input['resume_after_review']:
+                result={'accepted':False,'state':'settings_pending',
+                    'explanation':'The changed settings will be saved when you finish. Recovery was not authorised; after the settings are applied, return and authorise the attempt again.'}
+                flow._routine_recovery_result=(result,{**flow.config_entry.options,OPTION:value})
+                return await recovery_result(flow)
             return flow.async_create_entry(title='',data={**flow.config_entry.options,OPTION:value})
         except StorageError as error:
             errors['base'] = ('routine_identity_conflict' if error.args == ('routine_identity_conflict',)
