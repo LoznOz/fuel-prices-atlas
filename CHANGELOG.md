@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — v0.2.0b6.dev5 in progress
+
+- Acknowledge dedicated-interface recovery authorisation immediately while the
+  result is pending, and distinguish authorisation from price publication.
+- Show native recovery authorisation progress and avoid a redundant empty resume
+  when freshly verified accounting has no pending request or hold.
+- Track an authorised recovery outcome for a single user-facing notification,
+  including across restart, without asserting publication when it is unknown.
+  Update an existing issue notification when its recovery status changes.
+- Report recorded HTTP 401, 403 and 429 responses with more specific safe
+  diagnostic categories without assuming why a provider refused access.
+- Move notification preferences to Diagnostics and use explicit blocked/waiting
+  status where the recorded scheduler state supports it.
+- Present user-facing instants with seconds and a twelve-hour clock in the
+  configured time zone. Machine-readable timestamps remain unchanged.
+- Recovery outcome notification, native interaction, latency investigation,
+  complete date/time audit and final candidate verification remain in progress.
+
 ## Unreleased — v0.2.0b6.dev4 recovery correction
 
 - Offer one explicitly authorised recovery attempt after the automatic allowance

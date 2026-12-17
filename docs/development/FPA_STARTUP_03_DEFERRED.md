@@ -1574,3 +1574,212 @@ the protected merge. No new configuration, entity or manual data migration.
 Retain expanded-load/device/other-provider limitations, ARCH-02–07, BETA-02–05,
 FPA-OVERVIEW-01 and remaining BETA-07/08 requirements. No further refactoring,
 onboarding change, provider call or HAOS action by Codex is part of this release.
+
+## Owner-approved substantive requirements and acceptance criteria — dev5
+
+Owner recovered and reaffirmed these previously approved requirements on
+17 December 2026. Phase 1 for DIAG, UI-DIAG and DATETIME; implementation is in
+progress on dev5, with current source uncommitted and no final candidate or
+physical acceptance. The dev4 exact-source and limited physical evidence is above.
+For each requirement, the reconciliation immediately above records existing work
+and remaining evidence; no item is closed solely by synthetic testing.
+
+### FPA-UI-DIAG-01 — Operational status and price availability
+
+Clearly distinguish automatic provider updates enabled, acquisition operational
+or held, eligible saved fuel prices, and the most recent acquisition outcome. Do
+not show reassuring green operational status when acquisition is blocked; avoid
+"blocked or waiting" when the condition is known. Dev4 status separates several
+facts; the ambiguous message is corrected locally. Verify representative actual
+normal, waiting, blocked and available-cache states and colour in the final UI.
+
+### FPA-UI-DIAG-02 — Actionable issue presentation
+
+Provide a consistent understandable fault-resolution journey from native HA
+notification through FPA Issues and Review. Explain what happened, established
+cause, user impact, what FPA is doing, and the next user action if any. Distinguish
+the underlying failure from subsequent restrictions including exhausted automatic
+attempts. Avoid assuming knowledge of internal recovery, journals or provider
+acquisition. Dev4 supplies cause/impact/remedy and review; full rendered and native
+end-to-end outcome, plain-language and physical acceptance remain open.
+
+### FPA-UI-DIAG-03 — Readable technical diagnostics
+
+Use structured readable technical information, not extensive raw JSON or a
+database-style dump; retain downloadable details. Avoid unnecessary numerical
+precision and distinguish confirmed facts, supported interpretations and unknowns.
+Verify copying and downloading. Dev4 contains structured sections and exports;
+complete representative diagnostic, precision and copy/download checks remain open.
+
+### FPA-UI-DIAG-04 — Issue acknowledgement and dismissal
+
+Review Acknowledge, Dismiss and Remind: each retained control needs a distinct,
+understandable purpose, redundant controls should be removed, and acknowledgement
+or dismissal must not imply the operational issue is resolved. Dev4 presents
+Dismiss and Remind and preserves historical acknowledgements; validate meanings,
+persistence, reminders and unresolved state in the consumed journey.
+
+### FPA-UI-DIAG-05 — Clear headings and Help presentation
+
+Remove duplicated or confusing section headings; each screen needs a clear purpose
+and contextual Help. Remove redundant Issues Help, including the unrelated saved-
+location guidance, and ensure the remaining Help describes the actual screen and
+its actions. Dev3 included an Issues Help correction; representative synthetic
+render shows one control. Review headings, content, actual HA and owner views.
+
+### FPA-UI-DIAG-06 — Notification preferences
+
+Separate notification preference management from the operational fault-resolution
+journey. Avoid unrelated settings while investigating an active issue, while
+providing a clearly identified appropriate location. Dev5 locally moves controls
+to Diagnostics; synthetic load/save passed. Native, permissions and final rendered
+acceptance remain outstanding.
+
+### FPA-UI-DIAG-07 — Visual presentation defect
+
+Investigate and remove the large dark oval behind the Issues dialog reported on
+physical HAOS, and review associated defects including oversized checkboxes. Check
+actual rendered phone, tablet and desktop views, not DOM assertions alone. The
+dev3 record identified and corrected a navigation-icon positioning mechanism;
+current isolated WebKit renders at three viewport sizes show no oval. The original
+physical appearance, device rendering and final owner acceptance remain open.
+
+### FPA-UI-DIAG-08 — Repository and support guidance
+
+Remove obsolete suggestions that a private integration repository is required;
+provide public-repository support and reporting guidance with an identifiable
+GitHub link. Explain sanitised diagnostic download and attachment without automatic
+disclosure; ordinary users do not need the private shared library. Dev3 includes
+public issue links and a sanitised export. Verify all guidance and the complete
+reporting journey against the final candidate and public documentation.
+
+### FPA-UI-DATETIME-01 — Consistent human-facing date and time
+
+Audit all user-facing FPA screens, not only Issues, and use a reusable consistent
+format exemplified by **16 Dec 2026, 11:23:05 PM**: day, abbreviated month,
+four-digit year, 12-hour hours/minutes/seconds and uppercase AM/PM. Use HA's
+configured local timezone and correct daylight saving; use provider-local time
+for events specifically tied to it, including WA FuelWatch publication. Identify
+the timezone where needed for clarity and explicitly handle unknown/unavailable
+times. Preserve precise UTC and existing machine representations in diagnostic
+exports, storage, APIs and accounting. Verify midnight, noon, DST and interstate
+differences. Shared frontend and affected native formatting are changed locally;
+focused timezone boundary checks pass. All-screen/provider-zone audit, genuine
+native checks, final source-bound verification and physical acceptance remain open.
+
+### FPA-DIAG-01 — Accurate diagnostics reflecting current architecture
+
+All diagnostic outputs must accurately reflect actual operation and the current
+architecture. Reconcile native HA integration diagnostics, user-facing diagnostics,
+downloadable reports and internal diagnostic representations. Eliminate obsolete,
+contradictory and misleading legacy status, or clearly identify its scope and
+relevance when retained. Ensure consistency across acquisition, available prices,
+publication, accounting, recovery restrictions and scheduled operations. Distinguish
+configuration enabled from actual availability; HTTP success from processing,
+validation and publication; and current conditions from historical failures.
+Successful recovery must be consistent across applicable interfaces. Report unknown
+or unavailable facts honestly without unsupported conclusions. Preserve evidence,
+privacy, provider compliance and machine precision. Acceptance demonstrates the
+consistency against actual runtime state in representative normal, failed, held and
+recovered conditions. Dev3/dev4 added substantial source-bound diagnostics; full
+cross-interface acceptance remains open.
+
+### FPA-DIAG-02 — Actionable fault and root-cause diagnostics
+
+Provide specific, actionable maintainer information across all providers and
+applicable subsystems so failures can be investigated without avoidable repeat
+requests for user information. At the point of failure capture and report, where
+available: actual observed failure; provider, subsystem, operation and attempt;
+precise failed or last verified stage; specific rule, restriction or operation;
+expected and observed conditions; exception classification and sanitised evidence;
+occurrence time; affected data, functionality and user impact; relevant preceding
+events and contributing mechanisms; automatic recovery attempted; restrictions and
+reasons; next permitted operation and required intervention; and whether recovery
+succeeded. Generic failed-validation, processing-failure or acquisition-failure
+labels are insufficient where more specific evidence exists. Correlate to the
+attempt and recovery episode; later unrelated success must not obscure unresolved
+failure. Distinguish confirmed cause, supported possible cause, external/provider
+limitation, recovered transient and unknown/indeterminable cause. Never infer the
+original root cause from successful recovery. Verify deliberately reproduced
+transport, authentication, validation, processing, persistence, accounting,
+recovery and publication failures and whether a maintainer can understand the
+failure, context, impact and next action from the sanitised report; demonstrate
+accuracy across recovery, restart and subsequent operations. Protect credentials,
+private information, restricted provider response contents and security. Dev3/dev4
+contain improvements and source-bound synthetic evidence, not complete acceptance;
+the physical Queensland exception remains unconfirmed.
+
+### FPA-STORAGE-02 — Product statistics and physical acceptance
+
+Permanent owner-approved product feature, Phase 3: through existing Diagnostics
+provide ongoing meaningful storage consumption, record counts, retention and
+automatic-housekeeping effectiveness. Where reliably measured report total FPA
+disk use; provider/shared categories; current and historical price counts; retained
+provider responses and accounting records; applicable retention periods and limits;
+automatic housekeeping status, last successful time, obsolete records/files
+removed and storage reclaimed; and trends over time. Separate FPA-managed storage
+from HA Recorder. Reuse existing accounting, metadata and housekeeping where
+practicable; avoid repeated scans, unnecessary database queries, provider requests
+and expensive background work. Use inexpensive cached statistics and on-demand
+refresh when needed, display measurement date/time, and label unavailable or
+unmeasured values rather than zero. Offer a concise user summary and technical
+existing diagnostics; follow approved terminology and date/time standards. No
+implementation is authorised in dev5; source and measurement limitations above
+must guide Phase 3 verification.
+
+Separate Phase 1 physical verification, owner-approved read-only and in progress:
+provide an efficient HAOS measurement procedure, compare actual improvements
+with the historical physical baseline, determine whether existing automatic
+retirement and housekeeping are active and effective, and quantify current
+consumption, retained records and outstanding legacy storage. Distinguish file
+counts from logical records and file modification from acquisition/record ages;
+include ED-32 journals/checkpoints and other FPA-managed locations without double
+counting, with Recorder separate. Preserve privacy and use aggregate evidence;
+provide shell-compatible temporary-file output. Do not modify, delete, migrate,
+compact or request provider data. Physical storage results establish growth but not v2 activation, housekeeping
+effectiveness, logical price counts or safely reclaimable bytes. Storage operational
+acceptance is a mandatory b6 release gate and must not be deferred to Phase 3. Exact further evidence and any
+operational activation retain their separate approval boundaries.
+
+
+## Dev5 operational and acceptance status
+
+Owner approved the permanent four-stage outcome-based standard in MAINTAINING.
+BETA-07 (remaining architectural consolidation) and BETA-08 (future Home Assistant
+Core suitability) remain Phase 3 obligations; their detailed original criteria
+are not recovered and must not be invented.
+
+ED-32 provides gated checkpoint and retirement machinery, but no product activation
+caller is established and physical operational benefit has not been demonstrated.
+Separate approval remains required before live migration or retirement. The owner
+confirmed FPA-STORAGE-02 as a mandatory b6 release gate: measurable physical
+retention and housekeeping outcomes and owner acceptance are required.
+
+Dev5 changes remain under development; exact-source hosted verification, native
+HA lifecycle, package gates, physical acceptance, approved product overview and
+final external documentation remain outstanding. Synthetic results are not
+physical acceptance. Shared compliance declarations for NSW/ACT/TAS and WA are
+explicitly incomplete; separate WA controls do not establish universal compliance.
+Provider rights and applicable per-use activation/release gates remain open.
+
+## Owner-approved acceptance and outstanding integration
+
+The complete four-stage standard is maintained in MAINTAINING. Only the owner-
+accepted outcome completes a requirement; implemented code or synthetic tests do
+not establish operational benefit. BETA-07 (remaining architectural consolidation)
+and BETA-08 (future Home Assistant Core suitability) remain Phase 3 obligations;
+their original detailed criteria remain unconfirmed and are not silently redefined.
+
+FPA-STORAGE-02 is an owner-approved mandatory b6 release acceptance gate. ED-32
+checkpoint and retirement mechanisms require a supported, reviewed activation
+path, separately approved live operations and owner-accepted physical outcomes.
+The current marker couples ongoing retirement with legacy backlog retirement;
+that distinction must be resolved before authorisation. The status is incomplete.
+The owner identified and reported a serious delivery and outcome-acceptance failure;
+the absence of an owner follow-up never constitutes approval or completion.
+
+The integrated compliance registry has no policy binding for NSW, ACT, TAS or WA;
+WA has a separate review control, but null bindings do not establish universal
+provider compliance. Per-use release and activation gates remain. BETA-07/08,
+provider-specific recovery limits, actual physical performance and applicable owner
+approvals remain outstanding; no provider request or operational action is implied.

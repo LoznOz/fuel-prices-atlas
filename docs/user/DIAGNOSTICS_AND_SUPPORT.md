@@ -61,10 +61,19 @@ review rather than repeated downloads. WA and NT keep their own publication and
 batch restrictions. No recovery action requests a provider automatically merely
 by viewing diagnostics.
 
+In the unreleased dev5 candidate, the authorisation screen acknowledges the
+action while FPA checks and records it. The result distinguishes the instruction
+from a later price publication. When enabled, a Home Assistant notification
+reports the recorded recovery outcome; an unknown outcome is not described as
+success. If the result cannot be confirmed, check the current issue before
+authorising another attempt.
+
 The Home bell appears for unresolved issues. Select it for cause, impact and next
 action. Dismiss notification and Remind later change notification preferences;
 they do not resolve a source fault. Published builds may also show Acknowledge,
-which has the same notification effect as Dismiss. Administrators can configure native notifications and
+which has the same notification effect as Dismiss. In the dev5 candidate,
+administrators configure native notifications under **Diagnostics** →
+**Notification preferences**, including
 no repeat/hourly/daily reminders. Remind later uses the chosen interval, or one
 hour when only new faults are selected. Ordinary scheduled waits, disabled updates,
 initial catalogue discovery and routine name/brand changes are not faults.

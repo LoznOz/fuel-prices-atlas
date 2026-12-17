@@ -1294,7 +1294,7 @@ class Host:
             report_options(self.hass,p,'routine_read_options',error)
             raise
 
-    async def apply_provider_options(self,p,options=None,*,first=False,resume=False,await_update=False):
+    async def apply_provider_options(self,p,options=None,*,first=False,resume=False,await_update=False,avoid_empty_resume=False):
         """Retire a client before waiting for the current cycle to release its store."""
         async with lock_wait(self.hass,'provider_options_lock',self.provider_options_locks[p]):
             was_paused=p in self.paused
@@ -1307,7 +1307,13 @@ class Host:
                     applying=True
                     def apply():
                         store=self.prepare(p,self.read_options_for_apply(p) if options is None else options,first=first)
-                        if resume:
+                        # The following manual grant records its own resume. A
+                        # freshly verified state with no hold or pending request
+                        # needs no separate empty resume event and replay.
+                        state=self.cached_states.get(p)
+                        empty_resume=(avoid_empty_resume and state is not None and
+                                      not state['pending'] and state['hold'] is None)
+                        if resume and not empty_resume:
                             try:
                                 store.resume(self.clock())
                                 self.cached_states[p]=store.state()

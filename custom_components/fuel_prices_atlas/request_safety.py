@@ -1,6 +1,5 @@
 """Personal limits restrict routine acquisition; immutable grants remain authoritative."""
 from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
 from .routine_policy import POLICIES, WINDOW, utc
 
 OPTION = 'request_safety'
@@ -52,9 +51,8 @@ def notify(hass, snapshots, previous):
             continue
         next_slot=item['next_local_slot']
         if next_slot:
-            zone=ZoneInfo(hass.config.time_zone)
-            local=utc(datetime.fromisoformat(next_slot)).astimezone(zone)
-            next_slot=local.strftime('%d %b %Y, %I:%M %p %Z')
+            from .presentation_datetime import instant
+            next_slot=instant(next_slot,hass.config.time_zone,include_zone=True)
         persistent_notification.async_create(hass,
             f"{code}: {item['used']} of {item['effective_limit']} local API Requests in the rolling 31-day window; "
             f"{item['remaining']} remaining. Reservations include uncertain outcomes, not just HTTP responses. "

@@ -1,5 +1,6 @@
 """Offline reproduction of the reported exhausted QLD recovery journey."""
 from contextlib import asynccontextmanager
+import asyncio
 from datetime import datetime, timedelta
 from pathlib import Path
 from runpy import run_path
@@ -46,6 +47,7 @@ async def test_native_authorisation_records_one_bounded_recovery(monkeypatch, sy
         config=SimpleNamespace(path=lambda *parts:str(synthetic_ha_config.joinpath(*parts))),
         config_entries=SimpleNamespace(async_entries=lambda _:[entry]))
     hass.async_add_executor_job=feed.io
+    hass.async_create_task=asyncio.create_task
     wire=SyntheticQLDSession(clock=lambda:feed.now,station_count=256)
     host=routine_runtime.Host(hass,clock=lambda:feed.now,session_factory=lambda _:wire)
     host.running=True;hass.data[routine_runtime.KEY]=host
@@ -78,10 +80,24 @@ async def test_native_authorisation_records_one_bounded_recovery(monkeypatch, sy
         charges_before=list(charges); count_before=len(wire.operations)
         flow=SimpleNamespace(config_entry=entry,hass=hass,
             async_create_entry=lambda **kw:dict(type='create_entry',**kw),
-            async_show_form=lambda **kw:dict(type='form',**kw),_provider_options_copy=lambda:{})
+            async_show_form=lambda **kw:dict(type='form',**kw),
+            async_show_progress=lambda **kw:dict(type='progress',**kw),
+            async_show_progress_done=lambda **kw:dict(type='progress_done',**kw),_provider_options_copy=lambda:{})
         submitted={k:v for k,v in entry.options[OPTION].items() if k!='version'}|{'resume_after_review':True}
         before_notifications=len(notifications)
+        replay_count=[]
+        original_scan=routine_storage.Store.scan
+        def counted_scan(store):
+            replay_count.append(store.provider)
+            return original_scan(store)
+        monkeypatch.setattr(routine_storage.Store,'scan',counted_scan)
         result=await routine_options.step(flow,submitted)
+        assert result['type']=='progress' and result['step_id']=='routine_recovery_progress'
+        await flow._routine_recovery_task
+        result=await routine_options.recovery_progress(flow)
+        assert result['type']=='progress_done' and result['next_step_id']=='routine_recovery_result'
+        result=await routine_options.recovery_result(flow)
+        assert replay_count.count('QLD') <= 5  # Previously eight for this journey.
         assert result['type']=='form' and result['step_id']=='routine_recovery_result'
         assert 'Recovery authorised' in result['description_placeholders']['recovery_result']
         assert any(args[-1]=='fpa_fuelcheck_family_updated' for args in notifications[before_notifications:])
@@ -441,3 +457,54 @@ def test_waiting_grant_is_not_reused_after_independent_publication():
     host.cached_states['QLD']=state
     value=recovery_runtime.public(host,'QLD',result,datetime.fromisoformat(later))
     assert value['manual_recovery']['outcome']=='unknown_outcome'
+
+@pytest.mark.asyncio
+async def test_native_recovery_progress_reports_unknown_if_task_is_cancelled():
+    task=asyncio.create_task(asyncio.sleep(60))
+    flow=SimpleNamespace(_routine_recovery_task=task,config_entry=SimpleNamespace(options={}),
+        async_show_progress=lambda **kw:dict(type='progress',**kw),
+        async_show_progress_done=lambda **kw:dict(type='progress_done',**kw),
+        async_show_form=lambda **kw:dict(type='form',**kw))
+    first=await routine_options.recovery_progress(flow)
+    again=await routine_options.recovery_progress(flow)
+    assert first['progress_task'] is task and again['progress_task'] is task
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):await task
+    assert (await routine_options.recovery_progress(flow))['type']=='progress_done'
+    result=await routine_options.recovery_result(flow)
+    assert 'could not be confirmed' in result['description_placeholders']['recovery_result']
+    assert 'may already have been authorised' in result['description_placeholders']['recovery_result']
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(('state','expected'), [
+    ({'pending':{},'hold':None},0),
+    ({'pending':{1:{'operation':'prices'}},'hold':None},1),
+    ({'pending':{},'hold':'invalid_auth'},1),
+])
+async def test_empty_resume_optimisation_keeps_pending_and_hold_review(monkeypatch,state,expected):
+    import asyncio
+    calls=[]
+    store=SimpleNamespace(resume=lambda now:calls.append('resume'),state=lambda:state)
+    host=SimpleNamespace(hass=object(),provider_options_locks={'QLD':asyncio.Lock()},lock=asyncio.Lock(),
+        paused=set(),next_check={},cached_states={},errors={},clock=lambda:datetime.now(UTC),
+        invalidate_provider=lambda p:None,read_options_for_apply=lambda p:{})
+    def prepare(p,options,first=False):
+        host.cached_states[p]=state
+        return store
+    host.prepare=prepare
+    async def io(call,*args):return call(*args)
+    host.drained_io=io
+    await routine_runtime.Host.apply_provider_options(host,'QLD',{},resume=True,avoid_empty_resume=True)
+    assert calls==(['resume'] if expected else [])
+
+@pytest.mark.parametrize(('value','zone','expected'),[
+    ('2026-12-15T13:00:00Z','Australia/Sydney','16 Dec 2026, 12:00:00 AM AEDT'),
+    ('2026-12-16T01:00:00Z','Australia/Sydney','16 Dec 2026, 12:00:00 PM AEDT'),
+    ('2026-10-03T16:00:00Z','Australia/Sydney','4 Oct 2026, 3:00:00 AM AEDT'),
+    ('2026-12-16T12:23:05Z','Australia/Perth','16 Dec 2026, 8:23:05 PM AWST'),
+    ('invalid','Australia/Sydney','Time unavailable'),
+    ('2026-12-16T12:23:05','Australia/Sydney','Time unavailable'),
+])
+def test_native_timestamp_display(value,zone,expected):
+    from custom_components.fuel_prices_atlas.presentation_datetime import instant
+    assert instant(value,zone,include_zone=True)==expected

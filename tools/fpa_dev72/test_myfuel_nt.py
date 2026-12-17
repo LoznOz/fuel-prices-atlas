@@ -418,7 +418,7 @@ async def test_server_backoff_survives_restart_and_auth_rejection_holds(app):
     feed.override['token'] = (429, {'Retry-After': '1200'}, b'')
     await step(feed, host)
     evidence=host.cached_states['NT']['cycles'][-1]['processing_diagnostic']['failure_evidence']
-    assert evidence['reason_code']=='http_status_rejected' and evidence['http_status']==429
+    assert evidence['reason_code']=='rate_limited' and evidence['http_status']==429
     assert evidence['operation']=='token' and evidence['request_id']==1
     assert host.consumer_states()['NT']['nt_batch_progress']['state'] == 'recovery_pending'
     assert host.consumer_states()['NT']['nt_batch_progress']['expected_price_batches'] is None

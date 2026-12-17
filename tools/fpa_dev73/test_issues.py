@@ -307,3 +307,111 @@ async def test_second_shared_service_uses_connector_regions_and_account_owner(in
         await hass.async_block_till_done()
         assert not manager.active and not current
     finally:stop()
+
+async def test_manual_recovery_outcome_notified_once_across_restart(instance,monkeypatch):
+    hass,_=instance
+    created=[]
+    monkeypatch.setattr(pn,'async_create',lambda _h,message,**kw:created.append((message,kw['notification_id'])))
+    monkeypatch.setattr(pn,'async_dismiss',lambda *a,**k:None)
+    manager=issues.Issues(hass)
+    recovery={'state':'retry_limit_reached','action':'hold','price_state':'missing',
+              'manual_recovery':{'authorisation_id':7,'state':'authorised','scheduler_action':'wait'}}
+    await manager.update('QLD',{'automatic_updates_configured':True,'cache_state':'expired','recovery':recovery})
+    restarted=issues.Issues(hass)
+    recovery={'state':'scheduled','action':'wait','price_state':'valid_current',
+              'manual_recovery':{'authorisation_id':7,'state':'completed','outcome':'published'}}
+    await restarted.update('QLD',{'automatic_updates_configured':True,'cache_state':'acquired_cache','recovery':recovery})
+    outcomes=[message for message,key in created if key=='fpa_recovery_outcome_QLD']
+    assert outcomes==['The last authorised recovery published eligible prices. Review FPA issues for details.']
+    again=issues.Issues(hass)
+    await again.update('QLD',{'automatic_updates_configured':True,'cache_state':'acquired_cache','recovery':recovery})
+    assert len([key for _,key in created if key=='fpa_recovery_outcome_QLD'])==1
+
+
+async def test_manual_recovery_unknown_outcome_never_claims_prices(instance,monkeypatch):
+    hass,_=instance
+    created=[]
+    monkeypatch.setattr(pn,'async_create',lambda _h,message,**kw:created.append((message,kw['notification_id'])))
+    monkeypatch.setattr(pn,'async_dismiss',lambda *a,**k:None)
+    manager=issues.Issues(hass)
+    details={'automatic_updates_configured':True,'cache_state':'expired','recovery':{
+        'state':'retry_limit_reached','action':'hold','price_state':'missing',
+        'manual_recovery':{'authorisation_id':8,'state':'authorised','scheduler_action':'wait'}}}
+    await manager.update('QLD',details)
+    details['recovery']['manual_recovery']={'authorisation_id':8,'state':'completed','outcome':'unknown_outcome'}
+    await manager.update('QLD',details)
+    outcome=next(message for message,key in created if key=='fpa_recovery_outcome_QLD')
+    assert 'outcome is not established' in outcome and 'published eligible prices' not in outcome
+
+async def test_recovery_outcome_failure_does_not_interrupt_issue_updates(instance,monkeypatch):
+    hass,_=instance
+    monkeypatch.setattr(pn,'async_create',lambda *a,**k:None)
+    monkeypatch.setattr(pn,'async_dismiss',lambda *a,**k:None)
+    manager=issues.Issues(hass)
+    await manager.load()
+    async def fail(_packet):raise OSError('synthetic storage failure')
+    monkeypatch.setattr(manager.outcome_store,'async_save',fail)
+    details={'automatic_updates_configured':True,'cache_state':'expired','recovery':{
+        'state':'retry_limit_reached','action':'hold','manual_recovery':{
+            'authorisation_id':9,'state':'authorised','scheduler_action':'wait'}}}
+    await manager.update('QLD',details)
+    assert manager.public()['issues'][0]['manual_recovery_pending'] is True
+
+async def test_completed_recovery_can_notify_without_observed_pending_state(instance,monkeypatch):
+    hass,_=instance
+    created=[]
+    monkeypatch.setattr(pn,'async_create',lambda _h,message,**kw:created.append((message,kw['notification_id'])))
+    monkeypatch.setattr(pn,'async_dismiss',lambda *a,**k:None)
+    manager=issues.Issues(hass)
+    details={'automatic_updates_configured':True,'cache_state':'acquired_cache','recovery':{
+        'state':'scheduled','action':'wait','price_state':'valid_current','manual_recovery':{
+            'authorisation_id':10,'state':'completed','outcome':'published'}}}
+    await manager.update('QLD',details)
+    assert any(key=='fpa_recovery_outcome_QLD' for _,key in created)
+
+
+async def test_disabled_notifications_suppress_recovery_outcome(instance,monkeypatch):
+    hass,_=instance
+    created=[]
+    monkeypatch.setattr(pn,'async_create',lambda *a,**k:created.append(k['notification_id']))
+    monkeypatch.setattr(pn,'async_dismiss',lambda *a,**k:None)
+    manager=issues.Issues(hass)
+    await manager.load()
+    await manager.action({'preferences':{'notifications':False,'reminder_minutes':0}})
+    details={'automatic_updates_configured':True,'cache_state':'acquired_cache','recovery':{
+        'state':'scheduled','action':'wait','price_state':'valid_current','manual_recovery':{
+            'authorisation_id':11,'state':'completed','outcome':'published'}}}
+    await manager.update('QLD',details)
+    assert 'fpa_recovery_outcome_QLD' not in created
+
+async def test_corrupt_recovery_outcome_store_is_not_overwritten(instance,monkeypatch):
+    hass,_=instance
+    monkeypatch.setattr(pn,'async_create',lambda *a,**k:None)
+    monkeypatch.setattr(pn,'async_dismiss',lambda *a,**k:None)
+    manager=issues.Issues(hass)
+    async def broken():return {'QLD':{'unexpected':'content'}}
+    writes=[]
+    async def save(value):writes.append(value)
+    monkeypatch.setattr(manager.outcome_store,'async_load',broken)
+    monkeypatch.setattr(manager.outcome_store,'async_save',save)
+    await manager.update('QLD',{'automatic_updates_configured':True,'cache_state':'expired','recovery':{
+        'state':'retry_limit_reached','action':'hold','manual_recovery':{
+            'authorisation_id':12,'state':'authorised','scheduler_action':'wait'}}})
+    assert manager.public()['issues'][0]['manual_recovery_pending'] is True
+    assert not writes and manager.outcome_available is False
+
+async def test_notification_updates_when_same_issue_changes_to_pending_recovery(instance,monkeypatch):
+    hass,_=instance
+    created=[]
+    monkeypatch.setattr(pn,'async_create',lambda _h,message,**kw:created.append((message,kw['notification_id'])))
+    monkeypatch.setattr(pn,'async_dismiss',lambda *a,**k:None)
+    manager=issues.Issues(hass)
+    recovery={'state':'retry_limit_reached','action':'hold'}
+    details={'automatic_updates_configured':True,'cache_state':'expired','recovery':recovery}
+    await manager.update('QLD',details)
+    recovery['manual_recovery']={'authorisation_id':13,'episode':'2026-12-17T00:00:00Z',
+                                 'state':'authorised','scheduler_action':'wait'}
+    await manager.update('QLD',details)
+    await manager.update('QLD',details)
+    messages=[message for message,key in created if key=='fpa_issue_QLD:retry_limit_reached']
+    assert len(messages)==2 and 'waiting for its permitted time' in messages[-1]

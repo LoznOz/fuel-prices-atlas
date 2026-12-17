@@ -12,18 +12,32 @@ const out=process.argv[2];fs.mkdirSync(out,{recursive:true});
    if(u.origin===origin&&u.pathname.endsWith('.png'))return r.fulfill({path:path.join(component,'brand/icon@2x.png')});
    return r.abort();});
   const page=await ctx.newPage();await mount(page);const root=page.locator(tag);
+  assert.equal(await page.evaluate(()=>panel.fuelWatchPublicationNotice(new Date('2026-12-16T06:30:00Z'))),
+   'Tomorrow’s WA prices are expected to be issued after 16 Dec 2026, 2:30:00 PM Perth time.');
   await page.evaluate(async()=>{
    const original=panel.api.bind(panel);window.originalRecoveryApi=original;window.recoveryCalls=[];
-   panel.api=(op,payload)=>{if(op==='recovery_authorise'){window.recoveryCalls.push(payload);return Promise.resolve({accepted:true,action:'wait',next_permitted_attempt:'2028-03-01T01:00:00+00:00'});}return original(op,payload);};
+   panel.api=(op,payload)=>{if(op==='recovery_authorise'){window.recoveryCalls.push(payload);return new Promise(resolve=>{window.finishRecovery=resolve;});}
+    if(op==='support')return Promise.resolve({generated_utc:'2028-02-28T07:00:00Z',health_performance:{versions:{}},
+     provider_api_activity:{QLD:{status:'synthetic'},VIC:{status:'other'}},cache_data_quality:{},background_updates_recovery:{}});
+    return original(op,payload);};
    window.issueFixture={issues:[{id:'QLD:retry_limit_reached',provider:'QLD',title:'Automatic recovery stopped',severity:'error',manual_recovery_available:true,
     cause:'Automatic attempts have stopped.',impact:'Saved prices expired.',remedy:'Review the recovery options.',target:'update_management'}],preferences:{notifications:true,reminder_minutes:0}};
    await panel.openIssues();
   });
-  const dialog=root.locator('.issue-dialog');await dialog.getByRole('button',{name:'Review a recovery attempt'}).click();
+  const dialog=root.locator('.issue-dialog');
+  const [report]=await Promise.all([page.waitForEvent('download'),dialog.getByRole('button',{name:'Download issue report'}).click()]);
+  let reportText='';for await(const chunk of await report.createReadStream())reportText+=chunk;
+  assert.equal(JSON.parse(reportText).provider,'QLD');assert.doesNotMatch(reportText,/VIC/);
+  await dialog.getByRole('button',{name:'Review a recovery attempt'}).click();
+  assert.equal(await dialog.getByRole('button',{name:'Save notification preferences'}).count(),0);
   assert.match(await dialog.innerText(),/one further attempt.*restrictions/s);
   assert.equal(await page.evaluate(()=>window.recoveryCalls.length),0);
   await dialog.getByRole('button',{name:'Authorise one attempt'}).click();
+  await dialog.getByRole('status').getByText(/Action received/).waitFor();
+  assert.equal(await dialog.getByRole('button',{name:'Authorise one attempt'}).count(),0);
+  await page.evaluate(()=>window.finishRecovery({accepted:true,action:'wait',next_permitted_attempt:'2028-03-01T01:00:00+00:00'}));
   await dialog.getByText(/Recovery authorised\. The next attempt is permitted no earlier/).waitFor();
+  assert.match(await dialog.innerText(),/does not mean prices have been acquired or published/);
   assert.deepEqual(await page.evaluate(()=>window.recoveryCalls),[{provider:'QLD'}]);
   await page.screenshot({path:path.join(out,'recovery-confirmation.png'),fullPage:true});
   await page.evaluate(async()=>{panel.closePlaceEditor(false);panel.api=(op,payload)=>op==='recovery_authorise'?
@@ -68,6 +82,25 @@ const out=process.argv[2];fs.mkdirSync(out,{recursive:true});
    panel.api=window.originalRecoveryApi;await panel.openIssues();});
   const resolved=root.locator('.issue-dialog');await resolved.getByText('No unresolved operational issues.').waitFor();
   await resolved.getByText(/last authorised recovery restored eligible prices/).waitFor();
+  await page.evaluate(()=>{
+   panel.closePlaceEditor(false);
+   panel.api=(op,payload)=>{
+    if(op==='issues')return Promise.resolve(window.issueFixture);
+    if(op==='issue_action'){window.savedPreferences=payload.preferences;return Promise.resolve(window.issueFixture);}
+    if(op==='support')return Promise.resolve({generated_utc:'2028-02-28T07:00:00Z',background_updates_recovery:{},troubleshooting_support:{}});
+    return window.originalRecoveryApi(op,payload);
+   };
+   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.copiedSupport=text;}}});
+   const area=document.createElement('div');area.id='test-support';panel.shadowRoot.append(area);panel.buildSupportCentre(area);
+  });
+  const prefs=root.locator('#test-support details').filter({hasText:'Notification preferences'});
+  await prefs.locator('summary').click();
+  await prefs.getByText('Notification preferences affect alerts, not the underlying issue.').waitFor();
+  await prefs.getByRole('button',{name:'Save notification preferences'}).click();
+  await prefs.getByText('Notification preferences saved.').waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.savedPreferences),{notifications:true,reminder_minutes:0});
+  await root.locator('#test-support').getByRole('button',{name:'Copy support summary'}).click();
+  assert.equal(JSON.parse(await page.evaluate(()=>window.copiedSupport)).generated_utc,'2028-02-28T07:00:00Z');
   console.log(JSON.stringify({status:'PASS',journey:'rendered recovery review, confirmation and evaluated schedule'}));
   await ctx.close();
  }finally{await browser.close();}

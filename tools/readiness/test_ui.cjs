@@ -27,7 +27,7 @@ const out=process.argv[2],engine=process.argv[3]||'chromium';fs.mkdirSync(out,{r
   const icon=await issueBack.evaluate(el=>({position:getComputedStyle(el).position,width:el.getBoundingClientRect().width,
    pseudoWidth:parseFloat(getComputedStyle(el,'::before').width)}));
   assert.equal(icon.position,'relative');assert.equal(icon.width,44);assert(icon.pseudoWidth<=44);
-  assert.equal(await issueDialog.locator('input[type=checkbox]').evaluate(el=>Math.round(el.getBoundingClientRect().width)),20);
+  assert.equal(await issueDialog.locator('input[type=checkbox]').count(),0); // Preferences are in Diagnostics.
   await issueDialog.locator('.category-help summary').click();
   assert.match(await issueDialog.locator('.category-help-text').innerText(),/Dismiss notification.*does not fix the issue/s);
   const [download]=await Promise.all([page.waitForEvent('download'),issueDialog.getByRole('button',{name:'Download issue report'}).click()]);

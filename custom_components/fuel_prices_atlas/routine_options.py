@@ -1,4 +1,5 @@
 """Native provider Options Flow; explicit enablement, no credential/grant fields."""
+import asyncio
 import voluptuous as vol
 from homeassistant.data_entry_flow import section
 from . import provider_compliance as compliance
@@ -71,18 +72,22 @@ async def step(flow,user_input=None):
             first=OPTION not in flow.config_entry.options
             if p in ('VIC','QLD') and not first and value==current and not user_input['resume_after_review']:
                 return flow.async_create_entry(title='',data=dict(flow.config_entry.options))
+            if p in ('VIC','QLD') and user_input['resume_after_review']:
+                async def authorise():
+                    await host.apply_provider_options(p,value,first=first,resume=True,
+                                                      await_update=first or value!=current,avoid_empty_resume=True)
+                    return (await host.authorise_recovery(p),{**flow.config_entry.options,OPTION:value})
+                flow._routine_recovery_task=flow.hass.async_create_task(authorise())
+                return await recovery_progress(flow)
             if p in ('VIC','QLD'):
                 await host.apply_provider_options(p,value,first=first,resume=user_input['resume_after_review'],
                                              await_update=first or value!=current)
-                if user_input['resume_after_review']:
-                    result=await host.authorise_recovery(p)
-                    flow._routine_recovery_result=(result,{**flow.config_entry.options,OPTION:value})
-                    return await recovery_result(flow)
                 return flow.async_create_entry(title='',data={**flow.config_entry.options,OPTION:value})
             if p=='NSW' and user_input['resume_after_review'] and value==current:
-                result=await host.review_accounting_and_authorise(p)
-                flow._routine_recovery_result=(result,dict(flow.config_entry.options))
-                return await recovery_result(flow)
+                async def authorise_shared():
+                    return (await host.review_accounting_and_authorise(p),dict(flow.config_entry.options))
+                flow._routine_recovery_task=flow.hass.async_create_task(authorise_shared())
+                return await recovery_progress(flow)
             host.paused.add(p)
             store=await flow.hass.async_add_executor_job(lambda:host.prepare(p,value,first=first))
             if user_input['resume_after_review']:
@@ -115,6 +120,22 @@ def accounting_summary(p,current):
     return summary
 
 
+async def recovery_progress(flow,user_input=None):
+    """Show progress while the real durable authorisation task runs."""
+    task=getattr(flow,'_routine_recovery_task',None)
+    if task is None:return flow.async_abort(reason='routine_configuration_rejected')
+    if not task.done():
+        return flow.async_show_progress(step_id='routine_recovery_progress',
+            progress_action='routine_recovery',progress_task=task)
+    try:
+        flow._routine_recovery_result=task.result()
+    except (Exception, asyncio.CancelledError):
+        flow._routine_recovery_result=({'accepted':False,'state':'unknown',
+            'explanation':'The authorisation result could not be confirmed. Review the provider status before trying again; an attempt may already have been authorised.'},dict(flow.config_entry.options))
+    flow._routine_recovery_task=None
+    return flow.async_show_progress_done(next_step_id='routine_recovery_result')
+
+
 async def recovery_result(flow,user_input=None):
     """Show the evaluated scheduler outcome before finishing the native flow."""
     saved=getattr(flow,'_routine_recovery_result',None)
@@ -124,12 +145,15 @@ async def recovery_result(flow,user_input=None):
         flow._routine_recovery_result=None
         return flow.async_create_entry(title='',data=data)
     when=result.get('next_permitted_attempt')
+    if when:
+        from .presentation_datetime import instant
+        when=instant(when,getattr(flow.hass.config,'time_zone',None),include_zone=True)
     message=(result.get('explanation') if result.get('accepted') and result.get('action') not in ('ready','wait') else
              ('Recovery authorised. The next attempt is permitted no earlier than '+when+'. All restrictions will be checked again.' if when else
              'Recovery authorised. FPA will check the next scheduler opportunity; all restrictions remain in force.')
              if result.get('accepted') else result.get('explanation','Recovery is still blocked. Review the provider status.'))
     return flow.async_show_form(step_id='routine_recovery_result',data_schema=vol.Schema({}),
-                                description_placeholders={'recovery_result':message})
+                                description_placeholders={'recovery_result':message+' Authorisation is separate from acquiring and publishing prices. Check FPA issues for the eventual outcome.'})
 
 def routine_form(flow,current,errors,summary):
     p=provider(flow.config_entry)

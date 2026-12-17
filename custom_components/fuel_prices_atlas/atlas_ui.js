@@ -513,10 +513,8 @@ function fpaInstallAtlasUx(Panel){
    period?.state==='no_eligible_saved_prices'?'No eligible saved prices for tomorrow in this search.':'';
  },
  fuelWatchPublicationNotice(date){
-  const locale=this.presentation().locale;
-  const time=new Intl.DateTimeFormat(locale,{timeZone:'Australia/Perth',hour:'numeric',minute:'2-digit'}).format(date);
-  const day=new Intl.DateTimeFormat(locale,{timeZone:'Australia/Perth',weekday:'short',day:'numeric',month:'short',year:'numeric'}).format(date);
-  return 'Tomorrow’s WA prices are expected to be issued after '+time+' Perth time on '+day+'.';
+  const when=FpaDateTime.instant(date.toISOString(),{time_zone:'Australia/Perth'});
+  return 'Tomorrow’s WA prices are expected to be issued after '+when+' Perth time.';
  },
  renderOverview(){
   if(!this.overview)return;
@@ -861,6 +859,7 @@ function fpaInstallAtlasUx(Panel){
   const render=()=>{
    content.replaceChildren();
    const issues=this.issueData?.issues||[];
+   if(this.issueData?.recovery_outcomes_available===false)this.el('p','Recovery outcome notifications are unavailable. Review diagnostics; provider updates continue.',content);
    if(this.issuesUnavailable)this.el('p','The issue status could not be read. Provider searches continue. Review Advanced & diagnostics before assuming all issues are resolved.',content);
    else if(!issues.length){
     this.el('p','No unresolved operational issues.',content);
@@ -902,6 +901,9 @@ function fpaInstallAtlasUx(Panel){
        if(processing)this.el('p','A provider response, processing or publication failed. Review the diagnostic report and address its cause before continuing. Your confirmation records your review; FPA cannot confirm the problem is corrected in advance.',recovery);
        if(!review&&!auth&&!processing)this.el('p','FPA has stopped its automatic attempts. You may authorise one further attempt after the recovery cooldown and all provider restrictions. Each request remains counted; a failed attempt will not repeat automatically.',recovery);
        this.button(review||auth||processing?'I reviewed the failure; authorise one attempt':'Authorise one attempt',recovery,async()=>{
+        recovery.replaceChildren();
+        const progress=this.el('p','Action received. FPA is checking the recorded recovery state and saving your authorisation. Please wait.',recovery);
+        progress.setAttribute('role','status');
         try{
          const result=await this.api('recovery_authorise',{provider:['ACT','TAS'].includes(source)?'NSW':source,...(review?{validation_reviewed:true}:{}),...(auth?{authentication_reviewed:true}:{}),...(processing?{processing_reviewed:true}:{})});
          if(!this.currentEditor(editor))return;
@@ -909,7 +911,7 @@ function fpaInstallAtlasUx(Panel){
          const when=result.next_permitted_attempt?this.presentation().instant(result.next_permitted_attempt):null;
          const text=result.accepted?(result.action!=='ready'&&result.action!=='wait'?(result.explanation||'Authorisation recorded; another restriction still prevents an attempt.'):(when?'Recovery authorised. The next attempt is permitted no earlier than '+when+'. Existing restrictions will be checked again before dispatch.':'Recovery authorised. FPA will check the next scheduler opportunity; existing restrictions still apply.')):
           (result.explanation||'Recovery is still blocked. Review the provider status before trying again.');
-         this.el('p',text,recovery);
+         this.el('p',text+' Authorisation does not mean prices have been acquired or published. Check FPA issues for the recovery outcome.',recovery).setAttribute('role','status');
         }catch{if(this.currentEditor(editor)){recovery.replaceChildren();this.el('p','The recovery result could not be confirmed. Refresh the issue status before trying again; an attempt may already have been authorised.',recovery);}}
        });
        this.button('Cancel',recovery,()=>render());
@@ -936,14 +938,6 @@ function fpaInstallAtlasUx(Panel){
      const guide=this.link('Reporting instructions','https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/DIAGNOSTICS_AND_SUPPORT.md',this.el('p','',section));
      guide.target='_blank';guide.rel='noopener noreferrer';
     }
-   }
-   if(this._hass?.user?.is_admin){
-    const preferences=this.issueData?.preferences||{notifications:true,reminder_minutes:0};
-    const enabled=this.el('input','',this.el('label','Native HA notifications',content));enabled.type='checkbox';enabled.checked=preferences.notifications;
-    const reminder=this.el('select','',this.el('label','Reminder interval',content));
-    for(const [value,label]of [[0,'Only new faults'],[60,'Every hour'],[1440,'Every day']])this.option(reminder,String(value),label);
-    reminder.value=String(preferences.reminder_minutes);
-    this.button('Save notification preferences',content,()=>act({preferences:{notifications:enabled.checked,reminder_minutes:Number(reminder.value)}}));
    }
   };
   render();
@@ -1877,7 +1871,9 @@ function fpaInstallAtlasUx(Panel){
  supportUpdateLines(item){
   const mode=item.updates_configured===true?'Routine updates configured.':item.updates_configured===false?'Routine updates off.':null;
   const permission=item.acquisition_permitted===true?'A request is currently permitted.':
-   item.updates_configured&&item.acquisition_permitted===false?'A new request is currently blocked or waiting.':null;
+   item.updates_configured&&item.acquisition_permitted===false?
+    (item.recovery_action==='wait'?'A new request is waiting for its permitted time.':
+     item.recovery_action==='hold'?'A new request is on hold.':'A new request is not currently permitted; review the recorded reason.'):null;
   const date=item.next_permitted_attempt?`Next permitted attempt: ${this.presentation().instant(item.next_permitted_attempt)}.`:
    item.next_evaluation_at?`Next eligibility check: ${this.presentation().instant(item.next_evaluation_at)}.`:null;
   const acquisition=item.last_verified_acquisition;
@@ -1902,6 +1898,30 @@ function fpaInstallAtlasUx(Panel){
  },
  buildSupportCentre(parent){
   const centre=this.el('section','',parent);centre.className='support-centre section-card';
+  if(this._hass?.user?.is_admin){
+   const settings=this.el('details','',centre);settings.className='notification-preferences';this.el('summary','Notification preferences',settings);
+   const body=this.el('div','',settings),status=this.el('p','Open to load notification preferences.',body);status.setAttribute('role','status');
+   let loaded=false,loadingPreferences=false;
+   settings.addEventListener('toggle',async()=>{
+    if(!settings.open||loaded||loadingPreferences)return;
+    loadingPreferences=true;
+    status.textContent='Loading notification preferences.';
+    try{
+     const result=await this.api('issues');if(!settings.isConnected)return;
+     const preferences=result.preferences;loaded=true;
+     const enabled=this.el('input','',this.el('label','Native HA notifications',body));enabled.type='checkbox';enabled.checked=preferences.notifications;
+     const reminder=this.el('select','',this.el('label','Reminder interval',body));
+     for(const [value,label]of [[0,'Only new faults'],[60,'Every hour'],[1440,'Every day']])this.option(reminder,String(value),label);
+     reminder.value=String(preferences.reminder_minutes);
+     this.button('Save notification preferences',body,async()=>{
+      try{await this.api('issue_action',{preferences:{notifications:enabled.checked,reminder_minutes:Number(reminder.value)}});status.textContent='Notification preferences saved.';}
+      catch{status.textContent='Notification preferences could not be saved.';}
+     });
+     status.textContent='Notification preferences affect alerts, not the underlying issue.';
+    }catch{status.textContent='Notification preferences unavailable. Close and reopen to retry.';}
+    finally{loadingPreferences=false;}
+   });
+  }
   const overview=this.el('div','',centre);
   const categories=['FPA health & performance','Provider API activity','Cache & data quality','Background updates & recovery','Integration & environment','Troubleshooting & support'];const boxes=[];
   for(const title of categories){const d=this.el('details','',centre);this.el('summary',title,d);boxes.push(this.el('div','',d));}
@@ -1935,7 +1955,7 @@ function fpaInstallAtlasUx(Panel){
     if(key==='provider_api_activity')this.sectionLink('View Provider API activity in Stats','stats',box);
     if(key==='health_performance')this.el('p','Setup timings measure elapsed work and waits. Some stages are part of larger stages. Event-loop lag was not measured.',box);
     const details=this.el('details','',box);this.el('summary',categories[i]+' details',details);
-    this.renderSupportDetails(details,data);
+    this.renderSupportDetails(details,this.presentation().diagnostics(data));
    });
   };
   const load=async(profile=false)=>{if(loading)return;loading=true;try{const result=await this.api('support',{profile});if(!centre.isConnected)return;value=result;render();status.textContent='Sanitised snapshot ready. No provider request was made.';}catch{status.textContent='Support snapshot unavailable.';}finally{loading=false;}};
@@ -1963,7 +1983,7 @@ const FPA_ATLAS_STYLE=`
 #find .search>form>.advanced{flex-basis:100%}
 .station-address{overflow-wrap:anywhere;line-height:1.5}.address-region{display:inline-block;max-width:100%;vertical-align:top}
 .source-terms-link{display:inline-block;margin-inline-end:.75em}
-.issue-bell[hidden]{display:none!important}.issue-bell{min-width:44px;min-height:44px;margin-inline:8px;font-size:1rem}.issue-bell[data-severity=warning]{color:var(--fpa-amber,#a65000)}.issue-bell[data-severity=error]{color:#c62828}.search-issue,.operational-issue{padding:12px;margin-block:8px;border-inline-start:4px solid #a65000;line-height:1.5;max-width:75ch}.search-issue[data-severity=error],.operational-issue[data-severity=error]{border-color:#c62828}.operational-issue button{margin:4px}.issue-dialog{max-width:850px}.issue-dialog input[type=checkbox]{flex:none;width:20px;height:20px;min-height:20px;padding:0}.map-location-tools{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}.map-location-tools label{flex:1 1 240px}.map-location-tools>div{flex-basis:100%}
+.issue-bell[hidden]{display:none!important}.issue-bell{min-width:44px;min-height:44px;margin-inline:8px;font-size:1rem}.issue-bell[data-severity=warning]{color:var(--fpa-amber,#a65000)}.issue-bell[data-severity=error]{color:#c62828}.search-issue,.operational-issue{padding:12px;margin-block:8px;border-inline-start:4px solid #a65000;line-height:1.5;max-width:75ch}.search-issue[data-severity=error],.operational-issue[data-severity=error]{border-color:#c62828}.operational-issue button{margin:4px}.issue-dialog{max-width:850px}.issue-dialog input[type=checkbox],.notification-preferences input[type=checkbox]{flex:none;width:20px;height:20px;min-height:20px;padding:0}.map-location-tools{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}.map-location-tools label{flex:1 1 240px}.map-location-tools>div{flex-basis:100%}
 :host [hidden],.notice:empty,.error:empty,.detail:empty,.end:empty{display:none!important}
 #overview{max-width:none}
 .overview-results,.results{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--station-min,230px),100%),1fr));gap:8px;align-items:stretch}

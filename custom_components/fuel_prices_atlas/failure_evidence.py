@@ -13,6 +13,7 @@ _RULES={
     'source_provenance_conflict':('Matching source provenance and acquisition context','The source provenance did not match.'),
     'provider_error_response':('A provider data response','The decoder identified a provider error response.'),
     'authentication_failure':('An authorised provider response','The provider response indicated an authentication failure.'),
+    'access_rejected':('A response permitted by the provider','The provider refused access; the reason is not established by HTTP 403 alone.'),
     'rate_limited':('A response within provider limits','The provider response indicated rate limiting.'),
     'timeout':('The network request and response body to finish within the cumulative network budget',
         'The network budget expired; local accounting and processing are measured separately.'),
@@ -46,9 +47,15 @@ def describe(provider,operation,stage,error):
         transport_stage=error.stage;status=error.http_status;content=error.content_type
         if error.reason in _RULES:
             reason=error.reason
+            if reason=='http_status_rejected' and status==401:
+                reason='authentication_failure'
+            elif reason=='http_status_rejected' and status==403:
+                reason='access_rejected'
+            elif reason=='http_status_rejected' and status==429:
+                reason='rate_limited'
             if reason in ('timeout','body_read_error','connection_error','body_size_limit'):
                 outcome='transport_failure'
-            elif reason in ('http_status_rejected','content_type_rejected'):
+            elif reason in ('http_status_rejected','content_type_rejected','authentication_failure','access_rejected','rate_limited'):
                 outcome='response_rejected'
             elif reason.startswith('wa_') or reason in ('invalid_wa_rss_xml','unsupported_rss',
                     'invalid_wa_xml_encoding','xml_declarations_forbidden','invalid_wa_copyright','unreviewed_wa_scope'):

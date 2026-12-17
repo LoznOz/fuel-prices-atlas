@@ -183,5 +183,5 @@ def test_blocked_notification_uses_ha_zone(monkeypatch):
     monkeypatch.setattr(pn,'async_create',lambda h,message,**kw:messages.append(message))
     report=safety.projection('VIC',64,[('prices',NOW)]*20,NOW,setting())
     safety.notify(NS(config=NS(time_zone='Australia/Sydney')),[report],{})
-    assert '20 Dec 2026, 02:00 PM AEDT' in messages[0]
+    assert '20 Dec 2026, 2:00:00 PM AEDT' in messages[0]
     assert report['next_local_slot']=='2026-12-20T03:00:00+00:00'

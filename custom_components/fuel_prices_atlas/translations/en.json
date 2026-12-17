@@ -234,6 +234,9 @@
     }
   },
   "options": {
+    "progress": {
+      "routine_recovery": "Action received. FPA is checking the recorded recovery state and saving your authorisation. Please wait."
+    },
     "step": {
       "init": {
         "title": "Fuel Prices Atlas options",
@@ -399,7 +402,7 @@
       },
       "routine_updates": {
         "title": "{options_provider} — Automatic updates",
-        "description": "Enable updates only when you authorise this installation to use the provider under its applicable conditions. Searches use saved local data. You can pause updates without removing credentials, settings, accounting or eligible saved prices. Provider defaults and fixed schedules remain in effect. Expand Advanced only to review station-information timing, the local request safeguard or an existing recovery hold.",
+        "description": "Enable updates only when you authorise this installation to use the provider under its applicable conditions. Searches use saved local data. You can pause updates without removing credentials, settings, accounting or eligible saved prices. Provider defaults are {default_price_minutes} minutes for prices, {default_catalogue_hours} hours for station information and {default_rolling_limit} for the local rolling limit. To restore an applicable default, enter it and save. Original authority, provider restrictions and existing accounting remain in force. Expand Advanced to review station timing, the local request safeguard or a recovery hold.",
         "data": {
           "enabled": "Enable automatic fuel-price updates",
           "price_minutes": "Update fuel prices every (minutes)"

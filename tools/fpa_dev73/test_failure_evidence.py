@@ -77,3 +77,10 @@ def test_fuelcheck_local_timeout_is_not_reported_as_network_timeout():
     safe=support.existing_failure(value,'NSW')
     assert safe['reason_code']=='local_processing_timeout'
     assert 'synthetic detail' not in repr(safe)
+
+@pytest.mark.parametrize(('status','reason'),[(401,'authentication_failure'),(403,'access_rejected'),(429,'rate_limited')])
+def test_http_rejection_records_specific_available_classification(status,reason):
+    value=failure_evidence.describe('QLD','prices','acquisition',
+        AcquisitionError('acquisition_failed',stage='response_metadata',reason='http_status_rejected',http_status=status))
+    assert value['reason_code']==reason and value['lifecycle_outcome']=='response_rejected'
+    assert value['http_status']==status and failure_evidence.public(value)['reason_code']==reason

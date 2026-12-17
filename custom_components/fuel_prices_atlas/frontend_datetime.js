@@ -48,15 +48,11 @@ const FpaDateTime = (() => {
   function instant(value, settings = {}) {
     const date = parse(value), timeZone = zone(settings.time_zone);
     if (!date || !timeZone) return unavailable;
-    const language = locale(settings.locale) || 'en';
-    const clock = typeof settings.hour12 === 'boolean' ? {hourCycle: settings.hour12 ? 'h12' : 'h23'} : {};
-    const descriptor=memo(instants,JSON.stringify([language,timeZone,settings.hour12]),()=>({
-      formatter:new Intl.DateTimeFormat(language,{timeZone,dateStyle:'medium',timeStyle:'short',...clock}),
-      australianEnglish:new Intl.Locale(language).language==='en'&&new Intl.Locale(language).region==='AU'
+    const formatter=memo(instants,timeZone,()=>new Intl.DateTimeFormat('en-AU',{
+      timeZone,day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',hourCycle:'h12'
     }));
-    const parts=descriptor.formatter.formatToParts(date),australianEnglish=descriptor.australianEnglish;
-    return parts.map(part => australianEnglish && part.type === 'dayPeriod' ? part.value.toUpperCase() : part.value)
-      .join('').replace(/[\u00a0\u202f]/g, ' ');
+    const parts=Object.fromEntries(formatter.formatToParts(date).map(part=>[part.type,part.value]));
+    return `${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute}:${parts.second} ${parts.dayPeriod.toUpperCase()}`;
   }
   function calendarDate(value, settings = {}) {
     // Journal day buckets are calendar dates, not instants. Never shift their day.
@@ -69,7 +65,7 @@ const FpaDateTime = (() => {
     if (Array.isArray(value)) return value.map(item => diagnostics(item, settings, key));
     if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value)
       .map(([name, item]) => [name, diagnostics(item, settings, name)]));
-    if (/(?:_at|_timestamp|_utc|_instant)$/.test(key) || ['as_of', 'effective_from', 'effective_until'].includes(key))
+    if (/(?:_at|_timestamp|_utc|_instant)$/.test(key) || ['as_of', 'effective_from', 'effective_until','next_permitted_attempt'].includes(key))
       return instant(value, settings);
     return value;
   }
