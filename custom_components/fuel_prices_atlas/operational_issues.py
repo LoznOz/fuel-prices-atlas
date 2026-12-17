@@ -1,9 +1,11 @@
 """Correlated actionable issues from existing status, with no acquisition work."""
 import asyncio
+import logging
 from datetime import UTC, datetime, timedelta
 from homeassistant.helpers.storage import Store
 
 KEY = '_fpa_operational_issues_v1'
+_LOGGER=logging.getLogger(__name__)
 HOLD_TEXT = {
     'authentication_failure': ('Provider access needs review', 'The provider rejected the configured access.', 'Review the connection credentials and provider access conditions.'),
     'uncertain_request': ('An interrupted update needs review', 'An update stopped without a confirmed result. Its request is still counted.', 'Open Update management to review the saved evidence before resuming updates.'),
@@ -13,11 +15,23 @@ HOLD_TEXT = {
     'deterministic_validation_review': ('Response validation needs review', 'A retained response failed validation and needs investigation.', 'Review validation evidence before authorising recovery.'),
     'processing_review_required': ('Response processing needs review', 'Response processing stopped before usable prices were published.', 'Review the retained stage evidence and recovery guidance.'),
     'integrity_review_required': ('Stored evidence needs review', 'FPA cannot verify stored accounting or publication evidence.', 'Preserve diagnostics and restore or review the affected store before resuming.'),
-    'retry_limit_reached': ('Recovery allowance reached', 'The permitted recovery attempts have been used.', 'Review diagnostics and the remaining authorisation before resuming.'),
+    'retry_limit_reached': ('Automatic recovery stopped', 'FPA has used the available automatic recovery attempts. This is separate from the provider account quota.', 'Download the issue report and request support before changing settings or authorising another attempt.'),
     'credential_review_required': ('Provider access needs review', 'The provider rejected the configured access.', 'Review the connection credentials and provider access conditions.'),
 }
 
 ISSUE_STATES = (*HOLD_TEXT, 'acquisition_review', 'expired_prices')
+
+MANUAL_OUTCOME = {
+    'transport_failure':'The last authorised attempt failed during transport or response handling.',
+    'http_failure':'The last authorised attempt received an unsuccessful provider response.',
+    'rate_limited':'The provider rate-limited the last authorised attempt.',
+    'authentication_failure':'The provider rejected access during the last authorised attempt.',
+    'failed_validation':'The last authorised response did not pass validation.',
+    'failed_publication':'The last authorised attempt did not publish accepted prices.',
+    'internal_processing_failure':'The last authorised attempt encountered a processing failure.',
+    'reference_staged':'The last authorised attempt updated reference data, but did not restore prices.',
+    'unknown_outcome':'The last authorised attempt was interrupted and its outcome is not established.',
+}
 
 
 def _connection_scope(provider):
@@ -46,18 +60,45 @@ def classify(provider, details, enabled=True):
                     target='station_associations',evidence='Accepted station continuity and saved consumer associations')
     recovery = details.get('recovery') or {}
     state = recovery.get('state')
-    if (not enabled or details.get('automatic_updates_configured') is False or
-            state == 'operator_disabled'):
-        return None
+    manual=recovery.get('manual_recovery') or {}
+    disabled=(not enabled or details.get('automatic_updates_configured') is False or state=='operator_disabled')
+    if disabled and manual.get('state') not in ('authorised','reserved'):return None
+    if disabled and manual.get('state')=='authorised':
+        manual={**manual,'scheduler_action':'hold','restriction':'Updates or the provider are off. Enable them before the authorised attempt can proceed.'}
     if details.get('credential_status') in ('invalid_auth', 'rejected') or details.get('fetch_status') == 'invalid_auth':
         state = 'credential_review_required'
     # A reservation is pending throughout an ordinary transaction. Only the
     # active runtime owner can identify that work as progressing; stale refresh
     # labels, cache availability and elapsed time confer no such authority.
+    if manual.get('state')=='authorised' or manual.get('state')=='reserved' and details.get('acquisition_in_progress') is True:
+        waiting=manual.get('state')=='authorised'
+        blocked=waiting and manual.get('scheduler_action') not in (None,'ready','wait','reevaluate')
+        return dict(id=provider+':retry_limit_reached',provider=provider,severity='warning',
+            title='Recovery authorised' if waiting else 'Recovery in progress',
+            cause=('One reviewed attempt is blocked by another restriction.' if blocked else 'One reviewed attempt is waiting for its permitted time.' if waiting else 'The reviewed attempt is in progress.'),
+            impact=('Saved prices remain unavailable until a valid update is published. Other eligible sources continue to work.'
+                if details.get('cache_state') in ('expired','expired_acquisition','missing') else
+                'Existing prices remain subject to their usual eligibility and expiry rules.'),
+            automatic_recovery=False,remedy=(manual.get('restriction') if blocked and manual.get('restriction') else 'Wait for the recorded outcome; the issue remains open until recovery succeeds.'),
+            target='update_management',evidence='Recorded recovery authorisation and scheduler state',manual_recovery_pending=True,
+            next_permitted_attempt=manual.get('next_permitted_attempt') if waiting else None)
+    if manual.get('state')=='reserved' and details.get('acquisition_in_progress') is not True:
+        state='uncertain_request'
     if state=='uncertain_request' and details.get('acquisition_in_progress') is True:
         return None
     if state in HOLD_TEXT:
         title, cause, remedy = HOLD_TEXT[state]
+        if state=='retry_limit_reached':
+            eligibility=recovery.get('manual_recovery_eligibility') or {}
+            if eligibility.get('eligible') is True:
+                remedy='Review the recovery action to authorise one further attempt. All charges and provider restrictions remain in force.'
+            elif eligibility.get('reason'):
+                remedy=eligibility['reason']
+        if manual.get('state')=='completed':
+            cause=(('The last authorised attempt published some data, but required prices remain unavailable.' if manual.get('outcome')=='published' else
+                MANUAL_OUTCOME.get(manual.get('outcome'),'The last authorised attempt did not establish restored prices.'))+' All previous requests remain counted.')
+            status=manual.get('http_status')
+            if type(status) is int and 100<=status<=599:cause+=' Its recorded HTTP status was '+str(status)+'.'
         severity = 'warning' if state=='consent_expired' else 'error'
     elif recovery.get('operator_intervention_required') is True:
         state = 'acquisition_review'
@@ -71,22 +112,35 @@ def classify(provider, details, enabled=True):
         severity = 'warning'
     else:
         return None
+    impact=('Saved prices from this source have expired and are excluded from current results.'
+            if details.get('cache_state') in ('expired','expired_acquisition') else
+            'This source may have fewer eligible prices; saved prices remain subject to their expiry rules.')
     return dict(id=provider + ':' + state, provider=provider, severity=severity, title=title,
-                cause=cause, impact='This source may have fewer eligible prices. Other eligible sources continue to work.',
+                cause=cause, impact=impact+' Other eligible sources continue to work.',
                 automatic_recovery=False, remedy=remedy, target='update_management',
-                evidence='Existing provider status and retained recovery accounting')
+                evidence='Existing provider status and retained recovery accounting',
+                manual_recovery_available=(recovery.get('manual_recovery_eligibility') or {}).get('eligible'),
+                manual_validation_review_available=(recovery.get('manual_recovery_eligibility') or {}).get('validation_review_available',False),
+                manual_authentication_review_available=(recovery.get('manual_recovery_eligibility') or {}).get('authentication_review_available',False),
+                manual_combined_review_available=(recovery.get('manual_recovery_eligibility') or {}).get('combined_review_available',False),
+                manual_review_categories=(recovery.get('manual_recovery_eligibility') or {}).get('review_categories',[]))
 
 
 class Issues:
     def __init__(self, hass):
         self.hass=hass
         self.store=Store(hass,1,'fuel_prices_atlas.issues_v1',private=True,atomic_writes=True)
+        self.outcome_store=Store(hass,1,'fuel_prices_atlas.recovery_outcomes_v1',private=True,atomic_writes=True)
         self.lock=asyncio.Lock()
         self.loaded=False
         self.preferences={'notifications':True,'reminder_minutes':0}
         self.decisions={}
+        self.recovery_outcomes={}
+        self.outcome_available=True
+        self.outcome_write_failed=False
         self.active={}
         self.notified={}
+        self.notified_content={}
         self.cleaned=set()
 
     async def load(self):
@@ -107,6 +161,19 @@ class Issues:
                         until=datetime.fromisoformat(value['until'])
                         if until.tzinfo is None:raise ValueError('issue_preferences_require_review')
                 self.preferences=raw['preferences'];self.decisions=raw['decisions']
+            try:
+                outcomes=await self.outcome_store.async_load() or {}
+                if (type(outcomes) is not dict or any(type(k) is not str or type(v) is not dict or
+                    set(v)!={'authorisation_id','episode','notified'} or type(v['authorisation_id']) is not int or
+                    (v['episode'] is not None and type(v['episode']) is not str) or
+                    type(v['notified']) is not bool for k,v in outcomes.items())):
+                    raise ValueError('recovery_outcomes_require_review')
+                self.recovery_outcomes=outcomes
+            except Exception:
+                # A diagnostic store must not disable issue or provider operation.
+                self.outcome_available=False
+                self.recovery_outcomes={}
+                _LOGGER.warning('Recovery outcome notification history could not be read; it was preserved for review')
             self.loaded=True
 
     @staticmethod
@@ -124,6 +191,7 @@ class Issues:
 
     async def _update(self, provider, details, enabled, current):
         provider,aliases=_connection_scope(provider)
+        await self._recovery_outcome(provider,details,current)
         issue=classify(provider,details,enabled)
         old=[key for key,item in self.active.items() if item['provider'] in aliases]
         resolved=[]
@@ -154,7 +222,7 @@ class Issues:
             if current is not None and not current():return
             from homeassistant.components import persistent_notification
             for key in resolved:
-                self.active.pop(key,None);self.notified.pop(key,None)
+                self.active.pop(key,None);self.notified.pop(key,None);self.notified_content.pop(key,None)
                 persistent_notification.async_dismiss(self.hass,'fpa_issue_'+key)
             self.cleaned.add(provider)
         if issue:
@@ -168,6 +236,47 @@ class Issues:
                 issue['service']=(view.options_title or view.provider_title) if view else definition.title
             self.active[issue['id']]=issue
             self.notify(issue)
+
+    async def _recovery_outcome(self,provider,details,current):
+        """Remember manual recovery and notify once when its outcome is known."""
+        if not self.outcome_available:return
+        manual=(details.get('recovery') or {}).get('manual_recovery') or {}
+        grant=manual.get('authorisation_id');state=manual.get('state');episode=manual.get('episode')
+        if type(grant) is not int or (episode is not None and type(episode) is not str) or state not in ('authorised','reserved','completed','superseded'):
+            return
+        previous=self.recovery_outcomes.get(provider)
+        same=bool(previous and previous['authorisation_id']==grant and previous['episode']==episode)
+        pending=state in ('authorised','reserved')
+        if pending:
+            if same:return
+            replacement={'authorisation_id':grant,'episode':episode,'notified':False}
+        else:
+            if same and previous['notified']:return
+            if current is not None and not current():return
+            if self.preferences['notifications']:
+                from homeassistant.components import persistent_notification
+                outcome=manual.get('outcome')
+                if outcome=='published' and (details.get('recovery') or {}).get('price_state')=='valid_current':
+                    message='The last authorised recovery published eligible prices.'
+                elif state=='superseded' and (details.get('recovery') or {}).get('price_state')=='valid_current':
+                    message='Eligible prices were restored before the authorised attempt was needed.'
+                else:
+                    message=MANUAL_OUTCOME.get(outcome,'The authorised attempt finished, but restored prices have not been confirmed.')
+                try:
+                    persistent_notification.async_create(self.hass,message+' Review FPA issues for details.',
+                        title='FPA '+provider+' — recovery outcome',notification_id='fpa_recovery_outcome_'+provider)
+                except Exception:
+                    return  # Retry on a later status update without affecting acquisition.
+            replacement={'authorisation_id':grant,'episode':episode,'notified':True}
+        outcomes={**self.recovery_outcomes,provider:replacement}
+        try:
+            await self.outcome_store.async_save(outcomes)
+            if await self.outcome_store.async_load()!=outcomes:raise ValueError('issue_outcome_commit_unconfirmed')
+            self.outcome_write_failed=False
+            if current is None or current():self.recovery_outcomes=outcomes
+        except Exception:
+            self.outcome_write_failed=True
+            _LOGGER.warning('Recovery outcome notification history could not be saved')
 
     def notify(self, issue):
         from homeassistant.components import persistent_notification
@@ -185,17 +294,18 @@ class Issues:
             return
         reminder=self.preferences['reminder_minutes']
         last=self.notified.get(key)
-        if last is not None and (not reminder or now<last+timedelta(minutes=reminder)):return
         content=issue['cause']+' '+issue['impact']+' '+issue['remedy']
         content+=' [Review FPA issues](/fuel-prices-atlas?fpa_issue='+key+')'
+        if last is not None and self.notified_content.get(key)==content and (not reminder or now<last+timedelta(minutes=reminder)):return
         persistent_notification.async_create(self.hass,content,title='FPA '+issue.get('service',issue['provider'])+' — '+issue['title'],notification_id='fpa_issue_'+key)
         self.notified[key]=now
+        self.notified_content[key]=content
 
     def public(self):
         return dict(issues=[{**item,'acknowledged':self.decisions.get(key,{}).get('action')=='acknowledge',
                             'dismissed':self.decisions.get(key,{}).get('action')=='dismiss',
                             'remind_at':self.decisions.get(key,{}).get('until')} for key,item in sorted(self.active.items())],
-                    preferences=dict(self.preferences))
+                    preferences=dict(self.preferences),recovery_outcomes_available=self.outcome_available and not self.outcome_write_failed)
 
     async def action(self,payload):
         await self.load()

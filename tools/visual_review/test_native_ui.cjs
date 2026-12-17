@@ -44,12 +44,14 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
   const resultPath=path.join(out,'native-'+engine+'-results.json');
   if(fs.existsSync(resultPath))fs.unlinkSync(resultPath);
   const all=[];
+  // Exercise the populated multi-provider upgrade first so a regression there
+  // fails before the longer desktop and phone journeys consume runner time.
+  if(engine==='chromium'&&journey==='all')
+   all.push(...await runNative({engine,out:path.join(out,'multi-desktop'),journey,deviceOnly:'desktop',multiOnly:true}));
   for(const device of ['desktop','phone']){
    const childOut=path.join(out,device);
    all.push(...await runNative({engine,out:childOut,journey,deviceOnly:device}));
   }
-  if(engine==='chromium'&&journey==='all')
-   all.push(...await runNative({engine,out:path.join(out,'multi-desktop'),journey,deviceOnly:'desktop',multiOnly:true}));
   const revision=spawnSync('git',['-C',source,'rev-parse','HEAD'],{encoding:'utf8'});
   assert.equal(revision.status,0,'Cannot determine native source revision');
   return collectNativeResults(out,engine,journey,revision.stdout.trim());
@@ -150,22 +152,44 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     if(count<6){
      const checkbox=coverage.getByRole('checkbox',{name:/Queensland/i});
      if(!await checkbox.isChecked())await checkbox.check();
+     await waitFor(()=>coverage.evaluate(el=>Array.isArray(el.value)&&el.value.includes('QLD')),'Queensland selection retained');
      if(multiOnly){const wa=coverage.getByRole('checkbox',{name:/Western Australia/i});if(!await wa.isChecked())await wa.check();}
     }else{
      await coverage.getByRole('toolbar',{name:'States and territories'})
       .getByRole('button',{name:'Add',exact:true}).click();
      await page.getByText('Queensland',{exact:true}).filter({visible:true}).last().click();
+     await waitFor(()=>coverage.evaluate(el=>Array.isArray(el.value)&&el.value.includes('QLD')),'Queensland selection retained');
      if(multiOnly){
       await coverage.getByRole('toolbar',{name:'States and territories'}).getByRole('button',{name:'Add',exact:true}).click();
       await page.getByText('Western Australia',{exact:true}).filter({visible:true}).last().click();
      }
     }
+    if(multiOnly)await waitFor(()=>coverage.evaluate(el=>Array.isArray(el.value)&&el.value.includes('QLD')&&el.value.includes('WA')),'both provider selections retained');
     await submit();
    }
    async function cancel(){await dialog().getByRole('button',{name:'Close',exact:true}).filter({visible:true}).first().click();const confirm=page.getByRole('button',{name:/^(Yes|Discard|Abort|Cancel setup)$/i}).filter({visible:true}).last();const action=await waitFor(async()=>!await page.getByRole('dialog').count()?'closed':await confirm.isVisible()?'confirm':false,'native cancellation result or confirmation');if(action==='confirm')await confirm.click();await waitFor(async()=>!await page.getByRole('dialog').count(),'native cancellation');}
    // The expanded entry also owns saved-place rows with their own Configure
    // and Menu buttons. Target the actual titled header, not all descendants.
    async function entryRow(title){await page.goto(origin+'/config/integrations/integration/fuel_prices_atlas');const row=page.locator('ha-config-entry-row').filter({hasText:title}).locator('ha-row-item').filter({hasText:title}).first();await row.waitFor();return row;}
+   async function verifyPanelAndDiagnostics(titles){
+    const diagnosticEntries=(await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'}))
+     .filter(entry=>titles.includes(entry.title));
+    assert.equal(diagnosticEntries.length,titles.length,'all selected synthetic provider entries required');
+    await page.goto(origin+'/fuel-prices-atlas');
+    await page.waitForFunction(()=>document.querySelector('home-assistant')?.hass?.callApi);
+    const downloads=page.evaluate(async ids=>Promise.all(ids.map(async id=>{
+     const data=await Promise.race([
+      document.querySelector('home-assistant').hass.callApi('GET','diagnostics/config_entry/'+id),
+      new Promise((_,reject)=>setTimeout(()=>reject(Error('native_diagnostics_timeout')),30000))]);
+     return data?.data?.diagnostics_provider_requests===0;
+    })),diagnosticEntries.map(entry=>entry.entry_id)).then(values=>({values}),error=>({error:error.message}));
+    const restoredPanel=page.locator('fuel-prices-atlas');
+    await restoredPanel.waitFor();
+    await waitFor(()=>restoredPanel.evaluate(element=>element.ready),'real panel catalog after upgrade',30000);
+    const diagnosticResult=await downloads;
+    assert.ifError(diagnosticResult.error);
+    assert.deepEqual(diagnosticResult.values,titles.map(()=>true));
+   }
    await page.goto(origin+'/config/integrations/dashboard');await page.getByRole('textbox',{name:'Username',exact:true}).fill(credentials.username);await page.getByRole('textbox',{name:'Password',exact:true}).fill(credentials.password);await page.getByRole('button',{name:'Log in',exact:true}).click();await page.getByRole('button',{name:'Add integration',exact:true}).waitFor();
    const before=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});assert.equal(before.length,0,'Each device starts from an independent genuine HA installation');
    {
@@ -201,6 +225,27 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
      assert(entries.some(e=>e.title==='QLD — Fuel Price Reporting'));
      assert(entries.some(e=>e.title==='Western Australia — FuelWatch RSS Connection'));
      results.push({device,journey:'fresh native setup with independent QLD and WA providers',outcome:'PASS'});
+     await waitFor(async()=>{
+      const states=await page.evaluate(()=>Object.values(document.querySelector('home-assistant').hass.states));
+      return states.some(state=>state.entity_id.startsWith('sensor.') && state.attributes.station_name==='Synthetic station');
+     },'populated synthetic provider store',480000);
+     await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('Synthetic Core did not stop')),30000);
+      worker.once('exit',()=>{clearTimeout(timer);resolve();});worker.kill('SIGINT');
+     });
+     const migration=spawnSync(python,['-X','utf8','-B',path.join(__dirname,'migrate_synthetic_journal.py'),descriptor],
+      {cwd:source,encoding:'utf8',timeout:60000});
+     assert.equal(migration.status,0,'Synthetic journal migration failed: '+safeText(migration.stderr||''));
+     workerError=null;
+     worker=spawn(python,['-X','utf8','-B',helper,'serve',descriptor],{cwd:source,stdio:['ignore',log,log]});
+     worker.once('error',error=>{workerError=error;});
+     await waitFor(async()=>{const state=await pollStatus();return state?.native_dialogs?.status==='ready'&&state;},
+      'multi-provider synthetic Core restarted',180000);
+     await page.reload();
+     await page.waitForFunction(()=>document.querySelector('home-assistant')?.hass?.callWS, null, {timeout:120000});
+     await waitFor(async()=>{const v=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});return v.length===3&&v.every(e=>e.state==='loaded');},'restarted provider entries loaded');
+     await verifyPanelAndDiagnostics(['QLD — Fuel Price Reporting','Western Australia — FuelWatch RSS Connection']);
+     results.push({device,journey:'populated multi-provider restart: real panel and both native diagnostics',outcome:'PASS'});
      await context.close();page=null;return results;
     }
     // Disable the optional interface through the real native integration flow.
@@ -427,6 +472,18 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
      const entries=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});
      return entries.some(entry=>entry.entry_id===providerEntry.entry_id&&entry.state==='loaded');
     },'paused provider reloaded');
+    // Exercise the real native recovery confirmation while acquisition is
+    // disabled. This must explain the refusal rather than imply an attempt.
+    row=await entryRow('QLD — Fuel Price Reporting');last=null;
+    await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
+    await dialog().getByText('Automatic fuel-price updates',{exact:true}).click();await step('routine_updates');
+    await dialog().getByText('Advanced',{exact:true}).click();
+    await dialog().getByRole('checkbox',{name:'I reviewed any interrupted request; retain its charge and authorise one recovery attempt if permitted'}).press('Space');
+    await submit();await step('routine_recovery_result');
+    await dialog().getByText(/Automatic updates are off/).waitFor();
+    await dialog().getByRole('button',{name:'Done',exact:true}).last().click();
+    await waitFor(()=>last?.type==='create_entry','recovery refusal acknowledged');await finish();
+    results.push({device,journey:'native recovery refusal explains disabled updates',outcome:'PASS'});
     row=await entryRow('QLD — Fuel Price Reporting');last=null;
     await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
     await dialog().getByText('Automatic fuel-price updates',{exact:true}).click();await step('routine_updates');
@@ -442,6 +499,11 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
      const timer=setTimeout(()=>reject(Error('Synthetic Core did not stop')),30000);
      worker.once('exit',()=>{clearTimeout(timer);resolve();});worker.kill('SIGINT');
     });
+    // Migrate only this stopped, descriptor-validated synthetic installation.
+    // The following real Core restart must restore the resulting v2 journal.
+    const migration=spawnSync(python,['-X','utf8','-B',path.join(__dirname,'migrate_synthetic_journal.py'),descriptor],
+     {cwd:source,encoding:'utf8',timeout:60000});
+    assert.equal(migration.status,0,'Synthetic journal migration failed: '+safeText(migration.stderr||''));
     workerError=null;
     worker=spawn(python,['-X','utf8','-B',helper,'serve',descriptor],{cwd:source,stdio:['ignore',log,log]});
     worker.once('error',error=>{workerError=error;});
@@ -454,6 +516,10 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
       .map(state=>({id:state.entity_id,state:state.state,unit:state.attributes.unit_of_measurement})).sort((a,b)=>a.id.localeCompare(b.id)));
      return JSON.stringify(actual)===JSON.stringify(homeSensors);
     },'Home sensor values and identities restored after Core restart',120000);
+    // Exercise actual HA diagnostics HTTP alongside the real FPA catalog on
+    // the existing restarted installation; never include diagnostic bodies in
+    // artifacts. The deterministic lock-order test controls the race separately.
+    await verifyPanelAndDiagnostics(['QLD — Fuel Price Reporting']);
     row=await entryRow('QLD — Fuel Price Reporting');last=null;
     await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
     await dialog().getByText('Automatic fuel-price updates',{exact:true}).click();await step('routine_updates');

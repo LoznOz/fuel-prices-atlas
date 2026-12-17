@@ -1,4 +1,5 @@
 """Recover one historically over-rejected VIC body without a new reservation."""
+from .routine_sequence import event_at,reversed_events,sequence_tip
 from .startup_observer import observed
 from datetime import datetime
 
@@ -11,8 +12,7 @@ _EXPIRED_SCHEMA = 'fpa.vic.expired_validation.v1'
 
 
 def _base(state):
-    return next((i for i in range(len(state['events']), 0, -1)
-                 if state['events'][i-1].get('cache') is not None), None)
+    return next((i for i,event in reversed_events(state) if event.get('cache') is not None), None)
 
 
 def eligible(cycle):
@@ -40,7 +40,7 @@ def read(store, state):
     base = _base(state) if carried is None else carried
     path = _path(store)
     if base is None or carried is None and not path.exists():return None
-    if type(base) is not int or not 1 <= base <= len(state['events']):
+    if type(base) is not int or not 1 <= base <= sequence_tip(state):
         raise storage.StorageError('vic_local_replay_integrity')
     directory = storage.PrivateDirectory(path)
     try:
@@ -56,7 +56,7 @@ def read(store, state):
         raise storage.StorageError('vic_local_replay_integrity')
     cycle = next((v for v in reversed(state['cycles']) if v['requests'] == [record['request_id']]), None)
     meta = record['cache']
-    base_cache = state['events'][base-1].get('cache')
+    base_cache = event_at(state,base).get('cache')
     if not base_cache:raise storage.StorageError('vic_local_replay_integrity')
     original = base_cache['pending'] or base_cache['accepted']
     original_refs = {d['operation']:d for d in original if d['operation'] != 'prices'}
@@ -75,7 +75,7 @@ def _verified_price(store, state, cycle, now):
     request, = cycle['requests']
     prior = cycle['processing_diagnostic']
     phases = vic_lifecycle.read(store, request)
-    document = vic_lifecycle.retained_document(store, state['events'][request-1],
+    document = vic_lifecycle.retained_document(store, event_at(state,request),
                                                 state['responses'].get(request), phases, now)
     checkpoint = phases.get('validation_completed', {})
     if (document is None or 'body_persisted' not in phases
@@ -91,8 +91,34 @@ def _verify_context(cycle, references, document):
         raise storage.StorageError('vic_local_replay_reference_conflict')
 
 
+def close_expired_validation(store, state):
+    """Seal a verified validation outcome once a later full price cache replaces it."""
+    if state.get('closed_vic_validation') is not None or state['pending'] or state['hold']:
+        return None
+    active = state['cache']
+    if not active or active.get('pending') or active.get('local_replay_base') is not None:
+        return None
+    publication = next((cycle for cycle in reversed(state['cycles'])
+                        if cycle.get('cache') == active and cycle['operation'] == 'prices'
+                        and cycle['outcome'] == 'success'), None)
+    if publication is None or not state['cycles']:
+        return None
+    receipt = read_expired_validation(store, state)
+    if receipt is None or utc(datetime.fromisoformat(publication['at'])) <= max(
+            utc(datetime.fromisoformat(receipt['resolved_through'])),
+            utc(datetime.fromisoformat(receipt['verified_at']))):
+        return None
+    cycle = next(cycle for cycle in state['cycles'] if cycle['requests'] == [receipt['request_id']])
+    envelope = cycle['processing_diagnostic']['response_envelope']
+    return {**receipt, 'superseded_at': publication['at'],
+            'retained_price_sha256': envelope['body_sha256']}
+
+
 def read_expired_validation(store, state):
     """Restore the scheduling receipt independently of any publishable cache."""
+    closed = state.get('closed_vic_validation')
+    if closed is not None:
+        return closed
     path = _path(store)
     if not path.exists():return None
     directory = storage.PrivateDirectory(path)
@@ -107,10 +133,10 @@ def read_expired_validation(store, state):
             or record['schema'] != _EXPIRED_SCHEMA):
         raise storage.StorageError('vic_expired_validation_integrity')
     base, request, count = (record[k] for k in ('base','request_id','validated_observations'))
-    if any(type(v) is not int for v in (base,request,count)) or not 0 < base < request <= len(state['events']) or count <= 0:
+    if any(type(v) is not int for v in (base,request,count)) or not 0 < base < request <= sequence_tip(state) or count <= 0:
         raise storage.StorageError('vic_expired_validation_integrity')
     cycle = next((v for v in state['cycles'] if v['requests'] == [request]), None)
-    original = state['events'][base-1].get('cache')
+    original = event_at(state,base).get('cache')
     if not cycle or not eligible(cycle) or not original:
         raise storage.StorageError('vic_expired_validation_integrity')
     verified = utc(datetime.fromisoformat(record['verified_at']))

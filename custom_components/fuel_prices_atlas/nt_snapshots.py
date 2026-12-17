@@ -19,6 +19,7 @@ VALIDATION_REASONS = frozenset((
     'nt_price_envelope', 'nt_catalogue_after_price', 'nt_outlet_scope_conflict',
     'nt_price_shape_rejected', 'nt_price_payload_rejected', 'nt_cohort_incomplete',
     'nt_cohort_time_order', 'nt_cohort_without_usable_observations',
+    'nt_price_outside_supported_range', 'nt_pending_cohort_invalid',
 ))
 PRODUCTS = {
     'U91': ('Unleaded 91', 'u91'),

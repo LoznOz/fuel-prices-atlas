@@ -13,7 +13,12 @@ def test_collapsed_section_retains_existing_defaults_and_saved_values(provider):
                'rolling_limit': 12}
     flow = NS(config_entry=NS(data={'service': POLICIES[provider]['service']}),
               _provider_options_copy=lambda: {}, async_show_form=lambda **kw: kw)
-    schema = routine_options.routine_form(flow, current, {}, '')['data_schema']
+    form = routine_options.routine_form(flow, current, {}, '')
+    schema = form['data_schema']
+    placeholders=form['description_placeholders']
+    assert placeholders['default_price_minutes']==str(defaults(provider)['price_minutes'])
+    assert placeholders['default_catalogue_hours']==str(defaults(provider)['catalogue_hours'])
+    assert placeholders['default_rolling_limit']==str(defaults(provider)['rolling_limit'])
     value = routine_options.native_input(provider, schema({}))
     resume = value.pop('resume_after_review')
     assert resume is False

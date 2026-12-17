@@ -1,6 +1,96 @@
 # Changelog
 
-## Unreleased — native monitoring administration\n\n- Manage favourites, area monitors and statistics through Home Assistant integration settings.\n\n## Unreleased — native initial provider setup
+## Unreleased — v0.2.0b6.dev5 in progress
+
+- Acknowledge dedicated-interface recovery authorisation immediately while the
+  result is pending, and distinguish authorisation from price publication.
+- Show native recovery authorisation progress and avoid a redundant empty resume
+  when freshly verified accounting has no pending request or hold.
+- Track an authorised recovery outcome for a single user-facing notification,
+  including across restart, without asserting publication when it is unknown.
+  Update an existing issue notification when its recovery status changes.
+- Report recorded HTTP 401, 403 and 429 responses with more specific safe
+  diagnostic categories without assuming why a provider refused access.
+- Move notification preferences to Diagnostics and use explicit blocked/waiting
+  status where the recorded scheduler state supports it.
+- Present user-facing instants with seconds and a twelve-hour clock in the
+  configured time zone. Machine-readable timestamps remain unchanged.
+- Recovery outcome notification, native interaction, latency investigation,
+  complete date/time audit and final candidate verification remain in progress.
+
+## Unreleased — v0.2.0b6.dev4 recovery correction
+
+- Offer one explicitly authorised recovery attempt after the automatic allowance
+  is exhausted, with a durable single-use reservation and the existing accounting,
+  provider restrictions and cooldowns retained. Historical charges are not reset.
+- Show the evaluated recovery result in native settings and the FPA Issues dialog;
+  retain an active issue while the authorised attempt is waiting or in progress.
+- Add correlated recovery authorisation and outcome to sanitised diagnostics.
+  Known deterministic faults remain held for correction or review. Physical HAOS
+  acceptance and the original unrecorded Queensland exception remain outstanding.
+
+## Unreleased — v0.2.0b6.dev3 corrective development
+
+- Associate displayed processing diagnostics with the corresponding most recent
+  acquisition request; an older incident is no longer presented as its cause.
+- Stop presenting an unclassified older HTTP 200 failure as a confirmed validation
+  rejection. Capture and report additional safe, attempt-bound acquisition and
+  validation facts across the existing provider paths.
+- Reuse verified journal state during reservation and handoff to remove repeated
+  full accounting replays without removing the separate append integrity check.
+- Keep the cumulative network request deadline separate from durable local
+  accounting and validation; preserve provider limits and drain in-flight writes
+  before returning cancellation. Local work has a separate bounded wait.
+- Correct issue-dialog navigation icon and checkbox sizing, replace unrelated
+  Help, and offer an issue-specific sanitised report and reporting links.
+- Queensland's physical acquisition failure remains under investigation; this
+  diagnostic correction does not establish its cause or authorise recovery.
+
+## Unreleased — v0.2.0b6.dev2 candidate
+
+- Prevent a routine-status and catalogue lock inversion that could indefinitely
+  block the FPA panel and native provider diagnostics on populated installations.
+- Show an actionable message if initial local settings do not respond within 30
+  seconds; no automatic retry or provider request is started.
+- This is an offline development candidate; physical HAOS acceptance is pending.
+
+## Unreleased — v0.2.0b6.dev1 candidate
+
+- Give the next local acceptance candidate a distinct development version.
+- Isolate the UI Review Git-discovery test from the Windows process environment,
+  preventing it from disrupting subsequent synthetic Git tests.
+- Prepare a guarded native-acceptance option and portable synthetic test receipts
+  for review; activation and source-bound packaging acceptance remain pending.
+- Make the synthetic WA test helper import independent of the runner's Python path.
+- Prepare complementary full-suite and isolated native receipts for acceptance,
+  retaining native ED-32 coverage and the existing isolation guard.
+
+## Unreleased — ED-32 storage development
+
+- Exercise checkpoint restoration across an isolated synthetic Core restart.
+- Place native Linux storage tests in a fresh private runner fixture, preserving ACL checks.
+- Clarify where existing users can find upgrade and sensor-transition guidance.
+- Remove obsolete development-build labels from configuration, entity and source guidance while retaining applicable safeguards.
+- Clarify search limitations and remove installation-specific incident history from general support guidance.
+- Add a development-only migration entry point for the routine journal. It preserves
+  legacy records, verifies the new state before switching authority and fences old
+  readers after cutover.
+- Verify a bounded journal tail on reopen. Background maintenance consolidates the
+  tail and folds eligible closed accounting into lifetime counters while preserving
+  the recent timestamps used for rolling limits and daily reports.
+- Prepare bounded retirement of superseded NSW and Queensland bodies and migrated
+  legacy event files. Retirement requires separate activation. Existing live cache
+  roots, open recovery evidence and retained identity references are protected.
+- Store a compact VIC validation outcome when a later complete publication
+  supersedes it. Keep unresolved recovery and live replay evidence intact.
+- Use persisted QLD favourite bindings to release inactive station catalogues
+  without losing evidence needed by existing unresolved favourites or imports.
+
+## Unreleased — native monitoring administration
+
+- Manage favourites, area monitors and statistics through Home Assistant integration settings.
+
+## Unreleased — native initial provider setup
 
 - Preserve saved advanced update settings when the Advanced section stays closed.
 

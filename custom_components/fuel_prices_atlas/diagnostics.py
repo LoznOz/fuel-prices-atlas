@@ -113,6 +113,16 @@ async def async_get_config_entry_diagnostics(hass,entry):
     from .routine_policy import KEY as ROUTINE
     routine=hass.data.get(ROUTINE)
     routine_status=await hass.async_add_executor_job(routine.diagnostics) if routine is not None else {}
+    # Local installation status and the newer routine connector are separate
+    # paths. Label their fields instead of implying one path describes both.
+    for code,value in operational.items():
+        if code not in ('NSW','TAS'):
+            value['acquisition_enabled_scope']='legacy_local_installation_only'
+            value['credential_validation_scope']='legacy_local_installation_only'
+        current=routine_status.get('NSW' if code in ('ACT','TAS') else code)
+        if current is not None:
+            value['routine_updates_configured']=current.get('enabled')
+            value['routine_credentials_validated_in_process']=current.get('credentials_validated_in_process')
     return {'routine_updates':routine_status,'startup_performance':startup_timings(hass),
         'provider_configuration_failures':list(dict(hass.data.get(OPTION_FAILURES,{})).values()),
         'entry_kind':entry.data.get('kind'),'service':entry.data.get('service'),
@@ -120,5 +130,8 @@ async def async_get_config_entry_diagnostics(hass,entry):
         'credentials':'**REDACTED**','oauth_tokens':'runtime_only','account_identity':'**REDACTED**',
         'client_search_context':'excluded','acquisition_enabled':any(v.get('enabled',False) for v in routine_status.values()) or (any(v.get('acquisition_enabled',False) for v in operational.values()) if installation else bool(host and host.authorization) or any(v.get('acquisition_enabled',False) for v in getattr(providers,'options',{}).values())),
         'operational':operational,'accounting':accounting,'independent_providers':independent,'domains':domains,
+        'status_scopes':{'routine_updates':'Routine acquisition and recovery; configured does not mean a request is currently permitted.',
+            'independent_providers':'Original finite-grant storage and state only; routine storage is reported separately.',
+            'operational':'Connection configuration and legacy local-installation status; see field scopes and routine_updates for routine operation.'},
         'government_account_remaining':'unknown; local journals are not government account telemetry',
         'diagnostics_provider_requests':0}

@@ -22,11 +22,21 @@ python -X utf8 -B tools/readiness/check_docs.py
 ```
 
 Activate the environment using your platform's normal procedure before installing.
-Source access requires repository permission while private. Ordinary tests use
+The official integration repository is public. Ordinary tests use
 synthetic inputs and reject external network access. No provider credentials,
 owner workstation, private evidence or AI tool is required. Set FPA_UI_TEMP to a
 fresh disposable directory; tests launch fresh headless profiles, never personal
 browser profiles. FPA_PLAYWRIGHT optionally selects a provisioned package.
+
+Acceptance combines independently source-bound results: Contribution executes
+the complete Atlas suite, including actual Node tests, and exports only reviewed
+synthetic collection, import and JUnit facts. The isolated native lane runs the
+Linux storage cases and actual Core lifecycle without broadening its subprocess
+or network guard; the library retains its separate full native lane. Inspect and
+enrol both receipts for the same applicable source fingerprints before G-01–G-06
+and packaging. A skipped case, an aggregate count or a different source is not
+a replacement for the required evidence. Fork contributions do not export the
+internal full-suite receipt. Physical HAOS acceptance remains separate.
 
 For exact-frontend interactive review of two retained installation ZIPs:
 
@@ -126,6 +136,16 @@ Keep private operational/recovery evidence outside outgoing commits.
 
 ## Development acceptance checklist
 
+- Record every approved requirement's substantive definition, acceptance criteria,
+  approval and phase, implementation status, source-bound verification and remaining
+  obligations in the existing authoritative engineering register or its linked
+  authoritative record. Update it when decisions or evidence change; an identifier
+  alone is not a requirement or closure record. Preserve history and avoid duplicates.
+- Apply the four-stage outcome-based acceptance standard below to every material
+  requirement, improvement, defect correction and engineering initiative.
+- FPA-STORAGE-02 is a mandatory b6 release acceptance gate: do not declare it
+  complete or b6 release-ready until the owner accepts demonstrated operational
+  retention, housekeeping and physical outcomes, as specified in the register.
 - Record scope, exact source and affected-component verification before changes.
 - Identify responsibility ownership, verify architectural conformance and library
   independence, and record approved exceptions before relevant PR review.
@@ -136,6 +156,46 @@ Keep private operational/recovery evidence outside outgoing commits.
 - Run affected checks and retain source-bound results; do not claim skipped work.
 - Check Marketplace layout, compatibility and dependency closure proportionately.
 - Complete guarded checkpoints and [housekeeping](docs/development/HOUSEKEEPING.md).
+
+## Four-stage outcome-based acceptance
+
+Owner approved 17 December 2026. Record the current stage, source-bound evidence
+and outstanding obligations in the engineering register. Only stage 4 completes
+an owner-approved requirement.
+
+1. **Implemented:** approved requirements are satisfied in source, necessary
+   production integration, invocation and activation paths exist, dependencies
+   and approvals are identified, no approved requirement is silently omitted or
+   deferred, and the work is traceable to its source revision. Code existence
+   alone does not establish operational completion.
+2. **Engineering verified:** proportionate risk-based functional and regression
+   checks and representative end-to-end scenarios pass; applicable security,
+   integrity, compliance and release gates are satisfied; warnings, failures,
+   exclusions and limitations are resolved or explicitly accepted; evidence
+   matches the candidate and relevant environment. Distinguish synthetic results
+   from physical measurements. Automated tests do not establish deployment.
+3. **Operationally verified:** the functionality is integrated, activated and
+   accessible in the delivered product; required configuration, migration and
+   activation are complete; representative real-world behaviour and applicable
+   physical HAOS checks are demonstrated; remaining limitations and risks are
+   identified. Do not call dormant or gated functionality operational. For work
+   outside HAOS runtime, verify its actual operational environment. Operation alone
+   does not prove the original improvement objective was achieved.
+4. **Outcome accepted:** compare actual outcomes with the approved objective;
+   measure quantitative improvements against suitable baselines where applicable;
+   demonstrate qualitative improvements in representative user journeys or other
+   appropriate evidence; identify material differences; resolve or obtain owner
+   acceptance of remaining obligations, limitations and dependencies; record the
+   evidence and owner approval in the engineering register.
+
+Do not equate implementation with completion or automated success with operational
+success; do not represent synthetic performance as physical measurement or infer
+acceptance from missing owner follow-up. Proactively identify activation, migration,
+configuration and approval dependencies; keep incomplete requirements open. Apply
+proportionate verification and reuse valid evidence without unnecessary repetition
+or administrative overhead. FPA-STORAGE-02 remains a mandatory b6 release gate
+until the approved storage, retention and housekeeping outcomes are demonstrated on
+physical HAOS and accepted by the owner.
 
 ## Mandatory verified UI Review: releases and development candidates
 

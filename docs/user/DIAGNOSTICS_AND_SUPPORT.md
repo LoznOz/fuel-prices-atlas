@@ -1,17 +1,20 @@
 # Diagnostics and support
 
+If the FPA interface reports that settings are taking too long, check Home
+Assistant's integration status and reload the page. The message does not start
+a provider request or automatically repeat the pending local request.
+
 Open **Settings → Diagnostics & support**. This reads a sanitised local snapshot;
 it does not request provider prices. Health, API activity, cache quality, automatic
 updates, environment and troubleshooting explain the current state. Expand
-Technical details for stages, accounting, HTTP results, exclusions and recovery.
+each section's details for stages, accounting, HTTP results, exclusions and recovery.
 **Updates eligible from** is the earliest eligibility, not promised completion.
 
 Copy support summary copies the sanitised snapshot. Download sanitised diagnostics
 prepares JSON and text; review them before sharing. Measure cached-data performance
 runs local work only. Home Assistant logs opens the instance logs. Contextual Help
-explains the current screen. Repository documentation and Issues require access
-while private; Page not found can mean missing permission. No formal support
-service or response time is promised.
+explains the current screen. Repository documentation and Issues are public.
+No formal support service or response time is promised.
 
 ## Prices unavailable or stale
 
@@ -32,13 +35,66 @@ confirm **Live pump price & availability**.
 
 ## Issues and notifications
 
+For an exhausted automatic recovery allowance on NSW, Queensland or Victoria,
+an administrator can open the issue and select **Review a recovery attempt**.
+If a recorded response failed validation, first review the issue report and
+address its identified problem. The separate confirmation records that review;
+it does not assert that FPA has verified a correction. A subsequent response
+must still pass all normal validation. If the report does not identify a
+correction, seek assistance before authorising another attempt.
+If provider access was rejected, correct or review the connection credentials
+and access conditions first. Resolve any separate accounting hold through the
+native provider options, then use the issue review action. The confirmation
+records your review; it does not establish that the provider has accepted access.
+For a non-transient provider response or a processing or publication failure, inspect the reported cause and apply the
+appropriate correction before reviewing a further attempt. The review is not a
+claim that the software, source response or stored data has been verified fixed.
+Storage integrity and unresolved request holds require their own resolution.
+Read the explanation before authorising one attempt. FPA records the instruction,
+retains every earlier charge and checks the provider conditions, available local
+allowance, server deadlines and cooldown again before dispatch. Confirmation means
+the instruction was recorded; prices are restored only after successful publication.
+The issue remains open while the attempt waits or runs. A later failed attempt
+requires another explicit review and is subject to at least the existing one-hour
+cooldown. Known validation, access or integrity problems require correction or
+review rather than repeated downloads. WA and NT keep their own publication and
+batch restrictions. No recovery action requests a provider automatically merely
+by viewing diagnostics.
+
+In the unreleased dev5 candidate, the authorisation screen acknowledges the
+action while FPA checks and records it. The result distinguishes the instruction
+from a later price publication. When enabled, a Home Assistant notification
+reports the recorded recovery outcome; an unknown outcome is not described as
+success. If the result cannot be confirmed, check the current issue before
+authorising another attempt.
+
 The Home bell appears for unresolved issues. Select it for cause, impact and next
-action. Acknowledge, Dismiss and Remind later change review preferences; they do
-not resolve a source fault. Administrators can configure native notifications and
-no repeat/hourly/daily reminders. Ordinary scheduled waits, disabled updates,
+action. Dismiss notification and Remind later change notification preferences;
+they do not resolve a source fault. Published builds may also show Acknowledge,
+which has the same notification effect as Dismiss. In the dev5 candidate,
+administrators configure native notifications under **Diagnostics** →
+**Notification preferences**, including
+no repeat/hourly/daily reminders. Remind later uses the chosen interval, or one
+hour when only new faults are selected. Ordinary scheduled waits, disabled updates,
 initial catalogue discovery and routine name/brand changes are not faults.
 
 ### Prepared correction — not yet a published beta
+
+The corrective development candidate associates processing details with the
+same recorded acquisition request. If the latest request has no recorded
+processing detail, its cause remains unknown; an earlier request's details are
+not presented as the latest cause. This change has not yet been released.
+Native diagnostics label the scope of legacy connection and original finite-grant
+state separately from routine updates. An enabled routine configuration does not
+by itself mean that a request is currently permitted or that prices are available.
+In the corrective candidate, each support section presents its details as labelled
+fields; the downloadable JSON retains the full sanitised report.
+
+From an issue, **Download issue report** prepares a sanitised report for the
+affected provider without making a provider request. Review the downloaded JSON,
+then select **Open GitHub issue form**, describe what happened and attach the
+report. Do not include credentials, private provider responses or backups. The
+issue dialog's reporting and Help changes are also unreleased.
 
 The next consolidation distinguishes an update still running from an interrupted
 update whose outcome needs review. A pending reservation while the current owner
@@ -61,8 +117,6 @@ local closure. This does not publish prices or trigger an immediate request.
 Older unmarked reservations, authentication/compound transactions, unknown
 transport outcomes and unverifiable journals still require safe review. Never
 remove records, reset allowances or interpret a missing handoff alone as proof.
-The owner's 6 December evidence already shows no pending requests and requires
-no recovery; this change does not authorise action on that installation.
 
 **Stats → Provider API activity** is administrator-only and loaded on demand.
 It distinguishes reservations, recorded responses and successful publications.

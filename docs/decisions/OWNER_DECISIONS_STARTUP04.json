@@ -125,6 +125,78 @@
         "external_distribution",
         "remote_governance_changes"
       ]
+    },
+    "CANDIDATE-B6-OWNER-CONDITIONAL-PACKAGE-20261214": {
+      "actions": [
+        "create_installation_package",
+        "verify_contents_provenance_checksum",
+        "deliver_fpa_dev_zip",
+        "installation_rollback_instructions"
+      ],
+      "source": "Owner instruction FPA \u2014 Owner approval to resolve verification and packaging compatibility, 14 December 2026",
+      "conditions": [
+        "all_G01_through_G06",
+        "source_bound_native_acceptance",
+        "approved_workflow_and_guard_activation",
+        "exact_ZIP_review_activation"
+      ],
+      "version": "0.2.0b6.dev1",
+      "code_sha256": "796359561fdd7bd3c31fbb97fb8710ba293f291e203af080b3743cb3d3ccd42a",
+      "held": [
+        "production_installation",
+        "provider_requests",
+        "main_integration",
+        "marketplace_publication",
+        "public_release"
+      ]
+    },
+    "B6-DEV2-OWNER-CONDITIONAL-PACKAGE-20261215": {
+      "actions": [
+        "create_installation_package",
+        "verify_contents_provenance_checksum",
+        "deliver_fpa_dev_zip",
+        "installation_rollback_instructions"
+      ],
+      "source": "Owner physical acceptance failure correction and corrected uniquely versioned ZIP instruction, 15 December 2026",
+      "conditions": [
+        "all_G01_through_G06",
+        "source_bound_native_acceptance",
+        "representative_upgrade_and_diagnostics_verification",
+        "exact_ZIP_review_activation"
+      ],
+      "version": "v0.2.0b6.dev2",
+      "code_sha256": "9bcb0503d8bf9daa961251a6191e7cc8b13768315f37343d63e2fde40e237067",
+      "held": [
+        "production_installation",
+        "provider_requests",
+        "main_integration",
+        "marketplace_publication",
+        "public_release"
+      ]
+    },
+    "B6-DEV2-OWNER-CONDITIONAL-PACKAGE-057B5DE": {
+      "actions": [
+        "create_installation_package",
+        "verify_contents_provenance_checksum",
+        "deliver_fpa_dev_zip",
+        "installation_rollback_instructions"
+      ],
+      "source": "Owner physical acceptance failure correction, subsequent strategic review and corrected uniquely versioned ZIP instructions, 15 December 2026",
+      "conditions": [
+        "all_G01_through_G06",
+        "source_bound_native_acceptance",
+        "representative_upgrade_and_diagnostics_verification",
+        "exact_ZIP_review_activation"
+      ],
+      "version": "v0.2.0b6.dev2",
+      "code_sha256": "688316059d6b6a7e1a38210e3bd7ab02671c3276cb5cd06a711441fc5f914e28",
+      "held": [
+        "production_installation",
+        "provider_requests",
+        "main_integration",
+        "marketplace_publication",
+        "public_release"
+      ]
     }
   },
   "held": [

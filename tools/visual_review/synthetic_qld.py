@@ -13,18 +13,25 @@ from yarl import URL
 from custom_components.fuel_prices_atlas.provider_transport import ORIGINS, PATHS
 
 
-def payloads(now):
+def payloads(now, station_count=1):
     # Adapted from tools/provider_validation/test_identity_continuity.py.
     site = dict(S=1, A='1 Synthetic Street', N='Synthetic station', B=1,
                 P='4000', G1=1, G2=1, G3=1, G4=1, G5=1,
                 Lat=-28.86, Lng=153.56)
+    if not 1 <= station_count <= 2048: raise ValueError('synthetic station count out of range')
+    sites = [site]
+    prices = [{'SiteId': 1, 'FuelId': 14, 'Price': 1599,
+               'TransactionDateUtc': (now - timedelta(minutes=1)).isoformat(), 'CollectionMethod': 'Q'}]
+    for number in range(2, station_count + 1):
+        sites.append(dict(S=number, A=f'{number} Synthetic Street', N=f'Synthetic station {number}',
+                          B=1, P='4720', G1=1, G2=1, G3=1, G4=1, G5=1, Lat=-23.5, Lng=148.0))
+        prices.append({'SiteId': number, 'FuelId': 14, 'Price': 2599,
+                       'TransactionDateUtc': (now - timedelta(minutes=1)).isoformat(), 'CollectionMethod': 'Q'})
     return {
         'brands': {'Brands': [{'BrandId': 1, 'Name': 'Synthetic brand'}]},
         'types': {'Fuels': [{'FuelId': 14, 'Name': 'Premium Diesel'}]},
-        'stations': {'S': [site]},
-        'prices': {'SitePrices': [{'SiteId': 1, 'FuelId': 14, 'Price': 1599,
-                                  'TransactionDateUtc': (now - timedelta(minutes=1)).isoformat(),
-                                  'CollectionMethod': 'Q'}]},
+        'stations': {'S': sites},
+        'prices': {'SitePrices': prices},
     }
 
 
@@ -45,9 +52,10 @@ class Response:
 
 class SyntheticQLDSession:
     """Implement the aiohttp middleware contract without a network request."""
-    def __init__(self, clock=lambda: datetime.now(UTC)):
+    def __init__(self, clock=lambda: datetime.now(UTC), station_count=1):
         self.operations = []
         self.clock = clock
+        self.station_count = station_count
 
     @asynccontextmanager
     async def request(self, method, url, *, middlewares, **kwargs):
@@ -61,7 +69,7 @@ class SyntheticQLDSession:
 
         async def send(_request):
             self.operations.append(operation)
-            body = json.dumps(payloads(self.clock())[operation]).encode()
+            body = json.dumps(payloads(self.clock(), self.station_count)[operation]).encode()
             return Response(body)
 
         handler = send

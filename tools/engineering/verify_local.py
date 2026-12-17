@@ -19,14 +19,29 @@ ATLAS_PATHS=['tests','tools/fpa_dev72','tools/fpa_dev63/test_dev63.py',
     'tools/fpa_vic_01_investigation','tools/visual_review','tools/housekeeping',
     'tools/marketplace','tools/fpa_startup_02','tools/fpa_startup_03','tools/engineering','tools/readiness']
 
+def coordinator_mirrors(atlas,other):
+    omitted=["        child('atlas','pytest_worker.py',root,'atlas',out)",
+             "        facts.append(verified_suite(root,'atlas',out))"]
+    comments=["        # The complete Atlas suite, including its real Node checks, is recorded",
+              "        # by Contribution. This namespace remains dedicated to native cases and",
+              "        # Core lifecycle; its subprocess guard is not widened for Node."]
+    return (all(other.count(line)==1 for line in omitted) and all(atlas.count(line)==1 for line in comments)
+        and [line for line in atlas if line not in comments]==[line for line in other if line not in omitted])
+
 def main():
     p=argparse.ArgumentParser();p.add_argument('--library',type=Path,required=True)
     p.add_argument('--scratch',type=Path,required=True);p.add_argument('--label',required=True)
     a=p.parse_args();library=a.library.resolve();scratch=a.scratch.resolve()
     for name in ('gates.py','receipt_plugin.py','test_gates.py','test_observed_gates.py','test_provenance.py','test_evidence_scope.py','import_gate.py'):
         assert (ROOT/'tools/engineering'/name).read_bytes()==(library/'tools/engineering'/name).read_bytes(), 'governance mirror differs: '+name
-    for name in ('ci_home.py','namespace.sh','native_lookup.py','native_guard.py','pytest_worker.py','run_linux.py','export_evidence.py'):
+    for name in ('ci_home.py','namespace.sh','native_lookup.py','native_guard.py','pytest_worker.py','export_evidence.py'):
         assert (ROOT/'tools/startup04_ci'/name).read_bytes()==(library/'tools/startup04_ci'/name).read_bytes(), 'CI mirror differs: '+name
+    # The library retains its independent full native lane; Atlas uses the
+    # source-bound Contribution suite for G-04 and the isolated native lane for
+    # G-05. All other coordinator code must remain byte-for-byte identical.
+    atlas=(ROOT/'tools/startup04_ci/run_linux.py').read_text().splitlines()
+    other=(library/'tools/startup04_ci/run_linux.py').read_text().splitlines()
+    assert coordinator_mirrors(atlas,other), 'CI coordinator mirror differs outside reviewed Atlas split'
     from tools.fpa_startup_02.benchmark_support import fresh_leaf
     scratch=fresh_leaf(scratch,'startup04')
     assert a.label.replace('-','').isalnum()

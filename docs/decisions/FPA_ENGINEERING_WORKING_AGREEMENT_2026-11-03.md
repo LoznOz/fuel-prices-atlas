@@ -109,3 +109,18 @@ removal. Report useful outcomes, actual source/verification/distribution states,
 remaining risks and specific decisions concisely. No redundant reports or backup
 exercises without a demonstrated need. Maintainer amendments must be explicit,
 dated and justified.
+
+### Owner-approved execution principles — 16 December 2026
+
+Challenge whether work is necessary before optimising it; separate the behaviour
+being verified from setup, reuse applicable evidence and validated fixtures, and
+reassess the end-to-end delivery dependencies as work progresses. Verify the
+outcome the user consumes, not merely individual passing tests. Resolve routine
+defects within delegated authority, preserve requirements across interruptions,
+and carry authorised work through delivery rather than treating intermediate
+activity as completion. Preserve integrity, privacy, provider and release gates.
+
+If control returns before authorised work is complete, use the incomplete
+execution statement and cause classifications in AGENTS.md, record the evidence
+and subsequent cause in the existing engineering register, and reassess recurring
+interruptions. Ordinary correctable defects are not grounds for stopping.

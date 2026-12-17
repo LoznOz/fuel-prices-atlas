@@ -1,5 +1,5 @@
 /* One HA panel. Search preferences belong to this HA user/server and browser. Device fixes remain transient. */
-const FPA_FRONTEND_BUILD='v0.2.0b5';
+const FPA_FRONTEND_BUILD='v0.2.0b6.dev5';
 const FPA_STATION_TERM_REQUIRED='Enter a station name, address or suburb';
 class FpaFuelCheckReview extends HTMLElement {
  constructor(){super();this.attachShadow({mode:'open'});this.sequence=0;this.lookupSequence=0;this.locationSequence=0;this.userId=null;this.deviceFix=null;}
@@ -314,6 +314,12 @@ class FpaFuelCheckReview extends HTMLElement {
    throw Error(error?.status_code===409?'search_inputs_changed':'local_request_failed');
   }
  }
+ async initialCatalog(){
+  let timer;
+  try{return await Promise.race([this.api('catalog'),new Promise((_,reject)=>{
+   timer=setTimeout(()=>reject(Error('catalog_timeout')),30000);
+  })]);}finally{clearTimeout(timer);}
+ }
  async refreshSourceStatus(){
   if(!this.ready||this.statusBusy)return;
   const user=this.userId,server=this.server,generation=this.sequence;this.statusBusy=true;
@@ -403,7 +409,7 @@ class FpaFuelCheckReview extends HTMLElement {
   // A same-origin exit remains available if local settings cannot load.
   const fallback=this.homeAssistantExit(this.shadowRoot);
   try{
-   const catalog=await this.api('catalog');if(generation!==this.sequence)return;loading.remove();this.catalog=catalog;
+   const catalog=await this.initialCatalog();if(generation!==this.sequence)return;loading.remove();this.catalog=catalog;
    const main=this.el('main'),header=this.el('header','',main),image=this.el('img','',header);image.src='/fuel-prices-atlas-icon.png';image.alt='';image.width=64;image.height=64;
    const title=this.el('div','',header);title.className='product-identity';const line=this.el('div','',title);line.className='product-title';this.brandHeading=this.el('h1','Fuel Prices Atlas',line);const release=this.el('span','',line);release.className='release-meta';this.el('span','BETA',release).className='lifecycle-badge';
    const installed=typeof catalog.integration_version==='string'&&catalog.integration_version.trim()?catalog.integration_version:'Version unavailable';this.el('span',installed,release).className='header-version';
@@ -431,10 +437,12 @@ class FpaFuelCheckReview extends HTMLElement {
     if(!this.busy&&!this.editor.open&&!this.navDialog&&!this.navHandoff&&this.mode.value!=='archive'
        &&(this.section==='home'||this.section==='find'))this.search(false,{refresh:true});
    },60000);
-  }catch(error){if(generation===this.sequence){loading.textContent=error.message==='offline_source_unavailable'
+  }catch(error){if(generation===this.sequence){loading.textContent=error.message==='catalog_timeout'
+    ?'FPA settings are taking too long to respond. Reload this page after checking Home Assistant; no provider request was made.'
+    :error.message==='offline_source_unavailable'
     ?'Fuel search is unavailable. If only provider connections are configured, add the Fuel search setup in Settings → Devices & services. Provider Updates can stay off.'
     :'FPA settings could not load. Check integration setup and same-origin Home Assistant access.';
-   loading.setAttribute('role','alert');this.button('Retry local settings',this.shadowRoot,()=>{this.clear();this.initialize();});}}
+   loading.setAttribute('role','alert');if(error.message!=='catalog_timeout')this.button('Retry local settings',this.shadowRoot,()=>{this.clear();this.initialize();});}}
  }
  // Section history contains opaque client ownership and an index only. Search
  // controls, result data, focus and scroll positions stay in this element.

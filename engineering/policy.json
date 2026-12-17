@@ -39,25 +39,25 @@
   ],
   "native_evidence": {
     "linux-library": {
-      "file": "dev76-acceptance/linux-library.json",
-      "sha256": "6a560d87675e9b78f07d1d1abd93fa6daf3790afe2b2eedfdf6dcdeaed45e9b4"
+      "file": "candidate-3f041f8/native-library.json",
+      "sha256": "44968911b6acebd9042e570a656aee4e24ae05794fb6991c840239d233929c87"
     },
     "linux-posix": {
-      "file": "dev76-acceptance/linux-atlas.json",
-      "sha256": "3e085ca2304e01c484cfb548eeea72b43036a366e7a5f55b8fa2619dceb4f0e4"
+      "file": "candidate-3f041f8/native-atlas.json",
+      "sha256": "d9a2f446cc612381dcad6d77138728d56b6ae66733ac87c49e37711afb8bc1aa"
     },
     "linux-core": {
-      "file": "dev76-acceptance/linux-atlas.json",
-      "sha256": "3e085ca2304e01c484cfb548eeea72b43036a366e7a5f55b8fa2619dceb4f0e4"
+      "file": "candidate-3f041f8/native-atlas.json",
+      "sha256": "d9a2f446cc612381dcad6d77138728d56b6ae66733ac87c49e37711afb8bc1aa"
     }
   },
   "owner_decisions": {},
   "status": "Dev75 full local/native acceptance passed; exact-source G-01..G-06 must independently verify before packaging.",
   "component_notices": {},
   "expected_collections": {
-    "library": "2f3de5aac8468e90f5c71e56eb730c6656b40378ea6c6e6f8a5289836c74a818",
-    "atlas": "c878ea7ff75d3defb24da5009e54af29a0ffbd27cbfd737b55c98fbe0fc7f81a",
-    "native": "e15b774ed950f65413cfb508009b622a7726f2fcbf77bac4ebfe08a0cd9d4fe6"
+    "library": "facda61ba351f891c5879e5340b8f874e613e4ed5dae4c3731a14f163e467cf7",
+    "atlas": "80a56b201a782992950c13c3ff514ac6763b2c0184c38e59e6f8b3a3c5d544fa",
+    "native": "8400dfcebdf781e1463ecdda96bee0134eca70009e10ea18e90b7abc5129683d"
   },
   "expected_fixture_profiles": {
     "library": [
@@ -78,15 +78,15 @@
     "nsw_tas_fuel"
   ],
   "privacy_evidence": {
-    "file": "dev76-acceptance/privacy_evidence.json",
-    "sha256": "2b3032d7b808422aac99fe4b3d6b3e869eb9c2909cf565fc1b0451ba9ae251a0"
+    "file": "candidate-3f041f8/privacy-review.json",
+    "sha256": "0c70c1ec0ff7d9e82e826fcff3fed77c34795a2a1f494d1c9482066844d4cc0d"
   },
   "adversarial_evidence": {
-    "file": "dev76-acceptance/adversarial_evidence.json",
-    "sha256": "1069c550ef78b272631d78d9618780f4cfcb9c78537ccf20dd89e2cc088d9c57"
+    "file": "candidate-3f041f8/adversarial-review.json",
+    "sha256": "0e177814521a1a052d7ad0ee54a5bb3feeeb28cda816b9117d07c6f3906f505c"
   },
   "metadata_evidence": {
-    "file": "dev76-acceptance/metadata_evidence.json",
-    "sha256": "e3a2d8ba7365a8d94051492e393864011cc32ae96463a87de26a990b5c5d634b"
+    "file": "candidate-3f041f8/metadata-review.json",
+    "sha256": "5bf05046ae230ea93b43d250253deeb403cc208bc7226c6c03679a2d3fa2bc1c"
   }
 }

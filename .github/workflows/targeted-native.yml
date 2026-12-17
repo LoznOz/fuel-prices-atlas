@@ -2,6 +2,12 @@ name: Targeted native development
 on:
   workflow_dispatch:
     inputs:
+      scope:
+        description: Guarded native verification scope
+        required: true
+        type: choice
+        default: journey
+        options: [journey, acceptance]
       source_sha:
         description: Full SHA of the selected guarded development ref
         required: true
@@ -21,6 +27,7 @@ permissions:
 jobs:
   targeted:
     name: Development native journey
+    if: inputs.scope == 'journey'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -80,5 +87,52 @@ jobs:
         with:
           name: targeted-evidence-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/fpa-evidence.json
+          retention-days: 1
+          if-no-files-found: error
+  acceptance:
+    name: Isolated native acceptance
+    if: inputs.scope == 'acceptance'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Verify guarded source before checkout
+        env:
+          SOURCE: ${{ inputs.source_sha }}
+        run: |
+          python -I -B - <<'PY'
+          import os, re
+          get = os.environ.get
+          if not (get('GITHUB_REPOSITORY_ID') == '1481403530'
+                  and get('GITHUB_REF', '').startswith('refs/heads/codex/')
+                  and re.fullmatch(r'[0-9a-f]{40}', get('SOURCE', ''))
+                  and get('SOURCE') == get('GITHUB_SHA')):
+              raise SystemExit('Unapproved acceptance source')
+          PY
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify clean exact source
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.14.10'
+      - name: Prepare pinned dependencies before isolation
+        run: |
+          python -m pip install 'homeassistant==2026.11.3' 'tzdata==2026.5' 'pytest==9.1.1' 'pytest-asyncio==1.4.0'
+          python -I -B tools/startup04_ci/prepare_dependencies.py
+          python -m pip check
+      - name: Run full native acceptance without external network
+        run: |
+          sudo unshare --net --mount --propagation private /bin/sh tools/startup04_ci/namespace.sh "$(id -u)" "$(id -g)" "$(command -v python)" "$GITHUB_WORKSPACE" atlas "$RUNNER_TEMP/startup04-native"
+      - name: Export fixed-schema native and approved synthetic receipts
+        run: |
+          python -I -B tools/startup04_ci/export_evidence.py --source "$RUNNER_TEMP/startup04-native" --destination "$RUNNER_TEMP/startup04-reviewed" --commit "$GITHUB_SHA"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: acceptance-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/startup04-reviewed
           retention-days: 1
           if-no-files-found: error

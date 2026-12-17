@@ -3,6 +3,7 @@
 Only validated source-wide cache evidence is considered. Search requests, origins,
 fuel choices and radius never enter this module. Projection is memory-only.
 """
+from .routine_sequence import numbered_events,reversed_events,event_at
 from dataclasses import replace
 from datetime import datetime,timedelta
 from . import recovery_policy as m,provider_snapshots as s
@@ -52,7 +53,7 @@ def domains(host,p,now):
     return (m.Domain(p,health,coverage),)
 
 def response_status(state,requests,operation,reserved=None):
-    if reserved is None:reserved={i:e for i,e in enumerate(state['events'],1) if e['kind']=='reserve'}
+    if reserved is None:reserved={i:e for i,e in numbered_events(state) if e['kind']=='reserve'}
     statuses=[state['responses'][r] for r in requests if r in state['responses'] and
         reserved[r].get('endpoint_operation',reserved[r]['operation'])==operation]
     if statuses:return statuses[-1]
@@ -65,7 +66,7 @@ def attempts(state,p):
     result=[]
     # Index once for the whole projection, rather than replaying every event
     # once per completed cycle. Preserve reservation IDs and endpoint semantics.
-    reserved={i:e for i,e in enumerate(state['events'],1) if e['kind']=='reserve'}
+    reserved={i:e for i,e in numbered_events(state) if e['kind']=='reserve'}
     for cycle in state['cycles']:
         info=cycle.get('scheduling',{});op=cycle['operation']
         status=response_status(state,cycle['requests'],op,reserved)
@@ -104,7 +105,7 @@ def journal_facts(state,p,pol):
         if e['kind']=='response' and e.get('server_not_before'))) if v is not None],default=None)
     return dict(refs=refs,legacy=legacy,server=server,attempts=attempts(state,p))
 
-def decision(host,p,state,charges,ceiling,now,*,history=None,restoring=False):
+def decision(host,p,state,charges,ceiling,now,*,history=None,restoring=False,manual_inflight=None):
     options=host.options(p);pol=policy(p,options)
     history=journal_facts(state,p,pol) if history is None else history
     active=[at for _,at in charges if now-WINDOW<at<=now]
@@ -115,6 +116,8 @@ def decision(host,p,state,charges,ceiling,now,*,history=None,restoring=False):
     store=host.stores.get('VIC') if p=='VIC' and hasattr(host,'stores') else None
     replay=getattr(store,'local_replay',None)
     expired_validation=getattr(store,'expired_validation',None)
+    if expired_validation and 'superseded_at' in expired_validation:
+        expired_validation=None
     valid_clock=not expired_validation or datetime.fromisoformat(expired_validation['verified_at'])<=now
     expired_through=datetime.fromisoformat(expired_validation['resolved_through']) if expired_validation and valid_clock else None
     validated_cycle=next((cycle for cycle in state['cycles']
@@ -127,13 +130,22 @@ def decision(host,p,state,charges,ceiling,now,*,history=None,restoring=False):
         local_publication=m.LocalPublication(datetime.fromisoformat(envelope['finished']),
                                              datetime.fromisoformat(replay['resolved_through']))
     local_backoff=datetime.fromisoformat(latest['next_due']) if latest and latest['outcome']!='success' else None
+    from . import manual_recovery as manual
+    grant=manual.inspect(state,p)
+    authorised=(grant['grant'] is not None and
+        (grant['reservation'] is None or grant['grant']==manual_inflight) and manual.eligible(state,p,grant['reviewed_validation'],grant['reviewed_authentication'],grant['reviewed_processing']))
     facts=m.Facts(domains(host,p,now),history['attempts'],history['refs'],enabled=options['enabled'],
         consent=(host.enabled(p,restoring=True) if restoring else host.enabled(p)) if options['enabled'] else True,pending=bool(state['pending']),
         authentication_hold=bool(state['hold']),clock_trusted=valid_clock and not any(at>now for _,at in charges),
         budget=m.Budget(max(0,ceiling-len(active)),min((at+WINDOW for at in active),default=None)),
         verified_price_cost=cost,legacy_unattributed_not_before=history['legacy'],provider_not_before=history['server'],
         local_failed_next_due=local_backoff,local_publication=local_publication,expired_validation_through=expired_through,
-        preserve_recovery_budget=preserve_budget)
+        preserve_recovery_budget=preserve_budget,manual_authorized=authorised,
+        manual_validation_reviewed=bool(authorised and (grant['reviewed_validation'] or grant['reviewed_processing'])),
+        manual_authentication_reviewed=bool(authorised and grant['reviewed_authentication']),
+        manual_processing_reviewed=bool(authorised and grant['reviewed_processing']),
+        manual_not_before=((grant['previous_manual'] if manual_inflight else grant['last_manual'])+manual.COOLDOWN
+            if authorised and (grant['previous_manual'] if manual_inflight else grant['last_manual']) else None))
     # Seed reservations remain accounting and operation floors even when older
     # test grants have no finish events. They do not become publication evidence.
     result=m.evaluate(pol,facts,now)
@@ -197,7 +209,7 @@ def evidence(host,p,decision,op,outcome,at,retry_after,value,document,processing
         m.Outcome.HTTP if status is not None and status!=200 else
         m.Outcome.INTERNAL if processing and processing.get('reason_code')=='vic_internal_validation_failure' else
         m.Outcome.TRANSPORT if p in ('VIC','QLD') and (processing or {}).get('lifecycle_outcome') in
-            ('transport_failure','incomplete_body','unknown_outcome','cancelled','interrupted_before_handoff') else
+            ('transport_failure','response_rejected','incomplete_body','unknown_outcome','cancelled','interrupted_before_handoff') else
         m.Outcome.VALIDATION if status==200 else m.Outcome.TRANSPORT)
     purpose=decision.mode if decision and decision.mode else 'normal'
     used=(decision.attempts_used if decision else 0)+int(purpose=='recovery' and kind not in (m.Outcome.PUBLISHED,m.Outcome.REFERENCE))
@@ -220,12 +232,63 @@ def evidence(host,p,decision,op,outcome,at,retry_after,value,document,processing
 def public(host,p,result,now):
     value=result.public();label=LABELS.get(p,p)
     value['evaluated_at']=now.isoformat()
+    if p in ('NSW','QLD','VIC') and p in host.cached_states:
+        from . import manual_recovery as manual
+        state=host.cached_states[p];marker=manual.latest(state)
+        observation=getattr(host,'manual_recovery_observations',{}).get(p)
+        if observation is not None:value['last_recovery_authorisation_observation']=observation.copy()
+        if result.state in ('retry_limit_reached','repeated_validation_failure','deterministic_validation_review','authentication_failure','processing_review_required'):
+            reason=manual.ineligibility(state,p)
+            reviewed=manual.validation_requests(state,p)
+            auth=manual.authentication_requests(state,p)
+            processing=manual.processing_requests(state,p)
+            value['manual_recovery_eligibility']={'eligible':reason is None,'reason':reason,
+                'validation_review_available':bool(reviewed) and manual.ineligibility(state,p,reviewed) is None,
+                'authentication_review_available':bool(auth) and manual.ineligibility(state,p,(),auth) is None,
+                'combined_review_available':bool(auth and reviewed) and manual.ineligibility(state,p,reviewed,auth) is None,
+                'review_categories':([name for name,ids in (('validation',reviewed),('authentication',auth),('processing',processing)) if ids]
+                    if (reviewed or auth or processing) and manual.ineligibility(state,p,reviewed,auth,processing) is None else [])}
+        if marker['grant'] is not None:
+            request=marker['reservation']
+            completed=next((c for c in reversed(state['cycles']) if request in c['requests']),None) if request else None
+            current=manual.inspect(state,p)
+            superseded=request is None and current['grant']!=marker['grant']
+            reservation=event_at(state,request) if request is not None else None
+            response=(state['responses'].get(request) if completed and reservation and
+                reservation.get('endpoint_operation',reservation['operation'])==completed['operation'] else None)
+            value['manual_recovery']={'authorisation_id':marker['grant'],'episode':marker['episode'],
+                'previous_state':marker['previous_state'],
+                'authorised_at':marker['recorded_at'],'request_id':request,'state':('superseded' if superseded else 'completed' if completed else 'reserved' if request else 'authorised'),
+                'outcome':('superseded_by_publication' if superseded else
+                    'unknown_outcome' if completed and completed.get('outcome')=='operator_reviewed_unknown_outcome_charges_retained' else
+                    completed.get('scheduling',{}).get('acquisition_outcome') if completed else None),
+                'http_status':response,
+                'scheduler_state':result.state,'scheduler_action':result.action,
+                'next_operation':result.operation,'next_permitted_attempt':value['next_permitted_attempt'],
+                'restriction':result.explanation}
+            if current['last_manual'] is not None:
+                value['manual_recovery']['next_review_after']=(current['last_manual']+manual.COOLDOWN).isoformat()
     if p in ('VIC','QLD'):
-        cycles=host.cached_states[p]['cycles']
-        terminal=(cycles[-1].get('processing_diagnostic') or {}).get('lifecycle_outcome') if cycles else None
+        state=host.cached_states[p];cycles=state['cycles']
+        latest=cycles[-1] if cycles else None
+        if p=='QLD':
+            request=next((i for i,event in reversed_events(state) if event['kind']=='reserve'),None)
+            latest=next((cycle for cycle in reversed(cycles) if request in cycle['requests']),None) if request is not None else None
+        terminal=(latest.get('processing_diagnostic') or {}).get('lifecycle_outcome') if latest else None
         value['last_lifecycle_outcome']=terminal
-        if terminal in ('cancelled','incomplete_body','unknown_outcome','interrupted_before_handoff'):
+        if terminal in ('cancelled','response_rejected','incomplete_body','unknown_outcome','interrupted_before_handoff'):
             value['acquisition_outcome']=terminal
+        # Older QLD records inferred validation failure from HTTP 200 alone.
+        # Correct the display without changing persisted accounting or retry policy.
+        if (p=='QLD' and latest and latest.get('outcome')=='processing_or_transport_failure'
+                and not latest.get('processing_diagnostic')
+                and latest.get('scheduling',{}).get('acquisition_outcome')=='failed_validation'
+                and value.get('acquisition_outcome')=='failed_validation'
+                and any(host.cached_states[p]['responses'].get(request)==200
+                        for request in latest.get('requests',()))):
+            value['acquisition_outcome']='unknown_outcome'
+            if value.get('state')=='failed_validation':value['state']='outcome_unconfirmed'
+            value['explanation']='The recorded HTTP response does not establish why processing failed; recovery controls remain in effect.'
     if p=='VIC' and getattr(host,'vic_publication_pending',False) and result.state!='integrity_review_required':
         message=label+' is restoring the committed cache locally before another request.'
     elif host.refreshing.get(p):message=label+' automatic recovery is in progress.'
@@ -236,7 +299,8 @@ def public(host,p,result,now):
         seconds=max(0,(result.permitted_at-now).total_seconds())
         minutes=max(1,int((seconds+59)//60))
         interval=('1 minute' if minutes==1 else str(minutes)+' minutes')
-        message=label+' prices temporarily unavailable. Automatic recovery attempt '+('is due.' if seconds==0 else 'scheduled in '+interval+'.')
+        manual_pending=value.get('manual_recovery',{}).get('state')=='authorised'
+        message=label+' prices temporarily unavailable. '+('Your authorised' if manual_pending else 'Automatic')+' recovery attempt '+('is due.' if seconds==0 else 'scheduled in '+interval+'.')
     elif result.affected_members:message=label+' recovery paused; '+result.explanation
     else:
         restored=any(c.get('scheduling',{}).get('purpose')=='recovery' and c.get('scheduling',{}).get('published_members')

@@ -1,4 +1,5 @@
 """VIC routine phase evidence. The original accounting journal stays authoritative."""
+from .routine_sequence import numbered_events, reversed_events
 
 import logging
 from collections import Counter
@@ -202,16 +203,17 @@ class Trace:
 
 def public(store, state):
     """Report only the latest reservation and its correlated durable phases."""
-    request_id = next((i for i in range(len(state["events"]), 0, -1)
-                       if state["events"][i-1]["kind"] == "reserve"), None)
-    if request_id is None:
+    latest = next(((i,event) for i,event in reversed_events(state) if event["kind"] == "reserve"), None)
+    if latest is None:
         return None
-    reserve = state["events"][request_id-1]
+    request_id, reserve = latest
     result = {
         "request_id": request_id, "correlation_id": f"vic-{request_id:09d}",
         "operation": reserve["operation"], "reserved_at": reserve["at"],
     }
-    for event in state["events"][request_id:]:
+    for sequence, event in numbered_events(state):
+        if sequence <= request_id:
+            continue
         if event.get("request") == request_id and event["kind"] in ("handoff", "response"):
             result[event["kind"] + "_at"] = event["at"]
             if event["kind"] == "response":

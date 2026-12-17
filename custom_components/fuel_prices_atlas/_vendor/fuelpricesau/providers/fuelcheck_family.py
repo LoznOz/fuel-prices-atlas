@@ -171,17 +171,26 @@ class NativeSession:
             budget=self.ledger.budget;now=utc(self.clock())
             if not self.enabled or not utc(budget.period_start)<=now<utc(budget.period_end):
                 raise FamilyError('acquisition_not_authorized')
-        client.claim_full_transport(reserve)
+        from .. import network_budget
+        LocalError=_native_module('client').NSWFuelApiClientLocalProcessingError
+        async def bounded(function,*args):
+            try:return await network_budget.local_thread(function,*args)
+            except network_budget.LocalOperationTimeout:
+                raise LocalError('local operation timed out') from None
+        client.claim_full_transport(reserve,executor=bounded,processing_executor=bounded)
     async def full(self,selector):
         from .._native_client import module as _native_module
         NSWFuelApiClientAuthError=_native_module('client').NSWFuelApiClientAuthError
+        NSWFuelApiClientLocalProcessingError=_native_module('client').NSWFuelApiClientLocalProcessingError
         if not self.enabled:raise FamilyError('acquisition_not_authorized')
         if selector not in DOMAINS:raise FamilyError('unsupported_selector')
         async with self._lock:
             if not self.enabled:raise FamilyError('acquisition_not_authorized')
             started=utc(self.clock());begin=self.mono()
             try:
-                document=await self.client.async_full_document(selector)
+                from .. import network_budget
+                async with network_budget.acquisition(30):
+                    document=await self.client.async_full_document(selector)
                 finished=utc(self.clock())
                 if finished<started or self.mono()<begin:raise FamilyError('acquisition_clock_anomaly')
                 raw=document.raw_text.encode('utf-8')
@@ -192,6 +201,9 @@ class NativeSession:
             except NSWFuelApiClientAuthError:
                 self.enabled=False;self.pause_reason='invalid_auth'
                 raise FamilyError('invalid_auth') from None
+            except NSWFuelApiClientLocalProcessingError:
+                self.enabled=False;self.pause_reason='local_operation_timeout'
+                raise FamilyError('local_operation_timeout') from None
             except Exception:
                 self.enabled=False;self.pause_reason='acquisition_failure'
                 raise FamilyError('native_full_acquisition_failed') from None

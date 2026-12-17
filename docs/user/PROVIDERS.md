@@ -98,7 +98,7 @@ Source: **FuelWatch, Government of Western Australia**. [FuelWatch](https://www.
 Personal-use correspondence does not establish blanket public redistribution,
 extended retention or derived-history rights. Each installation must establish its
 applicable source authority. Saving the private acknowledgement does not enable
-Routine updates. The FPA-BETA-01 owner decision permits eligible WA prices in the two locally
+Routine updates. Eligible WA prices can be used in the two locally
 calculated combined extrema and their normal HA measurement history, under the
 same personal non-commercial use applied to on-screen comparisons. This bounded
 exception does not authorise dataset archives, separate observed WA history,

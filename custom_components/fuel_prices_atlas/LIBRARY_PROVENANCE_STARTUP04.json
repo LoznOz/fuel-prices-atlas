@@ -1,7 +1,7 @@
 {
   "schema": "fpa.startup04.library-provenance.v2",
   "source_repository": "LoznOz/fuel-prices-atlas-lib",
-  "runtime_commit": "db55e8956d8a389c1331999c07e720eab5733a70",
+  "runtime_commit": "137afe7fa6263358dc8567f72bd40ce25876f64d",
   "metadata_version": "0.0.0",
   "direction": "library_to_atlas",
   "functional_evidence": [
@@ -206,6 +206,10 @@
       "sha256": "5edc3d8458996ddf9cf24b2c0b0f1e3b83429be52c05592b5577c193756546d9"
     },
     {
+      "path": "network_budget.py",
+      "sha256": "479e2d4f1ff4a0c340abf010d71cc681b21594035498fdd483099e6c5f7f397d"
+    },
+    {
       "path": "observability.py",
       "sha256": "b67e6ac5375f236b217fc45c3c51bf9dff50579d6dfbb87c5d8f6b929741351d"
     },
@@ -251,7 +255,7 @@
     },
     {
       "path": "provider_transport.py",
-      "sha256": "8bf6c0bf53e3181bc4c9ca0a4e998eff72996ca8c83faa4257f94e77dc1f4ce7"
+      "sha256": "0020508bd4d0981a99b8971c5fa780ccad6210043cfd1224ced1a33359ef0cbb"
     },
     {
       "path": "providers/__init__.py",
@@ -267,7 +271,7 @@
     },
     {
       "path": "providers/fuelcheck_family.py",
-      "sha256": "8d09639647e2e5932b7fa92d4edb0315cc4ff072d4dac6c78b9168e6ea893922"
+      "sha256": "347e8dcc410da906a094c0e19003b68155c47ebbc83fa6483516d61209c9e9ab"
     },
     {
       "path": "providers/fuelcheck_lifecycle.py",
@@ -350,7 +354,7 @@
     "nsw_tas_fuel": {
       "files": {
         "__init__.py": "3128862ad1d903e31f1a3188f710014f683c46e6a1c76a96b808baf4684bfa05",
-        "client.py": "76a4a60fd42933c0048763722435317e40a4a0628d7787ed021252a9d23bc97c",
+        "client.py": "291b56f71b7a6e25ebbaa555f2bcdf38e318300c4dc1454d920a1b7993df2aea",
         "const.py": "b9fa22f7697283885e4e29ada6a60f07017b89b0bdb763b353034a88f741dae5",
         "diagnostics.py": "586c682fcfb125098af5319def86b7cf8dcdfce92fb8cd5ffec8611f9b882ac9",
         "dto.py": "4740f669bfee94f823d2ef69d673df4e24fc8ece1bdcd3eeaecfe16ab4313544",
@@ -359,7 +363,7 @@
         "native_batch.py": "c1ffd95f4ec397437f2544e887c173eaf9f224af267f90445ddb40480a8721cb"
       },
       "ownership": "co-distributed from the same authoritative standalone repository",
-      "client_runtime_bytes_changed": false,
+      "client_runtime_bytes_changed": true,
       "licence": "MIT; complete original notice retained"
     }
   },

@@ -115,8 +115,9 @@ def main():
         child('library','pytest_worker.py',root,'library',out)
         facts.append(verified_suite(root,'library',out))
     else:
-        child('atlas','pytest_worker.py',root,'atlas',out)
-        facts.append(verified_suite(root,'atlas',out))
+        # The complete Atlas suite, including its real Node checks, is recorded
+        # by Contribution. This namespace remains dedicated to native cases and
+        # Core lifecycle; its subprocess guard is not widened for Node.
         child('native','pytest_worker.py',root,'native',out)
         facts.append(verified_suite(root,'native',out))
         child('prepare','prepare_core.py','--root',root,'--home',home)

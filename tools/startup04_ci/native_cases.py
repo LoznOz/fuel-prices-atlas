@@ -10,6 +10,10 @@ import uuid
 import pytest
 from custom_components.fuel_prices_atlas._private_posix import Directory,StorageError
 from custom_components.fuel_prices_atlas import routine_storage as routine
+from tools.fpa_startup_02.test_ed32_native import (
+    test_native_v2_keeps_bounded_generations_and_restores_exact_accounting,
+    test_post_ready_maintenance_uses_native_ha_executor,
+)
 
 @pytest.fixture
 def case():
