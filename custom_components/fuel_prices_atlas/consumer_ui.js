@@ -73,6 +73,13 @@ function fpaInstallConsumerUx(Panel){Object.assign(Panel.prototype,{
  closePlaceEditor(restore=true){
   const editor=this.placeEditor;if(!editor)return;
   if(restore&&editor.busy)return;
+  if(restore&&editor.unconfirmed&&editor.dirty?.()){
+   if(editor.leavePrompt)return;
+   const prompt=editor.leavePrompt=this.el('section','',editor.dialog);prompt.className='unsaved-changes';prompt.setAttribute('role','group');prompt.setAttribute('aria-label','Unconfirmed changes');
+   this.el('p','The saved outcome is unknown. Close and review the saved state before trying again. Unsaved input in this dialog will be lost.',prompt);
+   this.button('Close and review',prompt,()=>{const trigger=editor.trigger;this.closePlaceEditor(false);if(trigger?.isConnected)trigger.focus();});
+   const keep=this.button('Continue editing',prompt,()=>{prompt.remove();editor.leavePrompt=null;editor.dialog.querySelector('input,select,button')?.focus();});keep.focus();return;
+  }
   if(restore&&editor.dirty?.()){
    if(editor.leavePrompt)return;
    const prompt=editor.leavePrompt=this.el('section','',editor.dialog);prompt.className='unsaved-changes';prompt.setAttribute('role','group');prompt.setAttribute('aria-label','Unsaved changes');
@@ -129,7 +136,7 @@ function fpaInstallConsumerUx(Panel){Object.assign(Panel.prototype,{
    if(input&&!input.value.trim()){editor.message.textContent='Place NOT saved — please enter a place name before saving.';editor.message.className='error';input.setAttribute('aria-invalid','true');input.focus();return;}
    editor.busy=true;save.disabled=true;
    try{await this._hass.callWS({type:'config_entries/subentries/'+(input?'update':'delete'),entry_id:editor.owner,subentry_id:editor.subentry,...(input?{title:input.value.trim()}: {})});if(!this.currentEditor(editor))return;this.closePlaceEditor(false);await this.refreshLocations();this.locationsStatus.textContent=input?'Place renamed.':'Place deleted.';if(this.savedPlacesManagerStatus?.isConnected)this.savedPlacesManagerStatus.textContent=this.locationsStatus.textContent;}
-   catch{if(this.currentEditor(editor)){editor.message.textContent='The change could not be confirmed. Reopen Settings and refresh places before trying again.';editor.busy=false;}}
+   catch{if(this.currentEditor(editor)){editor.unconfirmed=true;editor.message.textContent='The change could not be confirmed. Reopen Settings and refresh places before trying again.';editor.busy=false;}}
   });if(input){editor.dirty=()=>input.value.trim()!==editor.point.label.trim();editor.save=()=>save.click();}input?.focus();
  },
  async submitPlaceStep(editor,value){
@@ -137,10 +144,10 @@ function fpaInstallConsumerUx(Panel){Object.assign(Panel.prototype,{
   for(const b of editor.body.querySelectorAll('button'))b.disabled=true;
   try{const result=await this._hass.callApi('POST',editor.endpoint+'/'+editor.flow.flow_id,value);if(!this.currentEditor(editor))return;editor.flow=result;this.renderPlaceFlow(editor);}
   catch{if(this.currentEditor(editor)){
+   editor.unconfirmed=true;if(editor.back)editor.back.disabled=true;
    editor.message.textContent=editor.action==='provider'
     ?'FPA could not verify the change. Reopen Manage updates to check the saved settings before retrying.'
-    :'The change could not be confirmed. Refresh places before trying again.';
-   for(const b of editor.body.querySelectorAll('button'))b.disabled=false;
+    :'The change could not be confirmed. Reopen Settings and refresh places before trying again.';
   }}
   finally{editor.busy=false;}
  },

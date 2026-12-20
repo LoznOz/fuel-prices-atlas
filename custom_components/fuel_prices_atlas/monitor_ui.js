@@ -87,9 +87,10 @@ function fpaInstallMonitorUx(Panel){
     const response=await this._hass.callApi('POST','fuel_prices_atlas/request_safety',{operation:'storage_statistics'});
     if(!parent.isConnected||user!==this.userId||server!==this.server||!this._hass?.user?.is_admin)return;
     const data=response?.storage_statistics;if(!data||!Array.isArray(data.providers)||!data.measured_at)throw Error('measurement unavailable');
-    output.replaceChildren();status.textContent='Measured '+this.presentation().instant(data.measured_at)+'.';
+    output.replaceChildren();
     const inventory=data.inventory;
-    if(!inventory||!Array.isArray(inventory.categories)||!['complete','partial'].includes(inventory.coverage))throw Error('inventory unavailable');
+    if(!inventory||!inventory.measured_at||!Array.isArray(inventory.categories)||!['complete','partial'].includes(inventory.coverage))throw Error('inventory unavailable');
+    status.textContent='Measured '+this.presentation().instant(inventory.measured_at)+'.';
     const number=value=>Number.isSafeInteger(value)&&value>=0?new Intl.NumberFormat(this.presentation().locale).format(value):'unavailable';
     const size=value=>{
      if(!Number.isSafeInteger(value)||value<0)return 'unavailable';
@@ -97,11 +98,12 @@ function fpaInstallMonitorUx(Panel){
      while(scaled>=1000&&unit<units.length-1){scaled/=1000;unit++;}
      return unit?new Intl.NumberFormat(this.presentation().locale,{maximumFractionDigits:2}).format(scaled)+' '+units[unit]+' ('+number(value)+' bytes)':number(value)+' bytes';
     };
-    this.el('p',(inventory.coverage==='partial'?'Partial measurement, not a total: ':'FPA data in known storage locations: ')+number(inventory.files)+' files; '+size(inventory.logical_bytes)+' logical; '+size(inventory.allocated_bytes)+' allocated.',output);
+    this.el('p',(inventory.coverage==='partial'?'Partial measurement, not a total: ':'Complete scan of known FPA storage locations: ')+number(inventory.files)+' files; '+size(inventory.logical_bytes)+' logical; '+size(inventory.allocated_bytes)+' allocated.',output);
     this.el('p','Measurement finished '+this.presentation().instant(inventory.measured_at)+'. Files can change during measurement; this is not a snapshot. Shared HA configuration, Recorder, backups, integration code, browser data and unknown locations are excluded.',output);
     if(inventory.coverage==='partial')this.el('p','Incomplete because: '+(inventory.issues||[]).join(', ')+'.',output);
     for(const category of inventory.categories)this.el('p',category.category+': '+number(category.files)+' files; '+size(category.logical_bytes)+' logical; '+size(category.allocated_bytes)+' allocated.',output);
-    if(!data.providers.length)this.el('p','No loaded routine provider stores were measured.',output);
+    this.el('p','Loaded-provider top-level observations below overlap the inventory and should not be added to it. Scopes and measurement times may differ.',output);
+    if(!data.providers.length)this.el('p','No loaded routine provider stores were sampled.',output);
     for(const row of data.providers){
      if(!['complete','partial','unavailable','not_measured'].includes(row.coverage))throw Error('invalid coverage');
      const label=row.provider==='NSW'?'NSW / ACT / TAS (shared)':row.provider;

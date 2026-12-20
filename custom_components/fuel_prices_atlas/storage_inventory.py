@@ -49,6 +49,7 @@ class Inventory:
                 raise
             self._push(fd, None)
         except OSError:
+            self.root_device = None
             self.issues.add('storage unavailable')
 
     def _push(self, fd, category):
@@ -154,9 +155,10 @@ class Inventory:
 
     def result(self):
         rows = [{'category': name, **row} for name, row in sorted(self.rows.items())]
+        available = self.root_device is not None
         return {'started_at': self.started_at, 'measured_at': datetime.now(UTC).isoformat(),
                 'coverage': 'complete' if self.complete else 'partial', 'issues': sorted(self.issues),
-                'categories': rows, 'files': sum(row['files'] for row in rows),
-                'logical_bytes': sum(row['logical_bytes'] for row in rows),
+                'categories': rows, 'files': sum(row['files'] for row in rows) if available else None,
+                'logical_bytes': sum(row['logical_bytes'] for row in rows) if available else None,
                 'allocated_bytes': (sum(row['allocated_bytes'] for row in rows)
-                                    if all(row['allocated_bytes'] is not None for row in rows) else None)}
+                                    if available and all(row['allocated_bytes'] is not None for row in rows) else None)}

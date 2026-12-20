@@ -513,8 +513,12 @@ function fpaInstallAtlasUx(Panel){
    period?.state==='no_eligible_saved_prices'?'No eligible saved prices for tomorrow in this search.':'';
  },
  fuelWatchPublicationNotice(date){
-  const when=FpaDateTime.instant(date.toISOString(),{...this.presentation(),time_zone:'Australia/Perth'});
-  return 'Tomorrow’s WA prices are expected to be issued after '+when+' Perth time.';
+  const settings=this.presentation(),raw=date.toISOString();
+  const perth=FpaDateTime.instant(raw,{...settings,time_zone:'Australia/Perth'});
+  const local=FpaDateTime.instant(raw,settings);
+  if(!settings.time_zone||settings.time_zone==='Australia/Perth')
+   return 'Tomorrow’s WA prices are expected to be issued after '+perth+' Perth time.';
+  return 'Tomorrow’s WA prices are expected to be issued after '+local+' in your time zone ('+perth+' Perth time).';
  },
  renderOverview(){
   if(!this.overview)return;

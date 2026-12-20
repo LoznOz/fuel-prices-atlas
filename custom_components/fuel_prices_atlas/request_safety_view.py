@@ -1,4 +1,5 @@
 """Admin-only request-limit settings, using existing native configuration entries."""
+import asyncio
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 from .const import DOMAIN
@@ -40,6 +41,7 @@ class RequestSafety(HomeAssistantView):
                 result=await hass.async_add_executor_job(host.request_safety_snapshot)
             elif body=={'operation':'storage_statistics'}:
                 from .storage_statistics import measure
+                from .storage_inventory import Inventory
                 async with host.lock:
                     if hass.data.get(KEY) is not host or not host.running:raise ValueError('storage_statistics_unavailable')
                     result=await host.drained_io(measure,dict(host.stores))
@@ -49,6 +51,25 @@ class RequestSafety(HomeAssistantView):
                     for row in result['providers']:
                         saved=reviews.get(row['provider']);store=host.stores.get(row['provider'])
                         if saved and store is not None and saved[0] is store:row['last_marker_review']=dict(saved[1])
+                # The inventory owns its own pinned descriptors, so no HA host
+                # lock is held across its incremental read-only scan.
+                if getattr(host,'_storage_inventory_active',False):
+                    raise ValueError('storage_statistics_busy')
+                inventory=Inventory(hass.config.path('.storage'))
+                host._storage_inventory_active=True
+                try:
+                    while not await host.drained_io(inventory.step):
+                        if hass.data.get(KEY) is not host or not host.running or not user.is_active or not user.is_admin:
+                            raise ValueError('storage_statistics_unavailable')
+                        await asyncio.sleep(0)
+                    if hass.data.get(KEY) is not host or not host.running or not user.is_active or not user.is_admin:
+                        raise ValueError('storage_statistics_unavailable')
+                    result['inventory']=inventory.result()
+                finally:
+                    try:
+                        await host.drained_io(inventory.close)
+                    finally:
+                        host._storage_inventory_active=False
                 return web.json_response({'storage_statistics':result},headers=HEADERS)
             elif body=={'operation':'storage_inventory'}:
                 async with host.lock:

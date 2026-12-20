@@ -429,6 +429,14 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     await page.goto(origin+'/fuel-prices-atlas');
     const panel=page.locator('fuel-prices-atlas');
     await panel.waitFor();
+    // HA can retain its phone navigation drawer across a direct route change.
+    // Dismiss the modal backdrop as a user would before using the panel; do not
+    // force clicks through it. Desktop's expanded non-modal sidebar stays open.
+    const drawer=page.locator('home-assistant-main[modal][expanded]');
+    if(await drawer.count()){
+     await page.mouse.click(width-8,height-8);
+     await waitFor(async()=>!await drawer.count(),'HA phone navigation drawer closed');
+    }
     await panel.locator('a[href="#fpa-stats"]').click();
     await waitFor(()=>panel.evaluate(element=>element.monitorData?.favourites?.some(item=>item.name==='Synthetic station')
      && element.monitorData?.monitors?.some(item=>item.id==='home-default' && item.radius===36)
