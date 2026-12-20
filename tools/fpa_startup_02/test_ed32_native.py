@@ -225,7 +225,7 @@ def test_native_large_protected_queue_reports_whole_pass(record_property):
         try:
             store.activate_checkpoint();store.authorise_body_retirement()
             count=routine_storage.RETIRE_BATCH_LIMIT
-            roots=[f'{i:064x}' for i in range(100000+count)]
+            roots=[f'{i:064x}' for i in range(245000+count)]
             for root in roots[:count]:store.io.write_once('body-'+root+'.bin',b'x'*1024)
             handle=store._open_journal()
             try:
@@ -234,6 +234,8 @@ def test_native_large_protected_queue_reports_whole_pass(record_property):
                 state['legacy_body_roots']=roots[count:]
                 state['retirement']={'queue':roots.copy(),'protected':[],'identity':[]}
                 handle.checkpoint(CheckpointAnchor(head['tip'],head['digest']),store._checkpoint_projection(state),previous=head)
+                checkpoint_bytes=(store._journal_path()/('checkpoint-%d.json'%handle._read_head()['slot'])).stat().st_size
+                assert 30*1024*1024<=checkpoint_bytes<=32*1024*1024
             finally:handle.close()
 
             async def measure():
@@ -260,7 +262,7 @@ def test_native_large_protected_queue_reports_whole_pass(record_property):
                     elapsed=(time.perf_counter()-started)*1000
                     lock_wait_ms=await competitor
                     _,peak=tracemalloc.get_traced_memory()
-                    return dict(protected_roots=100000,unlinked=count,elapsed_ms=elapsed,
+                    return dict(protected_roots=245000,checkpoint_bytes=checkpoint_bytes,unlinked=count,elapsed_ms=elapsed,
                                 max_loop_delay_ms=max(lags,default=0),lock_wait_ms=lock_wait_ms,
                                 python_peak_bytes=peak)
                 finally:
@@ -271,7 +273,7 @@ def test_native_large_protected_queue_reports_whole_pass(record_property):
             state=store.state()
             assert state['legacy_body_roots']==roots[count:]
             assert state['retirement']['queue']==roots[count:]
-            record_property('fpa_storage_large_queue_v1',json.dumps(result,allow_nan=False,separators=(',',':')))
+            record_property('fpa_storage_large_queue_v2',json.dumps(result,allow_nan=False,separators=(',',':')))
         finally:store.close()
 
 

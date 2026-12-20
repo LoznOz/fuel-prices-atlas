@@ -200,12 +200,12 @@ def test_storage_batch_receipt_exports_only_validated_synthetic_numbers(tmp_path
 
 def test_large_queue_receipt_allows_only_fixed_synthetic_measurements(tmp_path):
     import xml.etree.ElementTree as ET
-    row=dict(protected_roots=100000,unlinked=32,elapsed_ms=123.0,
+    row=dict(protected_roots=245000,checkpoint_bytes=32830468,unlinked=32,elapsed_ms=123.0,
              max_loop_delay_ms=4.0,lock_wait_ms=100.0,python_peak_bytes=1000000)
     suite=ET.Element('testsuite')
     case=ET.SubElement(suite,'testcase',name='test_native_large_protected_queue_reports_whole_pass')
     properties=ET.SubElement(case,'properties')
-    ET.SubElement(properties,'property',name='fpa_storage_large_queue_v1',value=json.dumps(row))
+    ET.SubElement(properties,'property',name='fpa_storage_large_queue_v2',value=json.dumps(row))
     xml=tmp_path/'native.xml';ET.ElementTree(suite).write(xml,encoding='utf-8')
     coordinator=module('run_linux');assert coordinator.storage_large_queue_facts(xml)==row
     exporter=module('export_evidence')
@@ -217,13 +217,13 @@ def test_large_queue_receipt_allows_only_fixed_synthetic_measurements(tmp_path):
     exported=exporter.export(source,tmp_path/'safe-large','a'*40)
     assert exported['storage_large_queue_measurement']==row
     assert 'SECRET' not in (tmp_path/'safe-large'/'review.json').read_text()
-    for bad in (dict(row,private='secret'),dict(row,protected_roots=1),
+    for bad in (dict(row,private='secret'),dict(row,protected_roots=1),dict(row,checkpoint_bytes=100),
                 dict(row,unlinked=33),dict(row,elapsed_ms=float('nan')),dict(row,lock_wait_ms=float('nan')),
                 dict(row,python_peak_bytes=-1)):
         with pytest.raises(AssertionError):exporter.storage_large_queue(bad)
     properties.clear();ET.ElementTree(suite).write(xml,encoding='utf-8')
     with pytest.raises(AssertionError):coordinator.storage_large_queue_facts(xml)
-    for _ in range(2):ET.SubElement(properties,'property',name='fpa_storage_large_queue_v1',value=json.dumps(row))
+    for _ in range(2):ET.SubElement(properties,'property',name='fpa_storage_large_queue_v2',value=json.dumps(row))
     ET.ElementTree(suite).write(xml,encoding='utf-8')
     with pytest.raises(AssertionError):coordinator.storage_large_queue_facts(xml)
 

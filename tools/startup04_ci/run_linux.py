@@ -37,7 +37,7 @@ def storage_large_queue_facts(path):
     for case in ET.parse(path).getroot().iter('testcase'):
         if case.get('name')=='test_native_large_protected_queue_reports_whole_pass':
             matches.extend(p.get('value') for p in case.findall('./properties/property')
-                           if p.get('name')=='fpa_storage_large_queue_v1')
+                           if p.get('name')=='fpa_storage_large_queue_v2')
     assert len(matches)==1
     return storage_large_queue(json.loads(matches[0]))
 

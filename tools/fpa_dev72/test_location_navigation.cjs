@@ -14,6 +14,18 @@ const engine=process.argv[2]||'chromium';
     external.push(route.request().url());return route.abort();
    });
    const page=await ctx.newPage(),root=await mount(page);
+   const settingsHelp=await page.evaluate(()=>Object.fromEntries(
+    [...panel.pages.settings.querySelectorAll('details.settings-category')].map(category=>{
+     const title=category.querySelector(':scope > summary')?.textContent;
+     const note=category.querySelector(':scope > .category-help-text');
+     return [title,{text:note?.textContent||'',link:note?.lastElementChild?.querySelector('a')?.href||''}];
+    }).filter(([title])=>title)));
+   for(const title of ['Edit Locations','Saved places','Favourite stations','Area price monitors',
+      'Navigation preferences','Appearance & display','Attributions','Fuel price extremes sensors',
+      'API request limits','API credentials & provider setup','Backup & restore','Diagnostics & support']){
+    assert(settingsHelp[title]?.text.trim(),`Missing contextual Help for ${title}`);
+    assert.match(settingsHelp[title].link,/^https:\/\/github\.com\/LoznOz\/fuel-prices-atlas\/blob\/main\/docs\/user\/[^/]+\.md$/);
+   }
    await page.evaluate(()=>panel.showSection('locations'));
    await page.evaluate(()=>{
     panel.locationFavourites={favourites:[],values:{favourites:{}},max_favourites:20,
