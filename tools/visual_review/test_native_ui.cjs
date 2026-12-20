@@ -436,9 +436,9 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
      'dedicated interface reads native monitor changes');
     await panel.locator('.header-back').click();
     await panel.locator('a[href="#fpa-settings"]').click();
-    await panel.locator('.manage-sources > summary').click();
-    await panel.getByText('Area price monitors',{exact:true}).click();
-    await panel.getByRole('button',{name:'Edit monitor',exact:true}).first().click();
+    await panel.locator('.location-management > summary').click();
+    await panel.locator('.location-management').getByText('Area price monitors',{exact:true}).click();
+    await panel.getByRole('button',{name:'Edit monitor Home',exact:true}).click();
     const editor=panel.locator('dialog[open]');
     await editor.getByLabel('Radius (km)').fill('37');
     await editor.getByRole('button',{name:'Save monitor'}).click();
