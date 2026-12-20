@@ -201,7 +201,7 @@ def test_storage_batch_receipt_exports_only_validated_synthetic_numbers(tmp_path
 def test_large_queue_receipt_allows_only_fixed_synthetic_measurements(tmp_path):
     import xml.etree.ElementTree as ET
     row=dict(protected_roots=100000,unlinked=32,elapsed_ms=123.0,
-             max_loop_delay_ms=4.0,python_peak_bytes=1000000)
+             max_loop_delay_ms=4.0,lock_wait_ms=100.0,python_peak_bytes=1000000)
     suite=ET.Element('testsuite')
     case=ET.SubElement(suite,'testcase',name='test_native_large_protected_queue_reports_whole_pass')
     properties=ET.SubElement(case,'properties')
@@ -218,7 +218,7 @@ def test_large_queue_receipt_allows_only_fixed_synthetic_measurements(tmp_path):
     assert exported['storage_large_queue_measurement']==row
     assert 'SECRET' not in (tmp_path/'safe-large'/'review.json').read_text()
     for bad in (dict(row,private='secret'),dict(row,protected_roots=1),
-                dict(row,unlinked=33),dict(row,elapsed_ms=float('nan')),
+                dict(row,unlinked=33),dict(row,elapsed_ms=float('nan')),dict(row,lock_wait_ms=float('nan')),
                 dict(row,python_peak_bytes=-1)):
         with pytest.raises(AssertionError):exporter.storage_large_queue(bad)
     properties.clear();ET.ElementTree(suite).write(xml,encoding='utf-8')

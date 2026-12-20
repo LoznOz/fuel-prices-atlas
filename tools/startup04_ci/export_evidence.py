@@ -24,11 +24,11 @@ def storage_batches(value):
 
 def storage_large_queue(value):
     """Export only the fixed synthetic fixture and its bounded numeric facts."""
-    assert type(value) is dict and set(value)=={'protected_roots','unlinked','elapsed_ms','max_loop_delay_ms','python_peak_bytes'}
+    assert type(value) is dict and set(value)=={'protected_roots','unlinked','elapsed_ms','max_loop_delay_ms','lock_wait_ms','python_peak_bytes'}
     assert type(value['protected_roots']) is int and value['protected_roots']==100000
     assert type(value['unlinked']) is int and value['unlinked']==32
     assert type(value['python_peak_bytes']) is int and 0<=value['python_peak_bytes']<=16*1024**3
-    for key in ('elapsed_ms','max_loop_delay_ms'):
+    for key in ('elapsed_ms','max_loop_delay_ms','lock_wait_ms'):
         assert type(value[key]) in (int,float) and math.isfinite(value[key]) and 0<=value[key]<=86400000
     return dict(value)
 

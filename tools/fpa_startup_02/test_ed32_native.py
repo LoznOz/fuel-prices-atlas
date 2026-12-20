@@ -239,20 +239,30 @@ def test_native_large_protected_queue_reports_whole_pass(record_property):
             async def measure():
                 hass=HomeAssistant(temporary);host=Host(hass);entry=object()
                 host.stores['NSW']=store;host.owner=entry;host.running=True;host.clock=lambda:NOW
+                acquired=asyncio.Event()
                 async def scheduled_pass():
                     async with lock_wait(hass,'routine_async_lock',host.lock):
+                        acquired.set()
                         await host.drained_io(host.maintain_storage,entry)
+                async def competing_lock_user():
+                    started=time.perf_counter()
+                    async with lock_wait(hass,'routine_async_lock',host.lock):
+                        return (time.perf_counter()-started)*1000
                 try:
                     tracemalloc.start()
                     started=time.perf_counter();task=asyncio.create_task(scheduled_pass());lags=[]
+                    await acquired.wait()
+                    competitor=asyncio.create_task(competing_lock_user())
                     while not task.done():
                         probe=time.perf_counter();await asyncio.sleep(.01)
                         lags.append(max(0,(time.perf_counter()-probe-.01)*1000))
                     await task
                     elapsed=(time.perf_counter()-started)*1000
+                    lock_wait_ms=await competitor
                     _,peak=tracemalloc.get_traced_memory()
                     return dict(protected_roots=100000,unlinked=count,elapsed_ms=elapsed,
-                                max_loop_delay_ms=max(lags,default=0),python_peak_bytes=peak)
+                                max_loop_delay_ms=max(lags,default=0),lock_wait_ms=lock_wait_ms,
+                                python_peak_bytes=peak)
                 finally:
                     tracemalloc.stop()
                     await hass.async_stop(force=True)
