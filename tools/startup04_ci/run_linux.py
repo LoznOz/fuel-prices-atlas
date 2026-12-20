@@ -51,6 +51,16 @@ def storage_sustained_facts(path):
     assert len(matches)==1
     return storage_sustained(json.loads(matches[0]))
 
+def storage_inventory_facts(path):
+    from tools.startup04_ci.export_evidence import storage_inventory_workload
+    matches=[]
+    for case in ET.parse(path).getroot().iter('testcase'):
+        if case.get('name')=='test_native_storage_inventory_covers_known_roots_and_excludes_links':
+            matches.extend(p.get('value') for p in case.findall('./properties/property')
+                           if p.get('name')=='fpa_inventory_workload_v1')
+    assert len(matches)==1
+    return storage_inventory_workload(json.loads(matches[0]))
+
 def child_failure(name,result,out):
     """Useful fixed-schema failure facts, never input/config/traceback values."""
     failures=[];path=out/(name+'.xml')
@@ -157,6 +167,8 @@ def main():
                       'storage_large_queue_measurement':storage_large_queue_facts(out/'native.xml')})
         facts.append({'scope':'synthetic sustained storage backlog',
                       'storage_sustained_measurement':storage_sustained_facts(out/'native.xml')})
+        facts.append({'scope':'synthetic storage inventory workload',
+                      'storage_inventory_measurement':storage_inventory_facts(out/'native.xml')})
         child('prepare','prepare_core.py','--root',root,'--home',home)
         for mode in ('boot','restart','reload','cancel'):
             raw=child(mode,'core_worker.py','--root',root,'--home',home,'--mode',mode)

@@ -26,7 +26,11 @@ def case():
     path=home/uuid.uuid4().hex;path.mkdir(mode=0o700)
     return path
 
-def test_native_storage_inventory_covers_known_roots_and_excludes_links(case):
+def test_native_storage_inventory_covers_known_roots_and_excludes_links(case,record_property):
+    import asyncio
+    import json
+    import time
+    import tracemalloc
     from custom_components.fuel_prices_atlas.storage_inventory import Inventory
     storage=case/'.storage';storage.mkdir()
     routine=storage/'fuel_prices_au_routine_v1'/'QLD';routine.mkdir(parents=True)
@@ -49,6 +53,36 @@ def test_native_storage_inventory_covers_known_roots_and_excludes_links(case):
     assert result['coverage']=='partial' and result['files']==2
     assert set(result['issues'])=={'shared hard-linked files excluded','links or special files excluded'}
     assert (storage/'home-assistant_v2.db').read_bytes()==b'recorder'
+    bulk=case/'bulk'/'.storage'/'fuel_prices_au_routine_v1'/'QLD'/'journal'
+    bulk.mkdir(parents=True)
+    for index in range(14000):
+        (bulk/('e-%09d.json'%index)).touch()
+    async def measure():
+        scan=Inventory(str(case/'bulk'/'.storage'));lags=[];slices=[];running=True
+        async def heartbeat():
+            while running:
+                started=time.monotonic();await asyncio.sleep(.01)
+                lags.append(max(0,(time.monotonic()-started-.01)*1000))
+        probe=asyncio.create_task(heartbeat());started=time.monotonic()
+        try:
+            while True:
+                tick=time.monotonic();finished=await asyncio.to_thread(scan.step)
+                slices.append((time.monotonic()-tick)*1000)
+                if finished:break
+                await asyncio.sleep(0)
+            elapsed=(time.monotonic()-started)*1000
+            result=scan.result()
+        finally:
+            running=False;await probe;scan.close()
+        assert result['coverage']=='complete' and result['files']==14000
+        return {'files':14000,'slices':len(slices),'elapsed_ms':elapsed,
+                'max_slice_ms':max(slices),'max_loop_delay_ms':max(lags,default=0)}
+    tracemalloc.start()
+    try:
+        observation=asyncio.run(measure())
+        observation['python_peak_bytes']=tracemalloc.get_traced_memory()[1]
+    finally:tracemalloc.stop()
+    record_property('fpa_inventory_workload_v1',json.dumps(observation,allow_nan=False,separators=(',',':')))
 
 def test_native_owner_mode_and_roundtrip(case):
     with Directory(str(case)) as directory:

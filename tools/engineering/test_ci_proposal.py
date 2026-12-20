@@ -228,6 +228,27 @@ def test_large_queue_receipt_allows_only_fixed_synthetic_measurements(tmp_path):
     with pytest.raises(AssertionError):coordinator.storage_large_queue_facts(xml)
 
 
+def test_storage_inventory_receipt_is_fixed_and_privacy_filtered(tmp_path):
+    import xml.etree.ElementTree as ET
+    row=dict(files=14000,slices=56,elapsed_ms=200.0,max_slice_ms=10.0,max_loop_delay_ms=2.0,python_peak_bytes=100000)
+    suite=ET.Element('testsuite');case=ET.SubElement(suite,'testcase',name='test_native_storage_inventory_covers_known_roots_and_excludes_links')
+    properties=ET.SubElement(case,'properties')
+    ET.SubElement(properties,'property',name='fpa_inventory_workload_v1',value=json.dumps(row))
+    xml=tmp_path/'native.xml';ET.ElementTree(suite).write(xml,encoding='utf-8')
+    assert module('run_linux').storage_inventory_facts(xml)==row
+    exporter=module('export_evidence');source=tmp_path/'raw';source.mkdir()
+    report={'status':'PASS','role':'atlas','python':'3.14.10','kernel':'synthetic','machine':'synthetic',
+        'network':'loopback','limitations':[],'facts':[{'storage_inventory_measurement':row,'private':'SECRET'}]}
+    (source/'native-review.json').write_text(json.dumps(report))
+    assert exporter.export(source,tmp_path/'safe','a'*40)['storage_inventory_measurement']==row
+    assert 'SECRET' not in (tmp_path/'safe'/'review.json').read_text()
+    for bad in (dict(row,private='SECRET'),dict(row,files=13999),dict(row,slices=1),
+                dict(row,elapsed_ms=float('nan')),dict(row,max_slice_ms=201.0)):
+        with pytest.raises(AssertionError):exporter.storage_inventory_workload(bad)
+    properties.clear();ET.ElementTree(suite).write(xml,encoding='utf-8')
+    with pytest.raises(AssertionError):module('run_linux').storage_inventory_facts(xml)
+
+
 def test_sustained_storage_receipt_is_fixed_and_privacy_filtered(tmp_path):
     import xml.etree.ElementTree as ET
     row=dict(batch=32,passes=16,unlinked=512,total_ms=1000.0,max_ms=100.0,max_loop_delay_ms=8.0)

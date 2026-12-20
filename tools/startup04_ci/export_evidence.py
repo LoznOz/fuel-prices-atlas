@@ -44,6 +44,17 @@ def storage_sustained(value):
     assert value['max_ms']<=value['total_ms']
     return dict(value)
 
+def storage_inventory_workload(value):
+    """Export only finite metrics for the fixed synthetic metadata fixture."""
+    assert type(value) is dict and set(value)=={'files','slices','elapsed_ms','max_slice_ms','max_loop_delay_ms','python_peak_bytes'}
+    assert type(value['files']) is int and value['files']==14000
+    assert type(value['slices']) is int and 55<=value['slices']<=14010
+    assert type(value['python_peak_bytes']) is int and 0<=value['python_peak_bytes']<=16*1024**3
+    for key in ('elapsed_ms','max_slice_ms','max_loop_delay_ms'):
+        assert type(value[key]) in (int,float) and math.isfinite(value[key]) and 0<=value[key]<=86400000
+    assert value['max_slice_ms']<=value['elapsed_ms']
+    return dict(value)
+
 def resources(value):
     result={k:v for k,v in value.items() if k in ('process_cpu_seconds','peak_rss_bytes','rss_bytes')
         and type(v) in (float,int) and v>=0}
@@ -83,6 +94,9 @@ def export(source,destination,commit):
             if 'storage_sustained_measurement' in row:
                 assert 'storage_sustained_measurement' not in result
                 result['storage_sustained_measurement']=storage_sustained(row['storage_sustained_measurement'])
+            if 'storage_inventory_measurement' in row:
+                assert 'storage_inventory_measurement' not in result
+                result['storage_inventory_measurement']=storage_inventory_workload(row['storage_inventory_measurement'])
             observation={k:row[k] for k in ('elapsed_seconds','reload_cycles','registered_entities','heartbeat_max_seconds','tests','subtests',
                 'provider_cohort_restored','active_restore_cancellation_proven','instrumented_acquisition_dispatches')
                 if k in row and type(row[k]) in (bool,int,float)}
