@@ -73,10 +73,10 @@ function fpaInstallMonitorUx(Panel){
   this.favouriteManagement=this.el('div','',this.favouriteSettings);
  },
  buildStorageStatistics(parent){
-  this.el('p','Measure top-level files in loaded routine provider stores, grouped into source bodies and other files. Other FPA files and Home Assistant Recorder are excluded.',parent);
+  this.el('p','Measure FPA data in known Home Assistant storage locations, including inactive providers. Home Assistant Recorder is separate and excluded.',parent);
   this.el('p','Housekeeping status is shown only when previously reviewed in this session. For current status, use Settings → Diagnostics & support → Storage checkpoint review.',parent);
   const help=this.el('div','',parent);help.className='category-help-toolbar';
-  this.settingHelp(help,parent,'Measure storage checks selected files for loaded providers.\n\n- It counts top-level routine source bodies and other top-level files.\n- Other FPA files, nested journals, Home Assistant storage, backups and Recorder are excluded.\n- A partial result covers only the files examined. Allocated space may be unavailable.\n\nMeasurement does not remove files or contact providers.','DIAGNOSTICS_AND_SUPPORT.md');
+  this.settingHelp(help,parent,'Measure storage scans known FPA provider, journal, validation and FPA-specific Home Assistant store files. It includes inactive providers.\n\n- Logical bytes are file sizes. Allocated bytes use filesystem-reported blocks and can include shared or deduplicated blocks.\n- Hard links, symbolic links, other filesystems, backups, integration code, shared Home Assistant configuration, browser data and Recorder are excluded. Unknown locations cannot be counted.\n- The scan is not an atomic snapshot. A partial result is not a total.\n\nMeasurement does not remove files or contact providers.','DIAGNOSTICS_AND_SUPPORT.md');
   if(!this._hass?.user?.is_admin){this.el('p','Ask a Home Assistant administrator to measure storage.',parent);return;}
   const status=this.el('p','No measurement yet.',parent);status.setAttribute('role','status');
   const output=this.el('div','',parent);let busy=false;
@@ -88,6 +88,19 @@ function fpaInstallMonitorUx(Panel){
     if(!parent.isConnected||user!==this.userId||server!==this.server||!this._hass?.user?.is_admin)return;
     const data=response?.storage_statistics;if(!data||!Array.isArray(data.providers)||!data.measured_at)throw Error('measurement unavailable');
     output.replaceChildren();status.textContent='Measured '+this.presentation().instant(data.measured_at)+'.';
+    const inventory=data.inventory;
+    if(!inventory||!Array.isArray(inventory.categories)||!['complete','partial'].includes(inventory.coverage))throw Error('inventory unavailable');
+    const number=value=>Number.isSafeInteger(value)&&value>=0?new Intl.NumberFormat(this.presentation().locale).format(value):'unavailable';
+    const size=value=>{
+     if(!Number.isSafeInteger(value)||value<0)return 'unavailable';
+     const units=['bytes','kB','MB','GB','TB'];let scaled=value,unit=0;
+     while(scaled>=1000&&unit<units.length-1){scaled/=1000;unit++;}
+     return unit?new Intl.NumberFormat(this.presentation().locale,{maximumFractionDigits:2}).format(scaled)+' '+units[unit]+' ('+number(value)+' bytes)':number(value)+' bytes';
+    };
+    this.el('p',(inventory.coverage==='partial'?'Partial measurement, not a total: ':'FPA data in known storage locations: ')+number(inventory.files)+' files; '+size(inventory.logical_bytes)+' logical; '+size(inventory.allocated_bytes)+' allocated.',output);
+    this.el('p','Measurement finished '+this.presentation().instant(inventory.measured_at)+'. Files can change during measurement; this is not a snapshot. Shared HA configuration, Recorder, backups, integration code, browser data and unknown locations are excluded.',output);
+    if(inventory.coverage==='partial')this.el('p','Incomplete because: '+(inventory.issues||[]).join(', ')+'.',output);
+    for(const category of inventory.categories)this.el('p',category.category+': '+number(category.files)+' files; '+size(category.logical_bytes)+' logical; '+size(category.allocated_bytes)+' allocated.',output);
     if(!data.providers.length)this.el('p','No loaded routine provider stores were measured.',output);
     for(const row of data.providers){
      if(!['complete','partial','unavailable','not_measured'].includes(row.coverage))throw Error('invalid coverage');
@@ -97,7 +110,6 @@ function fpaInstallMonitorUx(Panel){
       this.el('p',label+' marker review at '+this.presentation().instant(review.reviewed_at)+': recurring-body marker '+(review.recurring_body_marker?'present':'absent')+'; legacy retirement marker '+(review.legacy_retirement_marker?'present (enables both retirement authorities)':'absent')+'. This is the last review, not a live status.',output);
      }else this.el('p',label+': housekeeping marker status unknown; review the checkpoint for current status.',output);
      if(row.coverage==='unavailable'||row.coverage==='not_measured'){this.el('p',label+': '+(row.coverage==='not_measured'?'not measured in this bounded scan':'measurement unavailable')+'.',output);continue;}
-     const number=value=>Number.isSafeInteger(value)&&value>=0?new Intl.NumberFormat(this.presentation().locale).format(value):'unavailable';
      this.el('p',label+' source-body files: '+(row.coverage==='partial'?'Partial scan; observed ':'')+number(row.files)+' files, '+number(row.logical_bytes)+' logical bytes; allocated bytes: '+number(row.allocated_bytes)+'.',output);
      this.el('p',label+' other top-level files: '+number(row.other_files)+' files, '+number(row.other_logical_bytes)+' logical bytes; allocated bytes: '+number(row.other_allocated_bytes)+'.',output);
     }

@@ -437,7 +437,18 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     await panel.locator('.header-back').click();
     await panel.locator('a[href="#fpa-settings"]').click();
     await panel.locator('.location-management > summary').click();
-    await panel.locator('.location-management').getByText('Area price monitors',{exact:true}).click();
+    // Record only synthetic geometry and shell state to distinguish a real HA
+    // phone drawer overlay from a product layout or scrolling failure.
+    const monitorSummary=panel.locator('.location-management').getByText('Area price monitors',{exact:true});
+    await monitorSummary.scrollIntoViewIfNeeded();
+    const hit=await monitorSummary.evaluate(node=>{
+     const r=node.getBoundingClientRect(),x=Math.max(0,Math.min(innerWidth-1,r.left+r.width/2)),y=Math.max(0,Math.min(innerHeight-1,r.top+r.height/2));
+     let root=document,top;const hit=[];
+     while((top=root.elementFromPoint(x,y))){hit.push({tag:top.tagName.toLowerCase(),modal:top.hasAttribute('modal'),expanded:top.hasAttribute('expanded')});if(!top.shadowRoot)break;root=top.shadowRoot;}
+     return {viewport:[innerWidth,innerHeight],target:[r.left,r.top,r.width,r.height],hit};
+    });
+    console.log('Synthetic HA shell hit test',JSON.stringify({device,...hit}));
+    await monitorSummary.click();
     await panel.getByRole('button',{name:'Edit monitor Home',exact:true}).click();
     const editor=panel.locator('dialog[open]');
     await editor.getByLabel('Radius (km)').fill('37');

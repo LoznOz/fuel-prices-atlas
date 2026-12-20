@@ -1793,7 +1793,7 @@ function fpaInstallAtlasUx(Panel){
   }catch{if(this.currentEditor(editor))editor.message.textContent='Provider options could not open. Retry from Manage sources.';}
  },
  async restartProviderOptions(editor){
-  if(editor.busy||!this.currentEditor(editor))return;
+  if(editor.busy||editor.unconfirmed||!this.currentEditor(editor))return;
   editor.busy=true;
   const resume=Boolean(editor.flow?.description_placeholders?.review_prompt&&editor.routineDraft);
   if(!resume)editor.routineDraft=null;
