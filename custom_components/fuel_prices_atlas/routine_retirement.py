@@ -14,6 +14,9 @@ def cache_roots(cache):
         documents = [*cache['references'], *cache['evidence'].values(), *cache['catalogues'].values()]
     elif kind == 'QLD':
         documents = cache['documents']
+    elif kind == 'NT.Current.v1':
+        # The active cohort and any not-yet-published cohort are both live.
+        documents = [*cache['accepted'], *cache['pending']]
     elif kind == 'VIC.Coherent.v1':
         documents = [*cache['accepted'], *cache['pending']]
         for item in cache.get('station_metadata', ()):
@@ -57,7 +60,7 @@ def retirement_preview(provider, state, *, protected=()):
 
 def seed_retirement(provider, state):
     """Build a durable queue from verified migration metadata once."""
-    if provider not in ('NSW','QLD'):
+    if provider not in ('NSW','QLD','NT'):
         return None
     plan={'queue':[], 'protected':[], 'identity':[]}
     prior=None

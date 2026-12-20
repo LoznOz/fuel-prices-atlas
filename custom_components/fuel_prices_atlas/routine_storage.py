@@ -616,6 +616,11 @@ class Store:
             events=EventView(previous,tuple(numbered_events(base))+events.numbered)
         state=dict(events=events,pending=pending,last=last,last_success=last_success,cache=cache,
             hold=hold,next_due=next_due,handoffs=handoffs,responses=responses,cycles=cycles)
+        # Checkpoints prepared by an earlier Dev6 iteration did not seed NT's
+        # retirement queue. Reconstruct it only when the cutover classification
+        # exists; pre-cutover bodies remain protected by the normal authority.
+        if retirement is None and self.provider=='NT' and base is not None and 'legacy_body_roots' in base:
+            retirement=seed_retirement('NT',state)
         if retirement is not None:
             state['retirement']=retirement_batch.result() if retirement_batch is not None else retirement
         if base is not None:

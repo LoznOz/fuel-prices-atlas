@@ -137,6 +137,38 @@ def test_native_recurring_retirement_preserves_pre_cutover_body():
             store.close()
 
 
+def test_native_nt_retirement_preserves_current_pending_and_legacy():
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-ed32-nt-',dir=parent) as temporary:
+        path=Path(temporary)/'NT'
+        def open_store(create=False):
+            return routine_storage.Store(path,'NT','fixture-account','fixture-connection',1000,create=create)
+        store=open_store(True);roots=['a'*64,'b'*64,'c'*64,'d'*64]
+        def publish(accepted,pending,index):
+            at=NOW+timedelta(minutes=index);request=store.reserve('prices',at,timedelta(0))
+            store.handoff(request,at);store.response(request,200,at)
+            def docs(indices):return [{'body_sha256':roots[i]} for i in indices]
+            cache={'type':'NT.Current.v1','accepted':docs(accepted),'pending':docs(pending)}
+            for i in [*accepted,*pending]:
+                name='body-'+roots[i]+'.bin'
+                if not store.io.exists(name):store.io.write_once(name,b'synthetic')
+            store._append('finish',at,requests=[request],operation='prices',outcome='success',
+                          next_due=at.isoformat(),hold=None,cache=cache)
+        try:
+            publish([0],[],0);store.activate_checkpoint();store.authorise_body_retirement()
+            publish([0],[1],1);publish([1],[2],2);publish([2],[3],3)
+            assert store.maintain_checkpoint(NOW+timedelta(minutes=4))
+            assert (path/('body-'+roots[0]+'.bin')).exists()
+            assert not (path/('body-'+roots[1]+'.bin')).exists()
+            assert all((path/('body-'+roots[i]+'.bin')).exists() for i in (2,3))
+            assert len(store.charges())==4
+        finally:store.close()
+        store=open_store()
+        try:
+            assert len(store.charges())==4
+            assert store.state()['retirement']['queue']==[roots[0]]
+        finally:store.close()
+
+
 def test_native_batch_comparison_uses_real_private_locks_and_fsync(monkeypatch,record_property):
     """Report measurements, not a hardware-independent timing guarantee."""
     import json,statistics,time
