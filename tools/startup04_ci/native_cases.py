@@ -26,6 +26,30 @@ def case():
     path=home/uuid.uuid4().hex;path.mkdir(mode=0o700)
     return path
 
+def test_native_storage_inventory_covers_known_roots_and_excludes_links(case):
+    from custom_components.fuel_prices_atlas.storage_inventory import Inventory
+    storage=case/'.storage';storage.mkdir()
+    routine=storage/'fuel_prices_au_routine_v1'/'QLD';routine.mkdir(parents=True)
+    journal=routine/'journal';journal.mkdir()
+    body=routine/('body-'+'a'*64+'.bin');body.write_bytes(b'synthetic-body')
+    (journal/'e-1.json').write_bytes(b'{}')
+    (storage/'fuel_prices_atlas.identity_fixture').write_bytes(b'identity')
+    (storage/'home-assistant_v2.db').write_bytes(b'recorder')
+    scan=Inventory(str(storage))
+    while not scan.step():pass
+    result=scan.result()
+    assert result['coverage']=='complete' and result['files']==3
+    assert result['logical_bytes']==len(b'synthetic-body{}identity')
+    assert isinstance(result['allocated_bytes'],int)
+    os.link(body,routine/'shared')
+    (routine/'outside').symlink_to(storage/'home-assistant_v2.db')
+    scan=Inventory(str(storage))
+    while not scan.step():pass
+    result=scan.result()
+    assert result['coverage']=='partial' and result['files']==2
+    assert set(result['issues'])=={'shared hard-linked files excluded','links or special files excluded'}
+    assert (storage/'home-assistant_v2.db').read_bytes()==b'recorder'
+
 def test_native_owner_mode_and_roundtrip(case):
     with Directory(str(case)) as directory:
         assert os.fstat(directory.fd).st_uid==os.geteuid()

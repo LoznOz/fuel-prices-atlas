@@ -57,7 +57,7 @@
   "expected_collections": {
     "library": "facda61ba351f891c5879e5340b8f874e613e4ed5dae4c3731a14f163e467cf7",
     "atlas": "80a56b201a782992950c13c3ff514ac6763b2c0184c38e59e6f8b3a3c5d544fa",
-    "native": "9a1e2c59cf3885545bef694e652590c141ac82514d3f3cf0085c17cc56754ccf"
+    "native": "207f9e0d1abfb7a39a67bc4ab417ea95d72faea75ebe6ed20e4865403e958d2b"
   },
   "expected_fixture_profiles": {
     "library": [
