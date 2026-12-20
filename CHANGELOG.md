@@ -28,6 +28,7 @@
   successful ones, while allowing other providers to take their turns.
 - Reformat Routine updates Help into contextual bullets and correct its
   Restore defaults guidance to describe the reviewable unsaved draft.
+- Improve readability of Settings Help using shorter paragraphs and lists.
 - Validate area-monitor radius against the existing server limit before saving,
   with a clear explanation and support for valid small positive distances.
 - Show the correct category Help in Favourite and area-monitor removal dialogs,

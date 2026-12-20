@@ -18,7 +18,8 @@ const engine=process.argv[2]||'chromium';
     [...panel.pages.settings.querySelectorAll('details.settings-category')].map(category=>{
      const title=category.querySelector(':scope > summary')?.textContent;
      const note=category.querySelector(':scope > .category-help-text');
-     return [title,{text:note?.textContent||'',link:note?.lastElementChild?.querySelector('a')?.href||''}];
+     return [title,{text:note?.textContent||'',link:note?.lastElementChild?.querySelector('a')?.href||'',
+      paragraphs:note?.querySelectorAll(':scope > p').length||0,bullets:note?.querySelectorAll(':scope > ul > li').length||0}];
     }).filter(([title])=>title)));
    for(const title of ['Edit Locations','Saved places','Favourite stations','Area price monitors',
       'Navigation preferences','Appearance & display','Attributions','Fuel price extremes sensors',
@@ -26,6 +27,11 @@ const engine=process.argv[2]||'chromium';
     assert(settingsHelp[title]?.text.trim(),`Missing contextual Help for ${title}`);
     assert.match(settingsHelp[title].link,/^https:\/\/github\.com\/LoznOz\/fuel-prices-atlas\/blob\/main\/docs\/user\/[^/]+\.md$/);
    }
+   assert.equal(settingsHelp['Edit Locations'].bullets,2);
+   assert.equal(settingsHelp['Area price monitors'].bullets,2);
+   for(const title of ['Saved places','Favourite stations','Appearance & display','Attributions',
+      'Fuel price extremes sensors','API request limits','API credentials & provider setup'])
+    assert(settingsHelp[title].paragraphs>=3,`Help paragraphs missing for ${title}`);
    await page.evaluate(()=>panel.showSection('locations'));
    await page.evaluate(()=>{
     panel.locationFavourites={favourites:[],values:{favourites:{}},max_favourites:20,
