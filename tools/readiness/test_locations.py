@@ -10,7 +10,7 @@ from custom_components.fuel_prices_atlas.monitoring import PriceMonitors
 def owner():
     value = PriceMonitors.__new__(PriceMonitors)
     value._closed = False
-    value.config = {'revision': 7, 'favourites': [
+    value.config = {'revision': 7, 'monitors':[{'id':'monitor','name':'Synthetic area','origin':'home','radius':20}], 'favourites': [
         {'id': 'one', 'name': 'Synthetic station', 'identity': ['NSW', 'NSW', '1', '_', 'u91']}
     ]}
     value.data = {'favourites': {'one': {'current': {'directions': {
@@ -27,6 +27,7 @@ def test_names_do_not_wait_for_monitor_lock_history_or_catalogue():
     snapshots = [value.public_locations('owner') for _ in range(100)]
     elapsed = perf_counter() - start
     assert snapshots[0]['favourites'][0]['name'] == 'Synthetic station'
+    assert snapshots[0]['monitors']==[{'id':'monitor','name':'Synthetic area','origin':'home'}]
     assert 'points' not in snapshots[0]['values']['favourites']['one']
     assert elapsed < 1  # Broad CPU guard, not an installed-load performance claim.
     print(f'100 bounded favourite reads: {elapsed:.6f}s')
@@ -36,8 +37,10 @@ def test_mutation_privacy_unload_and_independent_output():
     value = owner()
     first = value.public_locations('owner')
     first['favourites'][0]['name'] = 'changed output'
+    first['monitors'][0]['name'] = 'changed monitor'
     first['values']['favourites']['one']['location']['latitude'] = 0
     assert value.public_locations('owner')['favourites'][0]['name'] == 'Synthetic station'
+    assert value.public_locations('owner')['monitors'][0]['name'] == 'Synthetic area'
     assert value.public_locations('other')['values']['favourites']['one']['location'] is None
     replacement = deepcopy(value.config)
     replacement['revision'] = 8

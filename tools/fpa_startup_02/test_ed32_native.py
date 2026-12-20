@@ -107,3 +107,176 @@ def test_post_ready_maintenance_uses_native_ha_executor():
 
     with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-ed32-ha-',dir=parent) as temporary:
         asyncio.run(scenario(Path(temporary)))
+
+
+def test_native_recurring_retirement_preserves_pre_cutover_body():
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-ed32-body-',dir=parent) as temporary:
+        path=Path(temporary)/'NSW'
+        store=routine_storage.Store(path,'NSW','fixture-account','fixture-connection',1000,create=True)
+        roots=['a'*64,'b'*64,'c'*64]
+        def publish(root,index):
+            at=NOW+timedelta(minutes=index)
+            request=store.reserve('full',at,timedelta(0))
+            store.handoff(request,at);store.response(request,200,at)
+            cache=dict(type='OneGovCombined.v1',references=[],catalogues={},
+                       evidence={'full':{'body_sha256':root}})
+            store._append('finish',at,requests=[request],operation='full',outcome='success',
+                          next_due=at.isoformat(),hold=None,cache=cache)
+            store.io.write_once('body-'+root+'.bin',b'synthetic')
+        try:
+            publish(roots[0],0);store.activate_checkpoint();store.authorise_body_retirement()
+            legacy=list(path.rglob('e-*.json'))
+            publish(roots[1],1);publish(roots[2],2)
+            assert store.maintain_checkpoint(NOW+timedelta(minutes=3))
+            assert (path/('body-'+roots[0]+'.bin')).exists()
+            assert not (path/('body-'+roots[1]+'.bin')).exists()
+            assert (path/('body-'+roots[2]+'.bin')).exists()
+            assert list(path.rglob('e-*.json'))==legacy
+            assert len(store.charges())==3
+        finally:
+            store.close()
+
+
+def test_native_batch_comparison_uses_real_private_locks_and_fsync(monkeypatch,record_property):
+    """Report measurements, not a hardware-independent timing guarantee."""
+    import json,statistics,time
+    from homeassistant.core import HomeAssistant
+    from custom_components.fuel_prices_atlas.routine_runtime import Host, lock_wait
+    from custom_components.fuel_prices_atlas.routine_sequence import CheckpointAnchor
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-ed32-batch-',dir=parent) as temporary:
+        store=routine_storage.Store(Path(temporary)/'NSW','NSW','fixture-account','fixture-connection',1000,create=True)
+        try:
+            store.activate_checkpoint();store.authorise_body_retirement()
+            count=3*(8+16+32+64)+16*32
+            roots=[f'{i:064x}' for i in range(14000+count)]
+            for root in roots[:count]:store.io.write_once('body-'+root+'.bin',b'x'*1024)
+            handle=store._open_journal()
+            try:
+                anchor,projection,tail,_,head=handle.load()
+                state=store._state(tail,base=store._restore_projection(anchor,projection))
+                state['legacy_body_roots']=roots[count:]
+                state['retirement']={'queue':roots.copy(),'protected':[],'identity':[]}
+                handle.checkpoint(CheckpointAnchor(head['tip'],head['digest']),store._checkpoint_projection(state),previous=head)
+            finally:handle.close()
+            async def compare():
+                hass=HomeAssistant(temporary);host=Host(hass);entry=object()
+                host.stores['NSW']=store;host.owner=entry;host.running=True;host.clock=lambda:NOW
+                removed=0;measurements=[]
+                try:
+                    for batch in (8,16,32,64):
+                        monkeypatch.setattr(routine_storage,'RETIRE_BATCH_LIMIT',batch)
+                        durations=[];lags=[]
+                        for _ in range(3):
+                            # Force successive test turns without changing runtime cadence.
+                            host._maintenance_last={}
+                            started=time.perf_counter()
+                            async def scheduled_pass():
+                                # Match the normal timer's HA lock as well as the
+                                # executor, store lock, private lock and fsync.
+                                async with lock_wait(hass,'routine_async_lock',host.lock):
+                                    await host.drained_io(host.maintain_storage,entry)
+                            task=asyncio.create_task(scheduled_pass())
+                            while not task.done():
+                                probe=time.perf_counter();await asyncio.sleep(.01)
+                                lags.append(max(0,(time.perf_counter()-probe-.01)*1000))
+                            await task;durations.append((time.perf_counter()-started)*1000)
+                        removed+=3*batch
+                        assert all(not (store.path/('body-'+root+'.bin')).exists() for root in roots[:removed])
+                        assert (await host.drained_io(store.state))['legacy_body_roots']==roots[count:]
+                        measurements.append(dict(batch=batch,passes=3,unlinked=3*batch,
+                            median_ms=statistics.median(durations),max_ms=max(durations),max_loop_delay_ms=max(lags)))
+                    monkeypatch.setattr(routine_storage,'RETIRE_BATCH_LIMIT',32)
+                    durations=[];lags=[];overall=time.perf_counter()
+                    for _ in range(16):
+                        # Stress consecutive passes; production cadence is
+                        # verified separately and remains five minutes per store.
+                        host._maintenance_last={}
+                        started=time.perf_counter()
+                        async def sustained_pass():
+                            async with lock_wait(hass,'routine_async_lock',host.lock):
+                                await host.drained_io(host.maintain_storage,entry)
+                        task=asyncio.create_task(sustained_pass())
+                        while not task.done():
+                            probe=time.perf_counter();await asyncio.sleep(.01)
+                            lags.append(max(0,(time.perf_counter()-probe-.01)*1000))
+                        await task;durations.append((time.perf_counter()-started)*1000)
+                    elapsed=(time.perf_counter()-overall)*1000
+                    assert all(not (store.path/('body-'+root+'.bin')).exists() for root in roots[:count])
+                    assert (await host.drained_io(store.state))['legacy_body_roots']==roots[count:]
+                    sustained=dict(batch=32,passes=16,unlinked=512,total_ms=elapsed,
+                                   max_ms=max(durations),max_loop_delay_ms=max(lags,default=0))
+                    return measurements,sustained
+                finally:await hass.async_stop(force=True)
+            measurements,sustained=asyncio.run(compare())
+            record_property('fpa_storage_batch_v1',json.dumps(measurements,allow_nan=False,separators=(',',':')))
+            record_property('fpa_storage_sustained_v1',json.dumps(sustained,allow_nan=False,separators=(',',':')))
+        finally:store.close()
+
+
+def test_native_large_protected_queue_reports_whole_pass(record_property):
+    """Exercise a large synthetic queue; timings are observations, not limits."""
+    import json, time, tracemalloc
+    from homeassistant.core import HomeAssistant
+    from custom_components.fuel_prices_atlas.routine_runtime import Host, lock_wait
+    from custom_components.fuel_prices_atlas.routine_sequence import CheckpointAnchor
+
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-ed32-large-',dir=parent) as temporary:
+        store=routine_storage.Store(Path(temporary)/'NSW','NSW','fixture-account','fixture-connection',1000,create=True)
+        try:
+            store.activate_checkpoint();store.authorise_body_retirement()
+            count=routine_storage.RETIRE_BATCH_LIMIT
+            roots=[f'{i:064x}' for i in range(100000+count)]
+            for root in roots[:count]:store.io.write_once('body-'+root+'.bin',b'x'*1024)
+            handle=store._open_journal()
+            try:
+                anchor,projection,tail,_,head=handle.load()
+                state=store._state(tail,base=store._restore_projection(anchor,projection))
+                state['legacy_body_roots']=roots[count:]
+                state['retirement']={'queue':roots.copy(),'protected':[],'identity':[]}
+                handle.checkpoint(CheckpointAnchor(head['tip'],head['digest']),store._checkpoint_projection(state),previous=head)
+            finally:handle.close()
+
+            async def measure():
+                hass=HomeAssistant(temporary);host=Host(hass);entry=object()
+                host.stores['NSW']=store;host.owner=entry;host.running=True;host.clock=lambda:NOW
+                async def scheduled_pass():
+                    async with lock_wait(hass,'routine_async_lock',host.lock):
+                        await host.drained_io(host.maintain_storage,entry)
+                try:
+                    tracemalloc.start()
+                    started=time.perf_counter();task=asyncio.create_task(scheduled_pass());lags=[]
+                    while not task.done():
+                        probe=time.perf_counter();await asyncio.sleep(.01)
+                        lags.append(max(0,(time.perf_counter()-probe-.01)*1000))
+                    await task
+                    elapsed=(time.perf_counter()-started)*1000
+                    _,peak=tracemalloc.get_traced_memory()
+                    return dict(protected_roots=100000,unlinked=count,elapsed_ms=elapsed,
+                                max_loop_delay_ms=max(lags,default=0),python_peak_bytes=peak)
+                finally:
+                    tracemalloc.stop()
+                    await hass.async_stop(force=True)
+            result=asyncio.run(measure())
+            assert all(not (store.path/('body-'+root+'.bin')).exists() for root in roots[:count])
+            state=store.state()
+            assert state['legacy_body_roots']==roots[count:]
+            assert state['retirement']['queue']==roots[count:]
+            record_property('fpa_storage_large_queue_v1',json.dumps(result,allow_nan=False,separators=(',',':')))
+        finally:store.close()
+
+
+def test_native_storage_statistics_use_pinned_directory_without_changing_it():
+    from custom_components.fuel_prices_atlas.storage_statistics import measure
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-ed32-stats-',dir=parent) as temporary:
+        store=routine_storage.Store(Path(temporary)/'NSW','NSW','fixture-account','fixture-connection',1000,create=True)
+        try:
+            name='body-'+'a'*64+'.bin';store.io.write_once(name,b'synthetic')
+            assert store.io.exists(name) and not store.io.exists('absent.json')
+            before=set(store.io.names())
+            first=measure({'NSW':store})['providers'][0]
+            second=measure({'NSW':store})['providers'][0]
+            assert first==second
+            assert first['coverage']=='complete' and first['files']==1 and first['logical_bytes']==9
+            assert isinstance(first['allocated_bytes'],int) and first['allocated_bytes']>=0
+            assert set(store.io.names())==before and store.io.read(name)==b'synthetic'
+        finally:store.close()

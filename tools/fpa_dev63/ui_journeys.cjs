@@ -105,10 +105,10 @@ async function searchJourney({page,root,profile,screenshot}){
  assert.equal(await button(overview,'Favourites').getAttribute('aria-pressed'),'true');
  await overview.getByText('No favourites yet. Add a station and fuel from station details.',{exact:true}).waitFor();
  assert.equal(await overview.locator('.compact-station:visible').count(),0);
- if(await page.evaluate(()=>panel.catalog.integration_version.match(/\.dev(?:7[2-9]|[89][0-9]|[1-9][0-9]{2,})(?:\+|$)/))){
+ if(await page.evaluate(()=>(/\.dev(?:7[2-9]|[89][0-9]|[1-9][0-9]{2,})(?:\+|$)/.test(panel.catalog.integration_version)||/^v?0\.2\.0b6/.test(panel.catalog.integration_version)))){
   assert.equal(await overview.locator('.overview-location').isVisible(),false);
   const order=overview.getByRole('group',{name:'Overview station order'});
-  const editLabel=await page.evaluate(()=>Number(/\.dev(\d+)/.exec(panel.catalog.integration_version)?.[1])>=73?'Edit search':'Change');
+  const editLabel=await page.evaluate(()=>(Number(/\.dev(\d+)/.exec(panel.catalog.integration_version)?.[1])>=73 || /^v?0\.2\.0b6/.test(panel.catalog.integration_version))?'Edit search':'Change');
   assert.deepEqual(await order.getByRole('button').allTextContents(),['Cheapest','Nearest','Favourites',editLabel]);
  }
  assert.equal(await page.evaluate(()=>panel.overviewFavouriteResults.hidden),false);
@@ -125,14 +125,14 @@ async function searchJourney({page,root,profile,screenshot}){
  step(page,'Section Back returns to Overview','home','.header-back');
  const back=button(navigation,'Back');
  const backBox=await back.boundingBox(),exitBox=await exit.boundingBox();
- if(Number(/\.dev(\d+)/.exec(require('./test_ui.cjs').version)?.[1])>=76){assert(backBox);assert.equal(exitBox,null);}
+ if((Number(/\.dev(\d+)/.exec(require('./test_ui.cjs').version)?.[1])>=76 || /^v?0\.2\.0b6/.test(require('./test_ui.cjs').version))){assert(backBox);assert.equal(exitBox,null);}
  else{
  assert.ok(backBox&&exitBox&&Math.abs(backBox.y-exitBox.y)<2&&Math.abs(backBox.height-exitBox.height)<2&&exitBox.x>=backBox.x+backBox.width,'Back sits immediately left of Exit at equal height');}
- if(await page.evaluate(()=>panel.catalog.integration_version.match(/\.dev(?:7[2-9]|[89][0-9]|[1-9][0-9]{2,})(?:\+|$)/))){
+ if(await page.evaluate(()=>(/\.dev(?:7[2-9]|[89][0-9]|[1-9][0-9]{2,})(?:\+|$)/.test(panel.catalog.integration_version)||/^v?0\.2\.0b6/.test(panel.catalog.integration_version)))){
   await back.click();
   await overview.getByRole('button',{name:/^(Change(?: search)?|Edit search)$/,exact:true}).click();
   await page.waitForFunction(()=>panel.section==='find'&&panel.editor.open);
-  assert.equal(await root.locator('#find').getByRole('button',{name:/^(Change(?: search)?|Edit search)$/,exact:true}).count(),Number(/\.dev(\d+)/.exec(require('./test_ui.cjs').version)?.[1])>=74?1:0);
+  assert.equal(await root.locator('#find').getByRole('button',{name:/^(Change(?: search)?|Edit search)$/,exact:true}).count(),(Number(/\.dev(\d+)/.exec(require('./test_ui.cjs').version)?.[1])>=74 || /^v?0\.2\.0b6/.test(require('./test_ui.cjs').version))?1:0);
  }
  await back.click();await active(page,root,'home');
  assert.equal(await button(navigation,'Back').isVisible(),false);
@@ -145,7 +145,7 @@ async function searchJourney({page,root,profile,screenshot}){
 async function favouritesStatsJourney({page,root,screenshot}){
  await seedFavourite(page);await go(page,root,'find');
  await button(root.locator('#find'),'Favourites').click();await favouritesReady(page,root);await gestures(page,root,root.locator('#find'),'find');
- if(await page.evaluate(()=>panel.catalog.integration_version.match(/\.dev(?:7[2-9]|[89][0-9]|[1-9][0-9]{2,})(?:\+|$)/))){
+ if(await page.evaluate(()=>(/\.dev(?:7[2-9]|[89][0-9]|[1-9][0-9]{2,})(?:\+|$)/.test(panel.catalog.integration_version)||/^v?0\.2\.0b6/.test(panel.catalog.integration_version)))){
   const fuel=await page.evaluate(()=>panel.fuelLabel(monitors.favourites[0].identity[4]));
   assert.equal(await root.locator('#find .station-grid-label:visible').innerText(),fuel);
  }else assert.equal(await root.locator('#find .station-grid-label:visible').count(),0);
@@ -218,6 +218,9 @@ async function settingsLocationsJourney({page,root,screenshot}){
  await go(page,root,'settings');step(page,'Six Settings categories and Appearance','settings','#settings>.settings-category');
  await assertSettingsOverview(page,root);
  assert.equal(await root.locator('#settings > .order-help').isVisible(),false);const categories=root.locator('#settings>.settings-category');
+ const diagnostics=categories.nth(5);
+ assert.equal(await diagnostics.locator(':scope > .category-help-text ul li').count(),3);
+ assert.match(await diagnostics.locator(':scope > .category-help-text a').getAttribute('href'),/DIAGNOSTICS_AND_SUPPORT\.md$/);
  await categories.nth(2).locator(':scope>summary').click();await page.waitForFunction(()=>!!panel.activeSettingsCategory);
  assert.equal(await root.locator('#settings>.settings-category:visible').count(),1);
  await root.locator('#settings summary').filter({hasText:/^Section colours$/}).click();await button(root,'Reset section colours').click();await screenshot('appearance');
@@ -255,6 +258,10 @@ async function backupSettingsJourney(page,root,screenshot){
  step(page,'Download portable YAML and review before confirming a restore','settings','.backup-settings');
  const backup=root.locator('#settings .backup-settings');
  await backup.locator(':scope>summary').click();
+ await backup.locator('.category-help summary').click();
+ assert.equal(await backup.locator('.category-help-text ol li').count(),3);
+ assert.match(await backup.locator('.category-help-text a').getAttribute('href'),/SETTINGS_BACKUP\.md$/);
+ await backup.locator('.category-help summary').click();
  assert.equal(await button(backup,'Save FPA settings (YAML)').evaluate(n=>getComputedStyle(n).color),'rgb(255, 225, 107)');
  const [download]=await Promise.all([page.waitForEvent('download'),button(backup,'Save FPA settings (YAML)').click()]);
  assert.match(download.suggestedFilename(),/^\d{8}_\d{4}_fpa_settings\.yaml$/);
@@ -278,7 +285,7 @@ async function backupSettingsJourney(page,root,screenshot){
  page.once('dialog',dialog=>dialog.dismiss());await apply.click();
  assert.deepEqual(await page.evaluate(()=>backupRequests.map(row=>row.operation)),['export','preview','preview']);
  page.once('dialog',dialog=>dialog.accept());await apply.click();
- await backup.getByText('Settings restored and verified. Reopen FPA to load the restored settings. A full Home Assistant restart is not required.',{exact:true}).waitFor();
+ await backup.getByText('Home Assistant settings and browser preferences restored.',{exact:true}).waitFor();
  assert.deepEqual(await page.evaluate(()=>backupRequests.map(row=>row.operation)),['export','preview','preview','apply']);
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem(panel.navKey)).preferred),'waze');
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem(panel.sectionColourKey())).stats),'#227755');
@@ -302,7 +309,7 @@ async function detailsNoticesJourney({page,root,policy,screenshot}){
   assert.equal(await exit.getAttribute('href'),'/');
   assert.ok((await exit.boundingBox()).height>=44);
  }
- assert.match(await dialog.locator('.station-time').innerText(),/Prices 01 Nov 2026 10:00AM/);
+ assert.match(await dialog.locator('.station-time').innerText(),/Prices 1 Nov 2026, 10:00:00\s*am/i);
  assert.equal(await dialog.locator('.station-time small').innerText(),'Time zone inferred');
  assert.match(await dialog.locator('.station-address').innerText(),/Authored Albury fixture, NSW, Australia/);
  assert.equal(await dialog.locator('.station-address + .station-phone a').getAttribute('href'),'tel:+61255500100');
@@ -312,10 +319,14 @@ async function detailsNoticesJourney({page,root,policy,screenshot}){
   panel.stationAddress({address:'9 Example Rd',provider:'NSW',geographical_jurisdiction:null}),
   panel.stationAddress({address:' ',provider:'QLD'})
  ]);
- assert.deepEqual(addressCases,['9 Example Rd, Albury NSW 2640, Australia','9 Example Rd, Canberra, ACT, Australia',(await page.evaluate(()=>Number(/\.dev(\d+)/.exec(panel.catalog.integration_version)?.[1])>=73)?'9 Example Rd':'9 Example Rd, Australia'),'Address not supplied']);
+ assert.deepEqual(addressCases,['9 Example Rd, Albury NSW 2640, Australia','9 Example Rd, Canberra, ACT, Australia',(await page.evaluate(()=>(Number(/\.dev(\d+)/.exec(panel.catalog.integration_version)?.[1])>=73 || /^v?0\.2\.0b6/.test(panel.catalog.integration_version)))?'9 Example Rd':'9 Example Rd, Australia'),'Address not supplied']);
  assert.match(await root.locator('.station-dialog > details > summary').textContent(),/^Station source details & diagnostics$/i);
  await screenshot('details');await closeDetails(root);
  await page.evaluate(()=>panel.openStationDetails({...rows[0],inferred_source_instant:null,station_phone:null},panel.shadowRoot.querySelector('#find .station-card-action')));
+ assert.match(await root.locator('.station-time small').innerText(),/Time zone unverified/);
+ await closeDetails(root);
+ await page.evaluate(()=>{panel._hass.locale={...panel._hass.locale,language:'en-AU',time_format:'24'};panel.openStationDetails({...rows[0],source_update_original:'01/11/2026 22:05:09',inferred_source_instant:null,station_phone:null},panel.shadowRoot.querySelector('#find .station-card-action'));});
+ assert.match(await root.locator('.station-time').innerText(),/Prices 1 Nov 2026, 22:05:09/);
  assert.match(await root.locator('.station-time small').innerText(),/Time zone unverified/);
  assert.equal(await root.locator('.station-dialog .station-phone').count(),0);
  const bounds=await dialog.boundingBox();assert.ok(bounds.x>3);
@@ -331,7 +342,8 @@ async function detailsNoticesJourney({page,root,policy,screenshot}){
   panel.statisticsPreview={selection:{fuel:'u91',jurisdiction:'QLD'},jurisdictions:['QLD'],temporal_groups:{current:{count:1,lowest:qld,highest:qld}}};panel.renderStatsNotices();
  },{policy});
  await root.locator('#stats .required-result-notices').waitFor();assert.equal(await root.locator('#stats .source-notice').count(),2);
- const legal=await root.locator('#stats .required-result-notices').innerText();assert.ok(!legal.includes('[year]')&&legal.includes('State of Queensland'));
+ const expectedNotices=await page.evaluate(policy=>{const year=new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Australia/Brisbane'}).format(new Date());return policy.notices.map(n=>n.text.replace('[year]',year));},policy);
+ assert.deepEqual(await root.locator('#stats .source-notice').allTextContents(),expectedNotices);
  step(page,'Light surface contrast','stats','#stats');
  const contrasts=await page.evaluate(()=>{
   const style=document.createElement('style');style.textContent='body,fpa-fuelcheck-review,fuel-prices-atlas{background:#fff!important;--primary-background-color:#fff;--primary-text-color:#111;--card-background-color:#fff}';document.head.append(style);
@@ -343,8 +355,20 @@ async function mapJourney({page,root,profile,screenshot}){
  await go(page,root,'locations');step(page,'Unavailable map and retry','locations','#locations');
  await button(root.locator('#locations'),'Choose on map').click();
  const dialog=root.getByRole('dialog',{name:'Temporary map point'});
+ await dialog.getByLabel('Search saved station names or addresses').waitFor();
+ const mapHelp=dialog.locator('.category-help summary');
+ assert.equal(await mapHelp.count(),1);
+ await mapHelp.click();
+ assert.match(await dialog.locator('.category-help-text').innerText(),/not a general address or suburb/);
+ await mapHelp.click();
  await dialog.getByText('The Home Assistant map could not load.',{exact:false}).waitFor();assert.equal(await button(dialog,'Use this location').isEnabled(),false);
- await page.evaluate(()=>installMap());await button(dialog,'Retry map').click();await button(dialog,'Move synthetic map pin').click();
+ await page.evaluate(()=>{installMap();const original=panel.api.bind(panel);panel.api=(op,payload)=>op==='lookup'?Promise.resolve(window.emptyMapLookup?{matches:[],total_matches:0}:{matches:[{label:'Synthetic station',latitude:-36.12,longitude:146.78}],total_matches:20,limited:true}):original(op,payload);});
+ await button(dialog,'Retry map').click();
+ await dialog.getByLabel('Search saved station names or addresses').fill('Example');await button(dialog,'Find station').click();
+ await dialog.getByText('Showing 1 saved station match; more may exist.',{exact:false}).waitFor();
+ await page.evaluate(()=>{window.emptyMapLookup=true;});await button(dialog,'Find station').click();
+ await dialog.getByText('No usable saved station matches.',{exact:false}).waitFor();
+ await button(dialog,'Move synthetic map pin').click();
  assert.match(await dialog.innerText(),/Selected pin/);if(profile.name==='phone')await screenshot('map-contract');
  await button(dialog,'Use this location').click();await dialog.waitFor({state:'detached'});
  await results(page,root,'find',{origin:'coordinates'});
@@ -360,8 +384,17 @@ async function sourcesJourney({page,root,policy,screenshot}){
   await panel.search(false,{refresh:true});
  },{policy});
  await results(page,root,'find');await root.locator('#find .source-legend').waitFor();assert.equal(await root.locator('#find .source-legend li').count(),2);
- assert.equal(await root.locator('#find .required-result-notices .source-notice').count(),2);assert.ok(!(await root.locator('#find .required-result-notices').innerText()).includes('[year]'));
+ const expectedNotices=await page.evaluate(policy=>{const year=new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Australia/Brisbane'}).format(new Date());return policy.notices.map(n=>n.text.replace('[year]',year));},policy);
+ assert.deepEqual(await root.locator('#find .required-result-notices .source-notice').allTextContents(),expectedNotices);
+ await page.evaluate(()=>panel.openStationDetails(panel.rows.find(row=>row.provider==='QLD'),panel.shadowRoot.querySelector('#find .station-card-action')));
+ const details=root.locator('.station-dialog');await details.waitFor();
+ assert.deepEqual(await details.locator(':scope > .source-notice').allTextContents(),expectedNotices);
+ await closeDetails(root);
  assert.equal(await page.evaluate(()=>panel.shadowRoot.querySelector('main').scrollWidth>panel.shadowRoot.querySelector('main').clientWidth+1),false);await screenshot('sources');
+ await go(page,root,'home');
+ await page.waitForFunction(()=>!panel.busy&&panel.rows.some(row=>row.provider==='QLD'));
+ assert.equal(await root.locator('.overview-notices .required-result-notices').isVisible(),true);
+ assert.deepEqual(await root.locator('.overview-notices .required-result-notices .source-notice').allTextContents(),expectedNotices);
 }
 const journeys=[['search',searchJourney],['favourites-stats',favouritesStatsJourney],['settings-locations',settingsLocationsJourney],['details-notices',detailsNoticesJourney],['map',mapJourney],['sources',sourcesJourney]];
 async function recordFailure(page,error,meta){

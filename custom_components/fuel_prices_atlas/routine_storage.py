@@ -4,17 +4,31 @@ Daily private shards bound directory sizes; the hash chain spans every shard.
 Reservations, handoffs, responses and outcomes remain distinct evidence.
 """
 from pathlib import Path
+from bisect import bisect_left
 from datetime import datetime,timedelta
 import logging
+import os
 import re
 from .fuelcheck_storage import PrivateDirectory,encode,decode,digest,StorageError
 from . import provider_snapshots as sources,provider_compliance as compliance
 from .routine_sequence import CheckpointAnchor,EventView,checkpoint_bytes,numbered_events,read_checkpoint,sequence_tip
-from .routine_journal import ACTIVE,FENCE,HEAD,RETIREMENT,TAIL_LIMIT,Journal
-from .routine_retirement import publication,seed_retirement,cache_roots,release_identity_roots
+from .routine_journal import ACTIVE,BODY_RETIREMENT,FENCE,HEAD,RETIREMENT,TAIL_LIMIT,Journal
+from .routine_retirement import PublicationBatch,publication,seed_retirement,cache_roots,release_identity_roots
 from .routine_policy import POLICIES,WINDOW,utc
 
 _LOGGER = logging.getLogger(__name__)
+REPLAY_SCAN_LIMIT=256
+RETIRE_SCAN_LIMIT=64
+RETIRE_BATCH_LIMIT=32
+
+
+def replay_may_have_caches(path):
+    """Return None when the bounded scan cannot establish absence."""
+    with os.scandir(path) as entries:
+        for index,entry in enumerate(entries):
+            if index>=REPLAY_SCAN_LIMIT:return None
+            if entry.name.startswith('cache-') and entry.name.endswith('.json'):return True
+    return False
 
 class BudgetHold(ValueError):pass
 
@@ -25,6 +39,7 @@ class Store:
         self.path=Path(path);self.provider=provider;self.compliance_controls=compliance_controls
         self.local_replay=None
         self.expired_validation=None
+        self._retirement_scan_cursor=0
         self.io=PrivateDirectory(path,create=create)
         try:self._initialize(provider,account,connection,ceiling,create,seed,_initial_load)
         except BaseException:
@@ -121,8 +136,15 @@ class Store:
         return self.path.with_name(self.provider+'-journal-v2')
 
     def _has_fence(self):
-        exists=getattr(getattr(self.io,'directory',None),'exists',None)
-        return exists(FENCE) if exists is not None else FENCE in self.io.names()
+        directory=getattr(self.io,'directory',None)
+        exists=getattr(directory,'exists',None)
+        if exists is not None:return exists(FENCE)
+        if directory is None:return FENCE in self.io.names()  # Isolated test directory.
+        directory.check()
+        try:os.lstat(directory.path/FENCE);found=True
+        except FileNotFoundError:found=False
+        directory.check()
+        return found
 
     def _open_journal(self):
         if not self._has_fence():
@@ -138,20 +160,105 @@ class Store:
     def _fence(self):
         return dict(schema='fpa.routine.authority.v2',origin=digest(encode(self.origin)))
 
-    def activate_checkpoint(self):
+    def checkpoint_activation_preview(self):
+        """Read-only, provider-scoped status; no migration or retirement authority."""
+        with self.io.locked():
+            journal=self._open_journal()
+            if journal is not None:
+                try:
+                    anchor,projection,tail,_,head=journal.load()
+                    state=self._state(tail,base=self._restore_projection(anchor,projection))
+                    active=journal.has_record(ACTIVE)
+                    if active and decode(journal.io.read(ACTIVE))!=self._fence():
+                        raise StorageError('routine_v2_active_unverified')
+                    legacy_retirement=journal.retirement_enabled()
+                    body_retirement=journal.body_retirement_enabled()
+                    result=dict(provider=self.provider,state='active' if active else 'activation_incomplete',tip=head['tip'],
+                                pending=len(state['pending']),hold=bool(state['hold']),
+                                legacy_retirement_marker=legacy_retirement,
+                                recurring_body_marker=body_retirement)
+                    if not active:
+                        result['eligible_to_review']=not legacy_retirement and not state['pending'] and not state['hold']
+                        result['review_token']=self._incomplete_review_token(head,self._legacy_body_names())
+                    else:
+                        enabled=body_retirement or legacy_retirement
+                        result['routine_housekeeping_authorised']=enabled
+                        result['eligible_to_review']=(not enabled and 'legacy_body_roots' in state
+                                                      and not state['pending'] and not state['hold'])
+                        if result['eligible_to_review']:
+                            result['review_token']=self._housekeeping_review_token(head,self._legacy_body_names())
+                    return result
+                finally:
+                    journal.close()
+            events,tip=self.scan()
+            state=self._state(events)
+            bodies=self._legacy_body_names()
+            legacy_marker,recurring_marker=self._marker_state()
+            # Do not report private content, account identity or raw paths.
+            return dict(provider=self.provider,state='legacy',tip=len(events),
+                        pending=len(state['pending']),hold=bool(state['hold']),
+                        legacy_retirement_marker=legacy_marker,recurring_body_marker=recurring_marker,
+                        legacy_body_count=len(bodies),
+                        eligible_to_review=not legacy_marker and not state['pending'] and not state['hold'],
+                        review_token=self._migration_review_token(len(events),tip,bodies))
+
+    def _legacy_body_names(self):
+        return sorted(name for name in self.io.names() if re.fullmatch(r'body-[0-9a-f]{64}\.bin',name))
+
+    def _marker_state(self):
+        # An inert prepared journal can survive an interrupted cutover.
+        if not self._journal_path().exists():return False,False
+        journal=Journal(self._journal_path(),self.origin)
+        try:return journal.retirement_enabled(),journal.body_retirement_enabled()
+        finally:journal.close()
+
+    def _migration_review_token(self,sequence,tip,bodies):
+        return digest(encode(dict(schema='fpa.routine.migration-review.v1',
+                                  origin=digest(encode(self.origin)),sequence=sequence,tip=tip,
+                                  body_names_sha256=digest(encode(bodies)),markers=self._marker_state())))
+
+    def _incomplete_review_token(self,head,bodies):
+        return digest(encode(dict(schema='fpa.routine.migration-resume-review.v1',
+                                  origin=digest(encode(self.origin)),tip=head['tip'],digest=head['digest'],
+                                  body_names_sha256=digest(encode(bodies)),markers=self._marker_state())))
+
+    def _housekeeping_review_token(self,head,bodies):
+        return digest(encode(dict(schema='fpa.routine.housekeeping-review.v1',
+                                  origin=digest(encode(self.origin)),tip=head['tip'],digest=head['digest'],
+                                  body_names_sha256=digest(encode(bodies)),markers=self._marker_state())))
+
+    def activate_checkpoint(self,*,review_token=None):
         """Explicit migration entry point. Never invoked by HA setup or reload."""
         with self.io.locked():
             active=self._open_journal()
             if active is not None:
                 try:
-                    anchor=active.load()[0]
+                    anchor,projection,tail,_,head=active.load()
+                    if review_token is not None:
+                        state=self._state(tail,base=self._restore_projection(anchor,projection))
+                        if (active.has_record(ACTIVE) or
+                                review_token!=self._incomplete_review_token(head,self._legacy_body_names())):
+                            raise StorageError('routine_migration_preview_changed')
+                        if state['pending'] or state['hold'] or active.retirement_enabled():
+                            raise StorageError('routine_migration_review_required')
                     self._confirm_active(active)
                     return anchor
                 finally:
                     active.close()
             events,tip=self.scan()
             state=self._state(events)
+            bodies=self._legacy_body_names()
+            if review_token is not None:
+                if (type(review_token) is not str or
+                        review_token!=self._migration_review_token(len(events),tip,bodies)):
+                    raise StorageError('routine_migration_preview_changed')
+                if state['pending'] or state['hold'] or self._marker_state()[0]:
+                    raise StorageError('routine_migration_review_required')
             anchor=CheckpointAnchor(len(events),tip)
+            # Every body present at the cutover is legacy evidence, even if it
+            # is not referenced by a surviving generation. A future identical
+            # body hash remains protected until separate legacy authority.
+            state['legacy_body_roots']=[name[5:-4] for name in bodies]
             # Encode an immutable range per legacy day, never a directory scan
             # cursor. Each range is bound to the verified migration anchor.
             ranges={}
@@ -167,7 +274,7 @@ class Store:
             path=self._journal_path()
             journal=Journal(path,self.origin,create=not path.exists())
             try:
-                if HEAD not in journal.io.names():
+                if not journal.has_record(HEAD):
                     journal.checkpoint(anchor,projection)
                 verified_anchor,verified_projection,tail,_,head=journal.load()
                 if verified_anchor!=anchor or verified_projection!=projection:
@@ -185,12 +292,12 @@ class Store:
 
     def _confirm_active(self,journal):
         raw=encode(self._fence())
-        if ACTIVE not in journal.io.names():
+        if not journal.has_record(ACTIVE):
             journal.io.write_once(ACTIVE,raw)
         if journal.io.read(ACTIVE)!=raw:
             raise StorageError('routine_v2_active_unverified')
 
-    def maintain_checkpoint(self,now,*,identity_sources=None):
+    def maintain_checkpoint(self,now,*,identity_sources=None,return_state=False):
         """Run a single pass after readiness under the provider writer lock."""
         from .routine_compaction import compact_prefix
         with self.io.locked():
@@ -200,18 +307,24 @@ class Store:
             try:
                 anchor,projection,tail,_,head=journal.load()
                 retire=journal.retirement_enabled()
-                if len(tail)<32 and not retire:
+                body_retire=journal.body_retirement_enabled()
+                if len(tail)<32 and not retire and not body_retire:
                     return False
                 state=self._state(tail,base=self._restore_projection(anchor,projection))
                 if state['pending'] or state['hold']:
                     return False
-                if retire:
+                if body_retire and not retire and 'legacy_body_roots' not in state:
+                    raise StorageError('routine_legacy_body_classification_missing')
+                if retire or body_retire:
                     if self.provider=='QLD' and state.get('retirement') is not None:
                         plan=release_identity_roots(state['retirement'],cache_roots(state['cache']),identity_sources)
                         state=dict(state,retirement=plan)
-                    state,retired=self._retire_bodies(state,identity_sources=identity_sources)
-                    state,legacy_retired=self._retire_legacy_events(state)
-                    retired=retired or legacy_retired
+                    protected=() if retire else state['legacy_body_roots']
+                    state,retired=self._retire_bodies(state,identity_sources=identity_sources,
+                                                       extra_protected=protected,legacy_sorted=not retire)
+                    if retire:
+                        state,legacy_retired=self._retire_legacy_events(state)
+                        retired=retired or legacy_retired
                 else:
                     retired=False
                 if len(tail)<32 and not retired:
@@ -220,22 +333,35 @@ class Store:
                     from .vic_replay import close_expired_validation
                     receipt=close_expired_validation(self,state)
                     if receipt is not None:
-                        state=dict(state,closed_vic_validation=receipt)
                         replay=self.path.parent/'VIC-replay'
-                        if not any(replay.glob('cache-*.json')):
+                        remaining=replay_may_have_caches(replay)
+                        if remaining is None and not getattr(self,'_vic_replay_scan_hold',False):
+                            _LOGGER.warning('VIC replay evidence retained: bounded cache scan could not establish absence')
+                        self._vic_replay_scan_hold=remaining is None
+                        if remaining is not None:state=dict(state,closed_vic_validation=receipt)
+                        if remaining is False:
                             root=receipt['retained_price_sha256']
                             state['retirement']=dict(queue=sorted({root}-cache_roots(state['cache'])),protected=[])
                 compacted=compact_prefix(self,state,utc(now))
                 journal.checkpoint(CheckpointAnchor(head['tip'],head['digest']),
                                    self._checkpoint_projection(compacted),previous=head)
-                return True
+                return compacted if return_state else True
             finally:
                 journal.close()
 
-    def _retire_bodies(self,state,*,identity_sources=None):
+    def _retire_bodies(self,state,*,identity_sources=None,extra_protected=(),legacy_sorted=False):
         plan=state.get('retirement')
         if plan is None or not plan['queue']:
             return state,False
+        if legacy_sorted:
+            # The restored legacy-root array was verified strictly sorted below.
+            # Search only the bounded candidate window without copying it all.
+            def legacy_contains(root):
+                index=bisect_left(extra_protected,root)
+                return index<len(extra_protected) and extra_protected[index]==root
+        else:
+            extra_protected=set(extra_protected)
+            def legacy_contains(root):return root in extra_protected
         protected=cache_roots(state['cache']) | set(plan['protected']) | set(plan.get('identity',()))
         # Queue entries stay committed until the head switches. An interruption
         # after unlink is safe, and a retry treats missing bodies as completed.
@@ -245,20 +371,39 @@ class Store:
         # recheck the latest committed local claims before touching its body.
         catalogues={d['body_sha256'] for d in documents}
         catalogues.update(plan.get('released_identity',()))
-        for root in plan['queue']:
+        queue=plan['queue']
+        start=self._retirement_scan_cursor%len(queue)
+        # Bound the Python-level candidate scan even when the queue begins with
+        # a large protected legacy backlog. Rotate in memory so later new roots
+        # still receive attention. Crash/restart may rescan but cannot delete a
+        # protected root; the durable queue remains the source of truth.
+        inspected=0
+        for offset in range(min(RETIRE_SCAN_LIMIT,len(queue))):
+            root=queue[(start+offset)%len(queue)]
+            inspected=offset+1
+            if legacy_contains(root):
+                continue
             if self.provider=='QLD' and root in catalogues and (identity_sources is None or root in identity_sources):
                 continue
             batch.append(root)
-            if len(batch)==8:
+            if len(batch)==RETIRE_BATCH_LIMIT:
                 break
+        next_root=queue[(start+inspected)%len(queue)]
         if not batch:
+            self._retirement_scan_cursor=(start+inspected)%len(queue)
             return state,False
         for root in batch:
             if root not in protected:
                 self._remove_superseded_body(root)
-        retired=set(batch)-protected
-        updated=dict(plan,queue=[root for root in plan['queue'] if root not in batch],
-                     released_identity=[root for root in plan.get('released_identity',()) if root not in batch])
+        selected=set(batch);retired=selected-protected
+        remaining=[];next_index=None
+        for root in queue:
+            if root in selected:continue
+            if root==next_root:next_index=len(remaining)
+            remaining.append(root)
+        self._retirement_scan_cursor=next_index if next_index is not None else 0
+        updated=dict(plan,queue=remaining,
+                     released_identity=[root for root in plan.get('released_identity',()) if root not in selected])
         return dict(state,retirement=updated,
                     identity_documents=[d for d in documents if d['body_sha256'] not in retired]),True
 
@@ -320,6 +465,31 @@ class Store:
             finally:
                 journal.close()
 
+    def authorise_body_retirement(self,*,review_token=None):
+        """Authorise recurring bodies only after legacy classification exists."""
+        with self.io.locked():
+            journal=self._open_journal()
+            if journal is None:
+                raise StorageError('routine_v2_authority_missing')
+            try:
+                anchor,projection,tail,_,head=journal.load()
+                if not journal.has_record(ACTIVE) or decode(journal.io.read(ACTIVE))!=self._fence():
+                    raise StorageError('routine_v2_active_unverified')
+                state=self._state(tail,base=self._restore_projection(anchor,projection))
+                if 'legacy_body_roots' not in state:
+                    raise StorageError('routine_legacy_body_classification_missing')
+                if state['pending'] or state['hold']:
+                    raise StorageError('routine_migration_review_required')
+                if (review_token is not None and review_token!=
+                        self._housekeeping_review_token(head,self._legacy_body_names())):
+                    raise StorageError('routine_migration_preview_changed')
+                if not journal.body_retirement_enabled():
+                    journal.io.write_once(BODY_RETIREMENT,encode(journal.body_retirement_authority()))
+                if not journal.body_retirement_enabled():
+                    raise StorageError('routine_v2_body_retirement_authority_unverified')
+            finally:
+                journal.close()
+
     def state(self):
         journal=self._open_journal()
         if journal is not None:
@@ -340,7 +510,7 @@ class Store:
         projection['handoffs']=sorted(state['handoffs'])
         for key in ('last','last_success','next_due'):
             projection[key]={op:at.isoformat() for op,at in state[key].items()}
-        for key in ('archived_usage','retirement','identity_documents','legacy_retirement','closed_vic_validation'):
+        for key in ('archived_usage','retirement','identity_documents','legacy_retirement','legacy_body_roots','closed_vic_validation'):
             if key in state:
                 projection[key]=state[key]
         return projection
@@ -348,11 +518,20 @@ class Store:
     def _restore_projection(self,anchor,projection):
         required={'cache','hold','cycles','events','last_at','pending','responses',
                   'handoffs','last','last_success','next_due'}
-        optional={'archived_usage','retirement','identity_documents','legacy_retirement','closed_vic_validation'}
+        optional={'archived_usage','retirement','identity_documents','legacy_retirement','legacy_body_roots','closed_vic_validation'}
         if not required<=projection.keys() or projection.keys()-required-optional:
             raise StorageError('routine_v2_projection_invalid')
         try:
             state=dict(projection)
+            if 'legacy_body_roots' in state:
+                roots=state['legacy_body_roots']
+                if type(roots) is not list:raise StorageError('routine_legacy_body_classification_invalid')
+                previous=None
+                for root in roots:
+                    if (type(root) is not str or re.fullmatch(r'[0-9a-f]{64}',root) is None
+                            or previous is not None and root<=previous):
+                        raise StorageError('routine_legacy_body_classification_invalid')
+                    previous=root
             last_at=state.pop('last_at')
             events=EventView(anchor.tip,tuple((i,v) for i,v in state['events']))
             if (anchor.tip and (not events or events.numbered[-1][0]!=anchor.tip or events[-1]['at']!=last_at)
@@ -382,7 +561,7 @@ class Store:
         pending={};last={};last_success={};cache=None;hold=None;next_due={}
         responses={};handoffs=set();cycles=[]
         start=0
-        retirement=None
+        retirement=None;retirement_batch=None
         if base is not None:
             pending=base['pending'].copy()
             last=base['last'].copy()
@@ -420,8 +599,9 @@ class Store:
             elif kind=='finish':
                 if not event['requests'] or any(r not in pending for r in event['requests']):raise StorageError('routine_completion_conflict')
                 for r in event['requests']:pending.pop(r)
-                if retirement is not None:
-                    retirement=publication(self.provider,retirement,cache,event)
+                if retirement is not None and event.get('cache') is not None:
+                    if retirement_batch is None:retirement_batch=PublicationBatch(self.provider,retirement)
+                    retirement_batch.apply(cache,event)
                 cycles.append(event);hold=event['hold'];next_due[event['operation']]=utc(datetime.fromisoformat(event['next_due']))
                 if event.get('cache') is not None:cache=event['cache'];last_success[event['operation']]=utc(datetime.fromisoformat(event['at']))
             elif kind=='seed_cache':
@@ -437,9 +617,9 @@ class Store:
         state=dict(events=events,pending=pending,last=last,last_success=last_success,cache=cache,
             hold=hold,next_due=next_due,handoffs=handoffs,responses=responses,cycles=cycles)
         if retirement is not None:
-            state['retirement']=retirement
+            state['retirement']=retirement_batch.result() if retirement_batch is not None else retirement
         if base is not None:
-            for key in ('archived_usage','identity_documents','legacy_retirement','closed_vic_validation'):
+            for key in ('archived_usage','identity_documents','legacy_retirement','legacy_body_roots','closed_vic_validation'):
                 if key in base:
                     state[key]=base[key]
         return state
@@ -461,7 +641,7 @@ class Store:
             self._state(events)
             anchor=CheckpointAnchor(len(events),tip)
             projection={'events':events}
-            raw=checkpoint_bytes(self.origin,anchor,projection,encode=encode)
+            raw=checkpoint_bytes(self.origin,anchor,projection,encode=encode,canonical=True)
         if len(raw)>32*1024*1024:
             raise StorageError('routine_migration_shadow_limit')
         with destination.locked():
@@ -617,6 +797,7 @@ class Store:
             from .fuelcheck_consumer import adapter
             from .onegov_combined import Bundle
             if isinstance(value,Bundle):
+                compliance.require_legacy_store([d.acquisition.selector for d in value.datasets])
                 docs=[(d.raw_source,d.acquisition.body_sha256) for d in value.datasets]
                 docs.extend((e['raw'],digest(e['raw'])) for e in value.evidence.values())
                 meta=dict(type='OneGovCombined.v1',references=[adapter.checkpoint(d) for d in value.datasets],
@@ -624,6 +805,7 @@ class Store:
                     reference=next((adapter.checkpoint(d) for d in value.datasets if d.acquisition.selector=='NSW'),None),
                     evidence={op:dict(body_sha256=digest(e['raw']),started_at=e['started_at'],finished_at=e['finished_at']) for op,e in value.evidence.items()})
             else:
+                compliance.require_legacy_store([value.acquisition.selector])
                 docs=[(value.raw_source,value.acquisition.body_sha256)]
                 meta=dict(type='NSW',reference=adapter.checkpoint(value))
         elif self.provider=='VIC':

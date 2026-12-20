@@ -106,3 +106,29 @@ def test_row_generation_rechecks_store_authority_without_holding_row_lock(monkey
     cache.host.snapshots = {'QLD': SimpleNamespace(provider='VIC', rows=(row,))}
     denied['VIC'] = 'use_not_cleared'
     assert cache._rows() == ()
+
+
+@pytest.mark.asyncio
+async def test_cached_search_rows_do_not_wait_for_routine_maintenance_lock(monkeypatch):
+    from custom_components.fuel_prices_atlas import price_quality
+    monkeypatch.setattr(price_quality,'flags',lambda rows:{})
+    class ControlledCache(Cache):
+        def compliance_reason(self,provider,action='display',viewer_id=None):return None
+    row=SimpleNamespace(basis=AU_BASIS,kind='synthetic')
+    io_lock=threading.RLock();held=threading.Event();release=threading.Event()
+    cache=ControlledCache.__new__(ControlledCache)
+    cache.family=SimpleNamespace(datasets={})
+    cache.host=SimpleNamespace(snapshots={'VIC':SimpleNamespace(provider='VIC',rows=(row,))},
+                               routine=SimpleNamespace(_io_lock=io_lock))
+    cache._row_cache={'lock':threading.RLock(),'key':None,'rows':None,'sources':None}
+    cache._family_metadata={}
+    def maintenance():
+        with io_lock:held.set();assert release.wait(5)
+    thread=threading.Thread(target=maintenance,daemon=True);thread.start()
+    try:
+        assert await asyncio.to_thread(held.wait,2)
+        assert await asyncio.wait_for(asyncio.to_thread(cache._rows),1)==(row,)
+        assert thread.is_alive()
+    finally:
+        release.set();await asyncio.to_thread(thread.join,2)
+    assert not thread.is_alive()

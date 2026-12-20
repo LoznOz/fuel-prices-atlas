@@ -51,6 +51,11 @@ class Search(HomeAssistantView):
             if type(message) is not dict or set(message)!={'operation','payload'}:raise ValueError()
             payload=message['payload']
             if type(payload) is not dict:raise ValueError()
+            stable_generation=(cache.compact_generation(user.id)
+                if message['operation'] in ('catalog','lookup','query','status') and hasattr(cache,'compact_generation') else None)
+            if message['operation']=='status' and stable_generation is not None:
+                from .status_projection import signature as status_signature
+                stable_generation=(stable_generation,status_signature(cache))
             if message['operation']=='catalog':
                 if payload:raise ValueError()
                 value=await request.app['hass'].async_add_executor_job(cache.catalog_private,user.id) if hasattr(cache,'catalog_private') else await request.app['hass'].async_add_executor_job(cache.catalog)
@@ -149,22 +154,24 @@ class Search(HomeAssistantView):
                 if set(payload)!={'text'}:raise ValueError()
                 value=await request.app['hass'].async_add_executor_job(cache.lookup_private,payload['text'],user.id) if hasattr(cache,'lookup_private') else await request.app['hass'].async_add_executor_job(cache.lookup,payload['text'])
             elif message['operation']=='query':
-                hass=request.app['hass']
-                browse=payload.get('browse')
-                compact=type(browse) is dict and browse.get('compact') is True and hasattr(cache,'compact_generation')
-                generation=cache.compact_generation(user.id) if compact else None
                 query=partial(cache.query,payload,viewer_id=user.id) if hasattr(cache,'source_licences') else partial(cache.query,payload)
-                value=await hass.async_add_executor_job(query)
-                if compact:
-                    text=await hass.async_add_executor_job(json.dumps,value)
-                    if hass.data.get(DATA) is not cache or cache.compact_generation(user.id)!=generation:
-                        return web.json_response({'error':'search_inputs_changed'},status=409,headers={'Cache-Control':'no-store'})
-                    return web.Response(text=text,content_type='application/json',headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+                value=await request.app['hass'].async_add_executor_job(query)
             else:raise ValueError()
         except (ValueError,TypeError,KeyError,RecursionError) as error:
-            if str(error) in ('identity_episode_requires_new_favourite','identity_location_confirmation_required','identity_review_changed','identity_retirement_plan_changed'):
+            if str(error) in ('identity_episode_requires_new_favourite','identity_location_confirmation_required','identity_review_changed','identity_retirement_plan_changed','status_inputs_changed'):
                 return web.json_response({'error':str(error)},status=409,headers={'Cache-Control':'no-store'})
             return web.json_response({'error':'invalid_search'},status=400)
+        if stable_generation is not None:
+            hass=request.app['hass']
+            try:text=await hass.async_add_executor_job(json.dumps,value)
+            except (ValueError,TypeError,KeyError,RecursionError):return web.json_response({'error':'invalid_search'},status=400)
+            if not user.is_active or hass.data.get(DATA) is not cache:
+                return web.json_response({'error':'search_inputs_changed'},status=409,headers={'Cache-Control':'no-store'})
+            current_generation=cache.compact_generation(user.id)
+            if message['operation']=='status':current_generation=(current_generation,status_signature(cache))
+            if current_generation!=stable_generation:
+                return web.json_response({'error':'search_inputs_changed'},status=409,headers={'Cache-Control':'no-store'})
+            return web.Response(text=text,content_type='application/json',headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
         if message['operation'] in ('monitors','monitor_history','monitor_save','monitor_delete','favourite_save','favourite_delete','statistics_save'):
             text=await request.app['hass'].async_add_executor_job(json.dumps,value)
             if coordinator._closed or coordinator.public_generation(user.id)!=generation:

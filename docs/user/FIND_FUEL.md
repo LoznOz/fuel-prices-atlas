@@ -13,7 +13,7 @@ Changing the location keeps your selected fuel and radius.
 **Test locations**, under either **Locations** or **Find fuel → Change search**,
 offers public defaults including border areas. Choose location from the
 Test locations dropdown in Change search to apply a temporary search. Add,
-edit, delete or restore points under Locations in the current browser. Home and installation-wide Saved places use their existing settings.
+edit, delete or restore points under **Settings → Edit Locations → Test locations** in the current browser. Home and installation-wide Saved places use their existing settings.
 
 To search around a station, choose **Station address from saved catalogue**, enter the station name,
 address or suburb, and select **Find stations**. Choose a match and select
@@ -105,9 +105,13 @@ observed history and State Price Overview expand separately. History uses actual
 observations and recorded gaps. Source colours identify the represented source,
 not stock, price quality or endorsement.
 
-FPA uses HA's configured timezone for ordinary timestamps even when this browser
-is elsewhere. Original aware ISO values and unverified source-time text remain
-available as evidence. A price marked **Unusual price** differs strongly from a
+FPA formats ordinary timestamps using your Home Assistant language, clock and
+local-or-server time-zone preferences, with the HA instance settings as a
+fallback. FuelWatch publication times identify their Perth time zone. Original
+aware ISO values and unverified source-time text remain available as evidence.
+When a source time has no verified zone, station details retain its stated clock
+time, include seconds and label the zone as unverified or inferred; they do not
+convert it as a confirmed instant. A price marked **Unusual price** differs strongly from a
 sufficient nearby same-provider/fuel/day/temporal group. It remains visible and in
 the same exact-price ranking; the flag does not establish that the provider is
 wrong. Sparse groups remain unassessed. Delayed prices retain their separate warning.
@@ -120,9 +124,11 @@ retained and are not retrospectively assigned a cause.
 ## Map selection
 
 Add/Edit test locations and Temporary map point share HA map selection. Tap or
-move the marker, give a saved test point a name and explicitly Save. Search
-saved addresses accepts station, address and suburb words in eligible local
+move the marker, give a saved test point a name and explicitly Save. **Search
+saved station names or addresses** accepts station, address and suburb words in eligible local
 records. Select its station point and adjust the marker for a different point.
+When there are more matching stations than the list shows, FPA says the results
+are limited; refine the search or select a point on the map.
 This lookup makes no provider request or external geocoder call. If there is no
 match, select on the map. Manual latitude/longitude entry is not required.
 

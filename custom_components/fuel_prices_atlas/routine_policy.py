@@ -46,9 +46,10 @@ def parse(provider,value):
 
 def estimates(provider,options):
     v=parse(provider,options);prices=ceil(31*1440/v['price_minutes'])
-    if provider=='WA':return dict(days=31,prices=prices*len(POLICIES['WA']['operations']),references=0,
-        total=prices*len(POLICIES['WA']['operations']),local_ceiling=v['rolling_limit'],provider_numeric_quota=None,
-        activation='dormant; RSS rights and complete query contract unverified')
+    if provider=='WA':
+        products=len({operation.split('-')[0] for operation in POLICIES['WA']['operations']})
+        return dict(days=31,prices=31*products,references=0,total=31*products,
+                    bootstrap_extra=products,local_ceiling=v['rolling_limit'],provider_numeric_quota=None)
     if provider=='NT':
         # At most 50 ten-outlet batches per cohort, plus token and reference work.
         references=ceil(31*24/v['catalogue_hours'])

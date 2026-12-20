@@ -95,7 +95,7 @@ async function favouriteActions({page,root,screenshot}){
  await manage.waitFor();await add.waitFor();
  await screenshot('saved');
  await manage.click();await active(page,root,'settings');
- await button(root.locator('#settings'),'Remove favourite').click();
+ await root.locator('#settings').getByRole('button',{name:/^Delete favourite /}).first().click();
  await button(editor,'Remove').click();await editor.waitFor({state:'detached'});
  await go(page,root,'stats');
  await add.waitFor();
@@ -148,7 +148,7 @@ async function sourceHelpAndConfirmation({page,root,policy,screenshot}){
  const sources=root.locator('#data-sources');
  const sections=root.locator('.manage-sources > .settings-category > summary');
  assert.deepEqual((await sections.allTextContents()).slice(0,4),
-  ['Area price monitors','Attributions','Fuel price extremes sensors','API request limits']);
+  ['Attributions','Fuel price extremes sensors','API request limits','API credentials & provider setup']);
  const typography=await sections.evaluateAll(nodes=>nodes.slice(0,4).map(node=>{
   const s=getComputedStyle(node), row=getComputedStyle(node.parentElement);
   return [s.fontWeight,s.fontSize,row.borderBottomStyle];
@@ -185,7 +185,7 @@ async function sourceHelpAndConfirmation({page,root,policy,screenshot}){
  await advanced.click();
  await screenshot('sources-controls');
  const attributions=root.locator('#settings .source-attribution');
- await attributions.locator('summary').click();
+ await attributions.locator(':scope>summary').click();
  await attributions.getByText('Copyright 2025 FuelWatch. All Rights Reserved.',{exact:true}).waitFor();
  await page.evaluate(()=>{window.holdProvider=true;});
  await manage.click();
@@ -202,9 +202,11 @@ async function sourceHelpAndConfirmation({page,root,policy,screenshot}){
  assert.equal(await dialog.locator('.ha-exit:visible').count(),0);
  await screenshot('modal-back-icon',headerBack);
  if(await dialog.getByRole('heading',{name:'Update management'}).count()){
-  const help=button(dialog,'Help');
+  const help=dialog.locator('.standard-help');
   await help.click();
-  await dialog.getByText(/Routine updates configures automatic acquisition/).waitFor();
+  await dialog.locator('.provider-dialog-help li').getByText(/to configure automatic acquisition/).waitFor();
+  assert.equal(await dialog.locator('.provider-dialog-help li').count(),3);
+  assert.equal(await dialog.locator('.provider-dialog-help a').getAttribute('href'),'https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/PROVIDERS.md');
   await screenshot('update-management-help');
   await help.click();
   const connection=button(dialog,'Connection & source use');
@@ -225,9 +227,9 @@ async function sourceHelpAndConfirmation({page,root,policy,screenshot}){
  ]);
  assert.match(await dialog.getByRole('link',{name:'FuelWatch conditions',exact:true}).getAttribute('href'),/wa\.gov\.au.*terms-and-conditions-of-use$/);
  assert.equal(await dialog.getByText(/^Tick the acknowledgement/).isVisible(),false);
- await button(dialog,'Help').click();
- await dialog.getByText(/^Tick the acknowledgement/).waitFor();
- await button(dialog,'Help').click();
+ await dialog.locator('.standard-help').click();
+ await dialog.getByText(/Read the linked supplier conditions before agreeing/).waitFor();
+ await dialog.locator('.standard-help').click();
  await screenshot('wa-confirmation');
  await headerBack.click();
  assert.equal(await dialog.getByRole('checkbox',{name:/^(enabled|Enable routine updates)$/i,exact:true}).isChecked(),true);
@@ -235,12 +237,12 @@ async function sourceHelpAndConfirmation({page,root,policy,screenshot}){
  await button(dialog,'Continue').click();
  await dialog.getByText(/^Please confirm your acceptance/).waitFor();
  await button(dialog,'Confirm').click();
- await dialog.getByRole('status').getByText(/Tick I acknowledge/).waitFor();
+ await dialog.getByRole('status').getByText(/Select I agree to comply/).waitFor();
  assert.equal(await page.evaluate(()=>providerFlow.confirmed),0);
- await dialog.getByRole('checkbox',{name:'I acknowledge these conditions',exact:true}).check();
+ await dialog.getByRole('checkbox',{name:'I agree to comply with supplier terms and conditions',exact:true}).check();
  await button(dialog,'Confirm').click();
  await dialog.getByRole('checkbox',{name:/^(enabled|Enable routine updates)$/i,exact:true}).waitFor();
- assert.equal(await dialog.getByRole('status').getByText(/Tick I acknowledge/).count(),0);
+ assert.equal(await dialog.getByRole('status').getByText(/Select I agree to comply/).count(),0);
  assert.deepEqual(await page.evaluate(()=>[providerFlow.confirmed,providerFlow.enabled]),[1,false]);
  await button(dialog,'Cancel').click();await dialog.waitFor({state:'detached'});
  await button(sources.locator('[data-source-code=QLD]'),/^(Manage updates|Update management)$/).click();
@@ -272,13 +274,14 @@ async function testLocationsAndNationalStats({page,root,screenshot}){
  });
  await go(page,root,'locations');
  const locations=root.locator('#locations .test-locations');
- await locations.locator('summary').click();
  await button(locations,'Albury–Wodonga border').waitFor();
- await button(locations,'Add test location').click();
+ await button(root.locator('#locations'),'Edit Locations').click();
+ const manager=root.locator('#settings .location-management .test-locations');
+ await manager.locator(':scope > summary').click();
+ await button(manager,'Add test location').click();
  const dialog=root.getByRole('dialog');
  await dialog.getByLabel('Name',{exact:true}).fill('Offline border test');
- await dialog.getByLabel('Latitude').fill('-28.176');
- await dialog.getByLabel('Longitude').fill('153.54');
+ await button(dialog,'Move synthetic map pin').click();
  await button(dialog,'Save').click();
  assert.deepEqual(await page.evaluate(()=>{
   const key=panel.testLocationsKey(),saved=localStorage.getItem(key),user=panel.userId;
@@ -290,12 +293,13 @@ async function testLocationsAndNationalStats({page,root,screenshot}){
   localStorage.setItem(key,saved);
   return [isolated,corruptFallsBack,panel.readTestLocations().length];
  }),[true,true,2]);
- await button(locations,'Edit test location Offline border test').click();
+ await button(manager,'Edit test location Offline border test').click();
  await dialog.getByLabel('Name',{exact:true}).fill('Renamed border test');
  await button(dialog,'Save').click();
+ await go(page,root,'locations');
  await button(locations,'Renamed border test').click();
  await active(page,root,'find');
- await page.waitForFunction(()=>!panel.busy&&panel.applied?.origin?.latitude===-28.176);
+ await page.waitForFunction(()=>!panel.busy&&panel.applied?.origin?.latitude===-36.12);
  assert.equal(await page.evaluate(()=>panel.defaultSearchHome().id),'home');
  await button(root.locator('#find'),'Change search').click();
  const selector=root.locator('#find').getByLabel('Test locations',{exact:true});
@@ -306,13 +310,14 @@ async function testLocationsAndNationalStats({page,root,screenshot}){
  assert.deepEqual(await page.evaluate(()=>[panel.fuel.value,panel.radius.value,panel.rank]),preferences);
  assert.equal(await page.evaluate(()=>panel.defaultSearchHome().id),'home');
  await go(page,root,'locations');
- await locations.locator('summary').click();
- await button(locations,'Delete test location Renamed border test').click();
+ await button(root.locator('#locations'),'Edit Locations').click();
+ if(!await manager.evaluate(node=>node.open))await manager.locator(':scope > summary').click();
+ await button(manager,'Delete test location Renamed border test').click();
  await button(dialog,'Delete').click();
- await button(locations,'Restore defaults').click();
+ await button(manager,'Restore defaults').click();
  await button(dialog,'Restore defaults').click();
- assert.equal(await button(locations,'Renamed border test').count(),0);
- await button(locations,'Albury–Wodonga border').waitFor();
+ assert.equal(await button(manager,'Renamed border test').count(),0);
+ await button(manager,'Albury–Wodonga border').waitFor();
  await go(page,root,'stats');
  await root.getByText('Fuel price extremes',{exact:true}).click();
  await root.getByText('Test WA national extreme',{exact:true}).waitFor();

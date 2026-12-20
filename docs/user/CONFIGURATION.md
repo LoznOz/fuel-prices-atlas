@@ -27,6 +27,24 @@ a measured provider account balance and cannot grant additional provider access.
 Pausing retains credentials, accounting and saved prices, which remain subject
 to their normal eligibility and expiry rules.
 
+For the settings present when the form opens, supported provider forms show a
+conservative 31-day scheduled-request estimate, the local FPA limit and its
+estimated percentage. In the FPA panel, supported provider forms recalculate the
+estimate locally after an edit; native HA Help shows the estimate from when it
+opened. No provider request is made to calculate an estimate.
+This is not the actual remaining allowance; validation, recovery and other
+attempts can also consume it. NSW, ACT and Tasmania share one allowance. The NT
+upper bound assumes up to 50 outlet batches per cohort, so actual use depends on
+the catalogue and token expiry. FuelWatch follows its separately described daily
+schedule. Provider limits and holds continue to apply.
+
+In the panel's provider form, **Restore defaults** changes the proposed interval
+and local limit values; it does not save them or reset request accounting. Review
+and save the draft to apply it. The existing authorised ceiling and provider
+restrictions still apply. In native HA options, select **Prepare default values
+(review before saving)** to reopen the form with a draft; review and submit it
+separately to apply it. The current enabled state and request accounting remain.
+
 **Provider status and setup progress** shows existing acquisition facts and the
 number of native fuel-price sensors with usable values. Refreshing it makes no
 provider request. Long initial acquisitions can continue in the background; a
@@ -120,16 +138,18 @@ Help starts closed when entering a different screen or Settings category. Errors
 
 ## Settings categories
 
-- **Favourites** shows the saved station and fuel combinations and their history retention settings.
+- **Edit Locations** provides management for Saved places, Favourite stations, Area price monitors and Test locations. The Locations screen lists configured area monitors and links to their management settings; listing them does not refresh provider prices.
 - **Appearance & display** saves optional search heading, station name/price/distance/border and grouped jurisdiction colours for this HA user and browser. Station distances and search radii share a single Distance setting, with theme-appropriate orange as the default. Tomorrow and delayed price labels have separate colour settings. The defaults are theme-adjusted purple and red. The Tomorrow period selector uses the same Tomorrow colour. Low-contrast selections use readable defaults. **Reset to defaults** clears saved appearance choices.
 - **Navigation preferences** sets the preferred directions app.
-- **Manage sources** contains status, attribution, update options and Area price monitors, combined extrema sensors and **API request limits**. Read-only **Provider API activity** is under Stats, collapsed until opened (administrator only).
+- **Manage sources** contains status, attribution, update options, combined extrema sensors and **API request limits**. Read-only **Provider API activity** is under Stats, collapsed until opened (administrator only).
 - **API credentials & provider setup** at the bottom of **Manage sources** opens Home Assistant's integration configuration and reauthentication for administrators.
 - **Diagnostics & support** contains support snapshots and technical accounting.
-- **Test locations** is available from **Locations** and **Find fuel → Change search**. Use the compact selector in Change search. Add, edit, delete or restore points under Locations in the current HA user’s browser. Selecting one creates a temporary search and leaves fixed Home and Saved places intact. Add and Edit use the established Home Assistant map with a movable marker and a name field. Save keeps the selected point. Cancel retains the previous point.
+- **Test locations** is available from **Locations** and **Find fuel → Change search**. Use the compact selector in Change search. Add, edit, delete or restore points under **Settings → Edit Locations → Test locations** in the current HA user’s browser. Selecting one creates a temporary search and leaves fixed Home and Saved places intact. Add and Edit use the established Home Assistant map with a movable marker and a name field. Save keeps the selected point. Cancel retains the previous point.
 
 Use **Back** to return to Settings from a category. **Fuel price extremes** shows
 exactly one Lowest and Highest eligible observation for the selected fuel and area.
+**Stats → FPA storage** offers administrators an on-demand partial file-size
+measurement; see [its scope and exclusions](DIAGNOSTICS_AND_SUPPORT.md).
 A delayed winner has a clock and explicit delay text. It never becomes a
 live observation. Matching cached computations are reused; native HA sensors retain
 their separate temporal classes and Recorder identities.
@@ -159,7 +179,9 @@ choose **Use this location**. The point lasts for this panel session and leaves
 HA Home, Zones and saved places intact. If HA cannot load the map, use **Retry
 Map** after checking the connection.
 
-Saved places are native HA configuration subentries with stable IDs, shared across the installation. Select its single-line name to search there. The labelled edit and delete icon buttons manage it; Edit includes its name. Deletion requires confirmation. Administrators can add and manage places. Use **Add place**, choose a point on the map, name it and save. Home and Zone copies are also available. A deleted active place requires an explicit replacement.
+Saved places are native HA configuration subentries with stable IDs, shared across the installation. Select its single-line name in Locations to search there. Administrators can add, edit and delete them under **Settings → Edit Locations → Saved places**. Deletion requires confirmation. Use **Add place**, choose a point on the map, name it and save. Home and Zone copies are also available. A deleted active place requires an explicit replacement.
+If a saved-place rename or deletion cannot be confirmed, reopen Settings and
+refresh the places list before trying again.
 
 The active search, fuel, radius, order and navigation app belong to this browser, HA origin and HA user. Overview and Find fuel use the same search. On recognised insecure local HTTP, FPA uses HA Home by default and omits the device-location choice. Explicit saved or temporary choices for that origin take precedence. On supported HTTPS, FPA can reacquire a device fix and remembers only the mode. Home, saved places and the temporary map remain available if permission is denied or the device cannot supply a usable fix.
 
@@ -169,10 +191,15 @@ An additive migration marker records the initial Home decision. Deleting Previou
 
 ## Persistent monitoring
 
-Manage shared Area price monitors under **Settings → Manage sources**. Their
-fuel and radius remain fixed until an administrator edits them. One default
+Manage shared Area price monitors under **Settings → Edit Locations**. Their
+fuel and radius remain fixed until an administrator edits them. The radius must
+be greater than zero and no more than 500 km. One default
 Home monitor is created once. Manage the five station and fuel combinations
-under **Settings → Favourites** and read both sets of results in Stats.
+under **Settings → Edit Locations → Favourite stations** and read both sets of results in Stats.
+When a Favourite or Area price monitor has unsaved edits, Cancel offers Save,
+Discard or Continue editing. A save already in progress cannot be submitted twice.
+When removing either item, wait for the result. If removal cannot be confirmed,
+reopen Settings and review the saved state before trying again.
 
 History defaults to 28 days; 90 is optional. Only meaningful observed price/class changes and genuine availability gaps are stored, capped at 4,096 points per favourite. Retention is an FPA storage choice, not a provider-mandated period. Older points expire; high-frequency series may reach the cap earlier. No interpolation or invented daily sample is written. Source stop-use hides retained history; it does not rewrite evidence/accounting. See [entity semantics](ENTITIES.md) and [provider conditions](PROVIDERS.md).
 
@@ -252,13 +279,14 @@ Leaving the flow discards the pending update settings.
 
 ## Settings navigation
 
-The six compact Settings rows open dedicated category views. Use Settings/Back
-to return. Appearance & display → Section colours changes Find fuel (cyan),
+The compact Settings rows open dedicated category views. Administrators also
+see Backup & restore. Use Settings/Back to return. Appearance & display → Section colours changes Find fuel (cyan),
 Locations (purple), Stats (teal) and Settings (amber) accents and offers Reset
 section colours. Insufficient-contrast selections are rejected. Preferences are
 scoped to this HA user, server and browser; they contain no GPS position.
-Area Price monitor and HA State Price Overview sensor configuration is under
-Manage sources. Stats viewing filters do not retarget native HA entities.
+Area price monitors are managed under **Edit Locations**. Configuration for
+**Fuel price extremes sensors** remains under **Manage sources**. Stats viewing
+filters do not retarget native HA entities.
 Combined extrema permanently bind fuel, jurisdiction and lowest/highest role.
 Changing the saved selection activates distinct identities; returning restores
 their retained registry IDs/history. Two combined extrema are active for the

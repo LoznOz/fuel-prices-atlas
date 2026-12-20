@@ -12,6 +12,8 @@ from homeassistant.helpers.storage import Store
 from . import station_identity as model
 
 KEY = '_fpa_station_identity_v1'
+MAINTENANCE_REFERENCE_LIMIT = 256
+MAINTENANCE_REDIRECT_LIMIT = 64
 
 
 class IdentityStore(Store):
@@ -222,12 +224,23 @@ class Registry:
         """Return the exact catalogue roots still needed by current local claims."""
         if self.closed or self.status!='ready' or self.generation is None:
             return None
+        # Refuse a potentially large maintenance-only scan before allocating a
+        # reference list. None conservatively protects all QLD catalogues; it
+        # does not alter the registry or constrain normal identity lookups.
+        if (len(config['favourites'])+len(archived)+len(self.state['pending_import'])
+                > MAINTENANCE_REFERENCE_LIMIT):
+            self._maintenance_identity_hold('reference limit')
+            return None
         references=[(item['id'],item['identity']) for item in config['favourites']]
         references.extend(('archive:'+key,value['item']['identity']) for key,value in archived.items())
         unresolved=[]
-        for ref,identity in references:
-            if identity[0]=='QLD' and model.resolve(self.state,identity,reference_id=ref) is None:
-                unresolved.append(identity)
+        try:
+            for ref,identity in references:
+                if identity[0]=='QLD' and model.resolve(self.state,identity,reference_id=ref,max_hops=MAINTENANCE_REDIRECT_LIMIT) is None:
+                    unresolved.append(identity)
+        except model.IdentityTraversalLimit:
+            self._maintenance_identity_hold('redirect limit')
+            return None
         for item in self.state['pending_import'].values():
             claim=item.get('claim') or {}
             key=claim.get('key')
@@ -239,7 +252,14 @@ class Registry:
             if match is None:
                 return None
             sources.add(match[1])
+        self._qld_maintenance_bound_hold=False
         return frozenset(sources)
+
+    def _maintenance_identity_hold(self,reason):
+        if not getattr(self,'_qld_maintenance_bound_hold',False):
+            import logging
+            logging.getLogger(__name__).warning('QLD catalogue retirement deferred: identity maintenance %s reached',reason)
+        self._qld_maintenance_bound_hold=True
 
     def export(self):
         """Only active favourite associations; no history or provider body export."""

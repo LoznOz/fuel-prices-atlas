@@ -15,9 +15,16 @@ MAX_VIEWERS=16
 TTL=1.0
 
 def signature(cache):
+    from . import provider_compliance as compliance
     host=getattr(cache,'host',None);routine=getattr(host,'routine',None)
-    if routine is None:return (bool(getattr(cache,'enabled',False)),)
-    return (bool(cache.enabled),routine.running,
+    hass=getattr(cache,'hass',None) or getattr(host,'hass',None)
+    context=getattr(hass,'data',None)
+    policies=compliance.REGISTRY.get('legacy_use_policies')
+    providers=tuple(sorted(policies)) if type(policies) is dict else ()
+    policy=(type(policies) is dict,tuple((p,compliance.legacy_use_reason(p,'store',context),
+        compliance.legacy_use_reason(p,'display',context)) for p in providers))
+    if routine is None:return (bool(getattr(cache,'enabled',False)),policy)
+    return (bool(cache.enabled),policy,routine.running,
         tuple((p,id(s),id(routine.snapshots.get(p))) for p,s in routine.cached_states.items()),
         tuple(sorted(routine.errors.items())),tuple(sorted(routine.refreshing.items())),
         tuple((p,id(task),generation,task.done(),task.cancelling())
@@ -46,7 +53,7 @@ class Broker:
                 with routine._io_lock:return read()
             return await self.hass.async_add_executor_job(project)
 
-    async def get(self,viewer,include_counts=False):
+    async def get(self,viewer,include_counts=False,_retried=False):
         revision=signature(self.cache);key=(viewer,include_counts,revision)
         cached=self.results.get(key)
         if cached is not None and time.monotonic()-cached[0]<TTL:
@@ -63,7 +70,11 @@ class Broker:
                     while len(self.results)>MAX_VIEWERS:self.results.popitem(last=False)
             task.add_done_callback(finished)
         # One disconnected HTTP client must not cancel work shared by sensors.
-        return deepcopy(await asyncio.shield(task))
+        value=await asyncio.shield(task)
+        if revision!=signature(self.cache):
+            if _retried:raise ValueError('status_inputs_changed')
+            return await self.get(viewer,include_counts,True)
+        return deepcopy(value)
 
 async def async_status(hass,cache,viewer_id=None,*,include_counts=False):
     broker=hass.data.get(KEY)

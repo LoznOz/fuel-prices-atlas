@@ -4,9 +4,11 @@ The [HA Entity Reference](../HA_ENTITY_REFERENCE.md) is authoritative for every
 supported family, exact attribute, state and identity. Use the
 verification dashboard for practical comparisons.
 
-Manage cache-only Area Price Monitors under **Settings → Manage Sources → Area
+Manage cache-only Area Price Monitors under **Settings → Edit Locations → Area
 Price Monitors**. Each monitor has a fixed search. Its results appear under
 Stats and its entities are shared within Home Assistant.
+For the separate administrator-initiated Stats storage measurement, see its
+[scope and exclusions](DIAGNOSTICS_AND_SUPPORT.md).
 
 ## Home and named Area Price Monitors
 

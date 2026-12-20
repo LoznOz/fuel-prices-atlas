@@ -136,6 +136,15 @@ Keep private operational/recovery evidence outside outgoing commits.
 
 ## Development acceptance checklist
 
+- Before every delivery, reconcile the original approved instructions and every
+  subsequent amendment against the actual candidate, the delivery report and
+  source-bound evidence. Account for each substantive acceptance criterion,
+  artifact, decision and approval boundary; distinguish implemented, engineering
+  verified, operationally verified and owner-accepted outcomes. Record omissions,
+  failures, exclusions, dependencies, the reason where known, owner notification
+  and remaining obligations in the authoritative register. Do not treat silence,
+  related code or passing isolated tests as completion. Reuse existing evidence and
+  apply proportionate effort without duplicating documentation or tests.
 - Record every approved requirement's substantive definition, acceptance criteria,
   approval and phase, implementation status, source-bound verification and remaining
   obligations in the existing authoritative engineering register or its linked
@@ -156,6 +165,10 @@ Keep private operational/recovery evidence outside outgoing commits.
 - Run affected checks and retain source-bound results; do not claim skipped work.
 - Check Marketplace layout, compatibility and dependency closure proportionately.
 - Complete guarded checkpoints and [housekeeping](docs/development/HOUSEKEEPING.md).
+
+## Permanent FPA Help standard — FPA-UI-HELP-01
+
+Every panel and native HA Help surface must be readable, complete, relevant and accurate for its associated settings, controls, statuses, values, restrictions and actions. Use short spaced paragraphs, bullets for distinct choices, numbered steps for sequences, bold topic headings and plain English; consistent typography, colours and placement should explain what safeguards mean, why they apply, their effect and which applicable restriction takes precedence. Remove irrelevant or duplicated text. Each Help screen ends with a clearly identifiable clickable link to relevant public FPA user documentation, preferably its specific section, accessible without private-library permissions. Review Help and links whenever related behaviour or documentation changes. Verify phone, tablet and desktop, and document genuine native HA presentation limits. Links must be real and verified; the approved Overview and FPA-DOCS-01 sequencing governs final external documentation. Full criteria are in the engineering register's Dev6 owner instruction, section 8.
 
 ## Four-stage outcome-based acceptance
 

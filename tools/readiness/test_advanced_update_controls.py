@@ -23,7 +23,7 @@ def test_collapsed_section_retains_existing_defaults_and_saved_values(provider):
     resume = value.pop('resume_after_review')
     assert resume is False
     assert parse(provider, {'version': 1, **value}) == current
-    assert list(str(key) for key in schema.schema) == ['enabled', 'price_minutes', 'advanced']
+    assert list(str(key) for key in schema.schema) == ['enabled', 'price_minutes', 'advanced', 'restore_defaults']
     section = next(value for key, value in schema.schema.items() if str(key) == 'advanced')
     assert section.options == {'collapsed': True}
 
@@ -114,3 +114,62 @@ async def test_actual_native_submission_reuses_the_existing_pause_path(provider,
     else:
         host.apply_provider_options.assert_awaited_once()
         assert host.apply_provider_options.await_args.args[:2] == (provider, expected)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('provider', list(POLICIES))
+async def test_native_restore_defaults_prepares_reviewable_draft_without_saving(provider):
+    from custom_components.fuel_prices_atlas.routine_policy import KEY, OPTION
+    from custom_components.fuel_prices_atlas.wa_support import WA_ENABLE_OPTION
+    original={**defaults(provider),'enabled':False,'rolling_limit':12}
+    options={OPTION:original,'existing':{'preserve':True}}
+    if provider=='WA':options[WA_ENABLE_OPTION]=False
+    entry=NS(data={'service':POLICIES[provider]['service']},options=options)
+    host=NS(stores={provider:object()},apply_provider_options=AsyncMock())
+    flow=NS(hass=NS(data={KEY:host}),config_entry=entry,
+            _provider_options_copy=lambda:{},async_show_form=lambda **kw:kw)
+    submitted={'enabled':False,'restore_defaults':True,'advanced':{}}
+    if provider!='WA':submitted['price_minutes']=original['price_minutes']
+    result=await routine_options.step(flow,submitted)
+    assert result['step_id'] in ('routine_updates','wa_dormant')
+    assert result['errors']=={}
+    assert flow._routine_review_draft=={**defaults(provider),'enabled':False,'resume_after_review':False}
+    assert entry.options is options and options[OPTION] is original
+    host.apply_provider_options.assert_not_awaited()
+
+
+@pytest.mark.parametrize('provider', list(POLICIES))
+def test_native_restore_defaults_rejects_unexpected_flat_fields(provider):
+    current=defaults(provider)
+    submitted={'enabled':False,'restore_defaults':True,'unexpected':True}
+    if provider!='WA':submitted['price_minutes']=current['price_minutes']
+    with pytest.raises(ValueError):
+        routine_options.reset_draft(provider,current,submitted)
+
+
+@pytest.mark.parametrize('provider', list(POLICIES))
+def test_invalid_update_values_identify_the_field_and_preserve_bounds(provider):
+    current=defaults(provider)
+    assert routine_options.validation_error(provider,{**current,'rolling_limit':0})=='routine_request_limit_invalid'
+    assert routine_options.validation_error(provider,{**current,'rolling_limit':True})=='routine_request_limit_invalid'
+    assert routine_options.validation_error(provider,{**current,'catalogue_hours':23})=='routine_catalogue_interval_invalid'
+    assert routine_options.validation_error(provider,{**current,'price_minutes':POLICIES[provider]['minimum_minutes']-1})=='routine_price_interval_invalid'
+    assert routine_options.validation_error(provider,current) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('provider', list(POLICIES))
+async def test_invalid_limit_returns_specific_explanation_without_applying(provider):
+    from custom_components.fuel_prices_atlas.routine_policy import KEY, OPTION
+    current=defaults(provider)
+    options={OPTION:current}
+    host=NS(stores={provider:object()},apply_provider_options=AsyncMock())
+    flow=NS(hass=NS(data={KEY:host}),
+            config_entry=NS(data={'service':POLICIES[provider]['service']},options=options),
+            _provider_options_copy=lambda:{},async_show_form=lambda **kw:kw)
+    submitted={'enabled':False,'advanced':{'rolling_limit':0}}
+    if provider!='WA':submitted['price_minutes']=current['price_minutes']
+    result=await routine_options.step(flow,submitted)
+    assert result['errors']['base']=='routine_request_limit_invalid'
+    assert flow.config_entry.options is options and options[OPTION] is current
+    host.apply_provider_options.assert_not_awaited()

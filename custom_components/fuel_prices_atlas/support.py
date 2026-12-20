@@ -129,7 +129,7 @@ def identity_summary(value):
     if not value:return None
     return {'status':value.get('status') if value.get('status') in ('ready','unloaded','identity_registry_requires_review','identity_registry_capacity_requires_review','identity_registry_reload_required','identity_registry_commit_requires_review') else 'unavailable',
         **{k:number(value.get(k)) for k in ('revision','stations','aliases','unresolved','affected_favourites','actionable_issues')},
-        'next_action':'Settings > Favourites > Review station associations' if value.get('actionable_issues') else None}
+        'next_action':'Settings > Edit Locations > Favourite stations > Review station associations' if value.get('actionable_issues') else None}
 
 
 def project(domains,*,versions,timings=None,worker_timings=None,activity=None,recovery=None,monitor=None,shared_process=None,profile=None):

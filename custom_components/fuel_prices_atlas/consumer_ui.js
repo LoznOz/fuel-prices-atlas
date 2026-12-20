@@ -128,8 +128,8 @@ function fpaInstallConsumerUx(Panel){Object.assign(Panel.prototype,{
    if(editor.busy||!this.currentEditor(editor))return;
    if(input&&!input.value.trim()){editor.message.textContent='Place NOT saved — please enter a place name before saving.';editor.message.className='error';input.setAttribute('aria-invalid','true');input.focus();return;}
    editor.busy=true;save.disabled=true;
-   try{await this._hass.callWS({type:'config_entries/subentries/'+(input?'update':'delete'),entry_id:editor.owner,subentry_id:editor.subentry,...(input?{title:input.value.trim()}: {})});if(!this.currentEditor(editor))return;this.closePlaceEditor(false);await this.refreshLocations();this.locationsStatus.textContent=input?'Place renamed.':'Place deleted.';}
-   catch{if(this.currentEditor(editor)){editor.message.textContent='The change could not be confirmed. Refresh places before trying again.';save.disabled=false;editor.busy=false;}}
+   try{await this._hass.callWS({type:'config_entries/subentries/'+(input?'update':'delete'),entry_id:editor.owner,subentry_id:editor.subentry,...(input?{title:input.value.trim()}: {})});if(!this.currentEditor(editor))return;this.closePlaceEditor(false);await this.refreshLocations();this.locationsStatus.textContent=input?'Place renamed.':'Place deleted.';if(this.savedPlacesManagerStatus?.isConnected)this.savedPlacesManagerStatus.textContent=this.locationsStatus.textContent;}
+   catch{if(this.currentEditor(editor)){editor.message.textContent='The change could not be confirmed. Reopen Settings and refresh places before trying again.';editor.busy=false;}}
   });if(input){editor.dirty=()=>input.value.trim()!==editor.point.label.trim();editor.save=()=>save.click();}input?.focus();
  },
  async submitPlaceStep(editor,value){
@@ -147,7 +147,7 @@ function fpaInstallConsumerUx(Panel){Object.assign(Panel.prototype,{
  renderPlaceFlow(editor){
   if(!this.currentEditor(editor))return;const body=editor.body,flow=editor.flow;body.replaceChildren();
   if(flow.type==='create_entry'||flow.type==='abort'&&flow.reason==='reconfigure_successful'){
-   editor.flow=null;this.closePlaceEditor(false);this.refreshLocations().then(()=>{this.locationsStatus.textContent='Place saved.';});return;
+   editor.flow=null;this.closePlaceEditor(false);this.refreshLocations().then(()=>{this.locationsStatus.textContent='Place saved.';if(this.savedPlacesManagerStatus?.isConnected)this.savedPlacesManagerStatus.textContent='Place saved.';});return;
   }
   if(flow.type==='abort'){editor.message.textContent='The place was not changed. Refresh places or use FPA integration settings.';return;}
   if(flow.type==='menu'){

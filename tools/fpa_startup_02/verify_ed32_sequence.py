@@ -155,6 +155,7 @@ class SequenceTests(unittest.TestCase):
         anchor = sequence.CheckpointAnchor(79,'a'*64)
         projection = {'pending':{'78':{'operation':'prices'}}}
         raw = sequence.checkpoint_bytes(origin,anchor,projection,encode=encode)
+        self.assertEqual(sequence.checkpoint_bytes(origin,anchor,projection,encode=encode,canonical=True),raw)
         self.assertEqual(sequence.read_checkpoint(raw,origin,encode=encode,decode=json.loads),
                          (anchor,projection))
         with self.assertRaisesRegex(ValueError,'checkpoint_integrity'):
@@ -162,6 +163,18 @@ class SequenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'checkpoint_integrity'):
             sequence.read_checkpoint(raw.replace(b'prices',b'reference'),origin,
                                      encode=encode,decode=json.loads)
+
+    def test_canonical_checkpoint_encoding_matches_existing_bytes(self):
+        def encode(value):
+            return json.dumps(value,sort_keys=True,separators=(',', ':'),allow_nan=False).encode()
+        origin={'name':'Synthetic café','nested':{'b':2,'a':1}}
+        anchor=sequence.CheckpointAnchor(4,'b'*64)
+        for projection in ({},{'unicode':'é 🚗','flags':[True,None,False]},
+                           {'items':[{'n':n,'price':n/10} for n in range(100)]}):
+            expected=sequence.checkpoint_bytes(origin,anchor,projection,encode=encode)
+            actual=sequence.checkpoint_bytes(origin,anchor,projection,encode=encode,canonical=True)
+            self.assertEqual(actual,expected)
+            self.assertEqual(sequence.read_checkpoint(actual,origin,encode=encode,decode=json.loads),(anchor,projection))
 
     def test_tail_continuity_and_terminal_anchor(self):
         base = SimpleNamespace(tip=471, digest='a'*64)

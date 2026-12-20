@@ -2,8 +2,46 @@
 import argparse
 from hashlib import sha256
 import json
+import math
 import re
 from pathlib import Path
+
+
+def storage_batches(value):
+    """Allow only fixed synthetic batch counts and finite timing numbers."""
+    assert type(value) is list and len(value)==4
+    result=[]
+    for row,batch in zip(value,(8,16,32,64)):
+        assert type(row) is dict and set(row)=={'batch','passes','unlinked','median_ms','max_ms','max_loop_delay_ms'}
+        assert type(row['batch']) is int and row['batch']==batch
+        assert type(row['passes']) is int and row['passes']==3
+        assert type(row['unlinked']) is int and row['unlinked']==3*batch
+        for key in ('median_ms','max_ms','max_loop_delay_ms'):
+            assert type(row[key]) in (int,float) and math.isfinite(row[key]) and 0<=row[key]<=86400000
+        assert row['median_ms']<=row['max_ms']
+        result.append(dict(row))
+    return result
+
+def storage_large_queue(value):
+    """Export only the fixed synthetic fixture and its bounded numeric facts."""
+    assert type(value) is dict and set(value)=={'protected_roots','unlinked','elapsed_ms','max_loop_delay_ms','python_peak_bytes'}
+    assert type(value['protected_roots']) is int and value['protected_roots']==100000
+    assert type(value['unlinked']) is int and value['unlinked']==32
+    assert type(value['python_peak_bytes']) is int and 0<=value['python_peak_bytes']<=16*1024**3
+    for key in ('elapsed_ms','max_loop_delay_ms'):
+        assert type(value[key]) in (int,float) and math.isfinite(value[key]) and 0<=value[key]<=86400000
+    return dict(value)
+
+def storage_sustained(value):
+    """Allow only the fixed disposable sustained-backlog fixture and timings."""
+    assert type(value) is dict and set(value)=={'batch','passes','unlinked','total_ms','max_ms','max_loop_delay_ms'}
+    assert type(value['batch']) is int and value['batch']==32
+    assert type(value['passes']) is int and value['passes']==16
+    assert type(value['unlinked']) is int and value['unlinked']==512
+    for key in ('total_ms','max_ms','max_loop_delay_ms'):
+        assert type(value[key]) in (int,float) and math.isfinite(value[key]) and 0<=value[key]<=86400000
+    assert value['max_ms']<=value['total_ms']
+    return dict(value)
 
 def resources(value):
     result={k:v for k,v in value.items() if k in ('process_cpu_seconds','peak_rss_bytes','rss_bytes')
@@ -35,6 +73,15 @@ def export(source,destination,commit):
         if type(value.get('logical_cpus')) is int:result['logical_cpus']=value['logical_cpus']
         result['measurements']=[]
         for row in value['facts']:
+            if 'storage_batch_measurements' in row:
+                assert 'storage_batch_measurements' not in result
+                result['storage_batch_measurements']=storage_batches(row['storage_batch_measurements'])
+            if 'storage_large_queue_measurement' in row:
+                assert 'storage_large_queue_measurement' not in result
+                result['storage_large_queue_measurement']=storage_large_queue(row['storage_large_queue_measurement'])
+            if 'storage_sustained_measurement' in row:
+                assert 'storage_sustained_measurement' not in result
+                result['storage_sustained_measurement']=storage_sustained(row['storage_sustained_measurement'])
             observation={k:row[k] for k in ('elapsed_seconds','reload_cycles','registered_entities','heartbeat_max_seconds','tests','subtests',
                 'provider_cohort_restored','active_restore_cancellation_proven','instrumented_acquisition_dispatches')
                 if k in row and type(row[k]) in (bool,int,float)}

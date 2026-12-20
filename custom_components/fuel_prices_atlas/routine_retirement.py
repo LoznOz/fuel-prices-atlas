@@ -90,6 +90,44 @@ def publication(provider, plan, previous, outcome):
     return dict(plan,queue=sorted(queue),protected=sorted(protected),identity=sorted(identity))
 
 
+class PublicationBatch:
+    """Replay a tail without repeatedly rebuilding and sorting its whole queue."""
+    def __init__(self,provider,plan):
+        self.provider=provider;self.plan=plan
+        self.queue=set(plan['queue']);self.protected=set(plan['protected'])
+        self.identity=set(plan.get('identity',()))
+        self.changed=False
+
+    def apply(self,previous,outcome):
+        cache=outcome.get('cache')
+        if cache is None:return
+        first=not self.changed
+        self.changed=True
+        active=cache_roots(cache)
+        if self.provider=='VIC':
+            self.queue.difference_update(active);return
+        if first:self.queue.difference_update(self.protected,self.identity)
+        old=cache_roots(previous)
+        added_protected=set();added_identity=set()
+        if outcome.get('hold') or outcome['outcome'] not in ('success','partial_jurisdiction_retained'):
+            added_protected=(active | old)-self.protected
+            self.protected.update(added_protected)
+        if self.provider=='QLD':
+            for generation in (previous,cache):
+                if generation:
+                    added_identity.update(doc['body_sha256'] for doc in generation['documents']
+                                          if doc.get('operation')=='stations')
+            added_identity.difference_update(self.identity)
+            self.identity.update(added_identity)
+        self.queue.update(root for root in old-active if root not in self.protected and root not in self.identity)
+        self.queue.difference_update(added_protected,added_identity,active)
+
+    def result(self):
+        if not self.changed:return self.plan
+        if self.provider=='VIC':return dict(self.plan,queue=sorted(self.queue))
+        return dict(self.plan,queue=sorted(self.queue),protected=sorted(self.protected),identity=sorted(self.identity))
+
+
 def release_identity_roots(plan,active,unresolved):
     """Queue only inactive catalogue roots with no unresolved local reference."""
     if unresolved is None:

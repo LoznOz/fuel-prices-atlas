@@ -10,12 +10,55 @@ from custom_components.fuel_prices_atlas.fuelcheck_connection import DEFINITION 
 from custom_components.fuel_prices_atlas.provider_runtime import DEFINITIONS
 from custom_components.fuel_prices_atlas.nt_runtime import DEFINITION as NT
 from custom_components.fuel_prices_atlas.routine_policy import defaults
-from custom_components.fuel_prices_atlas.routine_options import routine_form, native_input
+from custom_components.fuel_prices_atlas.routine_options import routine_form, native_input, accounting_summary
 from custom_components.fuel_prices_atlas import wa_support
 from custom_components.fuel_prices_atlas import config_flow, consumer_flow
 from tools.fpa_dev75.reconcile_help import reconcile
 
 REGISTERED=(FAMILY,*DEFINITIONS,NT)
+
+def test_nsw_request_estimate_is_qualified_and_shows_shared_scope():
+    text=accounting_summary('NSW',defaults('NSW'))
+    assert '806 scheduled requests' in text
+    assert '2,000 (40.3%)' in text
+    assert 'not the actual remaining allowance' in text
+    assert 'NSW, ACT and TAS share' in text
+    limited={**defaults('NSW'),'rolling_limit':100}
+    assert 'reaches or exceeds the FPA limit' in accounting_summary('NSW',limited)
+
+def test_nt_request_estimate_explains_upper_bound():
+    text=accounting_summary('NT',defaults('NT'))
+    assert 'up to 50 outlet batches' in text
+    assert 'actual use depends on catalogue size and token expiry' in text
+
+def test_wa_request_estimate_uses_daily_products_not_both_period_routes():
+    text=accounting_summary('WA',defaults('WA'))
+    assert 'about 217 requests in 31 days' in text
+    assert '700 (31.0%)' in text
+    assert 'up to 7 additional current-day requests' in text
+    assert 'retries and recovery may add more' in text
+
+def test_native_routine_help_explains_limits_and_links_public_documentation():
+    import json
+    from pathlib import Path
+    path=Path(__file__).resolve().parents[1]/'custom_components/fuel_prices_atlas/translations/en.json'
+    translations=json.loads(path.read_text(encoding='utf-8'))
+    description=translations['options']['step']['routine_help']['description']
+    assert 'Disabling updates pauses price collection.' in description
+    assert 'Increasing the FPA limit does not increase a provider allowance.' in description
+    assert 'NSW, ACT and Tasmania share one allowance.' in description
+    assert 'https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/CONFIGURATION.md' in description
+
+
+@pytest.mark.parametrize('flow_type',['config','options'])
+def test_native_setup_help_has_readable_steps_and_public_documentation(flow_type):
+    import json
+    from pathlib import Path
+    path=Path(__file__).resolve().parents[1]/'custom_components/fuel_prices_atlas/translations/en.json'
+    description=json.loads(path.read_text(encoding='utf-8'))[flow_type]['step']['help']['description']
+    assert '**Provider setup**' in description and '\n1. ' in description and '\n3. ' in description
+    assert 'Saving credentials does not verify them or start updates.' in description
+    assert description.endswith('https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/PROVIDERS.md)')
 
 
 def test_only_registered_reviewed_providers_are_selectable():
@@ -55,7 +98,8 @@ def test_actual_native_routine_defaults_and_boundaries(provider):
     schema=form['data_schema'];value=native_input(provider, schema({}))
     assert value=={k:v for k,v in defaults(provider).items() if k!='version'}|{'resume_after_review':False}
     with pytest.raises(Exception):schema({'price_minutes':0})
-    with pytest.raises(Exception):schema({'rolling_limit':0})
+    with pytest.raises(Exception):schema({'advanced':{'rolling_limit':0}})
+    with pytest.raises(Exception):schema({'advanced':{'catalogue_hours':-1}})
 
 
 @pytest.mark.asyncio
@@ -64,6 +108,27 @@ async def test_actual_fuelwatch_form_has_no_interval_or_credentials():
     form=await wa_support.options_step(flow)
     assert form['step_id']=='wa_dormant'
     assert native_input('WA', form['data_schema']({}))=={'enabled':False,'resume_after_review':False,'rolling_limit':700}
+
+@pytest.mark.asyncio
+async def test_fuelwatch_advanced_initial_value_uses_saved_limit():
+    current={**defaults('WA'),'rolling_limit':123}
+    flow=NS(config_entry=NS(options={'routine_updates':current}),async_show_form=lambda **kw:kw)
+    form=await wa_support.options_step(flow)
+    value=native_input('WA',form['data_schema']({}))
+    assert value['rolling_limit']==123
+    assert value['resume_after_review'] is False
+
+@pytest.mark.parametrize('provider',['NSW','QLD','VIC','NT'])
+def test_native_advanced_initial_values_preserve_saved_configuration(provider):
+    service=next(r['service'] for r in onboarding.catalog(REGISTERED) if r['provider']==provider)
+    current={**defaults(provider),'catalogue_hours':48,'rolling_limit':42}
+    flow=NS(config_entry=NS(data={'service':service}),_provider_options_copy=lambda:{},
+            async_show_form=lambda **kw:kw)
+    schema=routine_form(flow,current,{},'')['data_schema']
+    value=native_input(provider,schema({}))
+    assert value['catalogue_hours']==48
+    assert value['rolling_limit']==42
+    assert value['resume_after_review'] is False
 
 
 @pytest.mark.asyncio

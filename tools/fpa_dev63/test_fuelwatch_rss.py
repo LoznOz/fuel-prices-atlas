@@ -256,7 +256,7 @@ async def test_transport_reserves_before_send_and_never_returns_wrong_day(case):
     body = rss(item(day="2028-02-28") if case == "wrong_day" else item())
     fixture = TransportFixture(body)
     client = Client("WA", fixture, fixture, {}, fixture.execute,
-                    clock=lambda: fixture.now, enabled=True)
+                    clock=lambda: fixture.now, enabled=True, legacy_compliance_guard=lambda:True)
     if case == "too_early":
         fixture.now -= timedelta(seconds=1)
     if case == "unload":
@@ -280,7 +280,8 @@ def test_cached_station_scope_controls_future_capability_independent_of_publicat
     earlier = AFTER_PUBLICATION - timedelta(hours=1)
     today = document(rss(item(day='2028-02-28')), '11-today', started=earlier - timedelta(minutes=1))
     tomorrow = document(rss(item(price='169.9')))
-    host = SimpleNamespace(snapshots={'WA': snapshots.build('WA', (today,))}, states={}, options={})
+    host = SimpleNamespace(snapshots={'WA': snapshots.build('WA', (today,))}, states={}, options={},
+        hass=SimpleNamespace(data={'_fpa_wa_use_review':{'entry':{'status':'personal_use_confirmed'}}}))
     cache = multi_consumer.Cache(fuelcheck_consumer.Cache((), enabled=True), host)
     request = dict(enabled=True, mode='unified', fuel='premium_diesel', radius_km=12,
                    origin={'latitude': -31.95, 'longitude': 115.86},
@@ -291,6 +292,14 @@ def test_cached_station_scope_controls_future_capability_independent_of_publicat
 
     result = query(earlier)
     assert result['results'][0]['price_exact'] == '1.799'
+    assert cache.lookup_private('Example Fuel','synthetic-user')['total_matches']==1
+    retained=host.snapshots['WA']
+    host.hass.data['_fpa_wa_use_review']['entry']['status']='review_unavailable'
+    assert query(earlier)['results']==[] and host.snapshots['WA'] is retained
+    assert cache.lookup_private('Example Fuel','synthetic-user')['total_matches']==0
+    host.hass.data['_fpa_wa_use_review']['entry']['status']='personal_use_confirmed'
+    assert query(earlier)['results'][0]['price_exact']=='1.799' and host.snapshots['WA'] is retained
+    assert cache.lookup_private('Example Fuel','synthetic-user')['total_matches']==1
     assert result['price_period']['state'] == 'not_yet_published'
     assert result['price_period']['expected_publication'] == '2028-02-28T14:30:00+08:00'
     assert query(earlier, mode='tomorrow')['results'] == []
@@ -377,7 +386,8 @@ def test_regional_prices_use_the_same_admission_ranking_and_attribution(title):
     assert len(snapshot.rows) == 8
     assert snapshot.source_selections == (title,)
     assert not snapshot.rejected
-    host = SimpleNamespace(snapshots={'WA': snapshot}, states={}, options={})
+    host = SimpleNamespace(snapshots={'WA': snapshot}, states={}, options={},
+        hass=SimpleNamespace(data={'_fpa_wa_use_review':{'entry':{'status':'personal_use_confirmed'}}}))
     cache = multi_consumer.Cache(fuelcheck_consumer.Cache((), enabled=True), host)
     now = AFTER_PUBLICATION + timedelta(minutes=1)
     assert cache.domain_status(now)['WA']['coverage_status'] == 'coverage_unverified'

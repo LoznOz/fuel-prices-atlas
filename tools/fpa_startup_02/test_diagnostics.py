@@ -8,6 +8,13 @@ import pytest
 from custom_components.fuel_prices_atlas import startup_observer as d
 from tools.fpa_dev73.test_startup_observer import lane
 
+
+def test_identity_support_action_uses_consolidated_locations_navigation():
+    from custom_components.fuel_prices_atlas.support import identity_summary
+    result=identity_summary({'status':'ready','actionable_issues':1})
+    assert result['next_action']=='Settings > Edit Locations > Favourite stations > Review station associations'
+    assert identity_summary({'status':'ready','actionable_issues':0})['next_action'] is None
+
 def records(caplog):
     return [ast.literal_eval(r.getMessage().split('FPA startup diagnostic ',1)[1])
             for r in caplog.records if r.name==d.LOGGER.name]

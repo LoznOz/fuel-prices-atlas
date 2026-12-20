@@ -7,6 +7,31 @@ from .routine_sequence import EventView, numbered_events, reversed_events, seque
 
 # Civil-day presentation remains accurate after a time-zone change.
 HORIZON = timedelta(days=92)
+IDENTITY_STAT_LIMIT = 64
+
+
+def _retain_qld_identity_documents(store, identity, allowed):
+    """Retain unchecked documents and bound this pass's filesystem probes."""
+    documents=list(identity.values())
+    if not documents:return documents
+    start=getattr(store,'_identity_compaction_cursor',0)%len(documents)
+    checked=min(IDENTITY_STAT_LIMIT,len(documents))
+    stale=set()
+    for offset in range(checked):
+        document=documents[(start+offset)%len(documents)]
+        root=document['body_sha256']
+        if root not in allowed and not (store.path/('body-'+root+'.bin')).is_file():
+            stale.add((document['operation'],root))
+    next_document=documents[(start+checked)%len(documents)]
+    next_key=(next_document['operation'],next_document['body_sha256'])
+    kept=[];next_cursor=None
+    for document in documents:
+        key=(document['operation'],document['body_sha256'])
+        if key in stale:continue
+        if key==next_key:next_cursor=len(kept)
+        kept.append(document)
+    store._identity_compaction_cursor=next_cursor if next_cursor is not None else 0
+    return kept
 
 
 def compact_prefix(store, state, now):
@@ -116,9 +141,8 @@ def compact_prefix(store, state, now):
                     identity[(doc['operation'],doc['body_sha256'])]=doc
         retired=state.get('retirement') or {}
         allowed=set(retired.get('identity',())) | set(retired.get('released_identity',()))
-        retained_identity=[doc for doc in identity.values()
-                           if store.provider!='QLD' or doc['body_sha256'] in allowed
-                           or (store.path/('body-'+doc['body_sha256']+'.bin')).is_file()]
+        retained_identity=(_retain_qld_identity_documents(store,identity,allowed)
+                           if store.provider=='QLD' else list(identity.values()))
     return dict(state,events=EventView(sequence_tip(state),tuple((i,v) for i,v in events if i>last)),
                 identity_documents=retained_identity,
                 cycles=state['cycles'][len(removed_cycles):],

@@ -82,7 +82,7 @@ async def attach(hass, installation, existing):
 
 
 async def options_step(flow, user_input=None):
-    from .routine_options import accounting_summary, routine_form, native_input
+    from .routine_options import accounting_summary, routine_form, native_input, reset_draft, validation_error
 
     entry = flow.config_entry
     host = flow.hass.data.get(KEY)
@@ -93,6 +93,10 @@ async def options_step(flow, user_input=None):
     errors = {}
     if user_input is not None:
         try:
+            reset=reset_draft('NT',current,user_input)
+            if reset is not None:
+                flow._routine_review_draft=reset
+                return routine_form(flow,reset,{},accounting_summary('NT',reset))
             user_input = native_input('NT', user_input, draft or current)
             if type(user_input) is not dict or set(user_input) != (set(current) - {'version'}) | {'resume_after_review'}:
                 raise ValueError('invalid_routine_options')
@@ -115,7 +119,7 @@ async def options_step(flow, user_input=None):
                                                    await_update=first or value != current)
             return flow.async_create_entry(title='', data={**entry.options, OPTION: value})
         except (ValueError, TypeError, OSError):
-            errors['base'] = 'routine_configuration_rejected'
+            errors['base'] = validation_error('NT',user_input) or 'routine_configuration_rejected'
     return routine_form(flow, draft or current, errors, accounting_summary('NT', current))
 
 

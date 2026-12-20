@@ -6,14 +6,14 @@ const out=process.argv[2];fs.mkdirSync(out,{recursive:true});
 (async()=>{
  const browser=await playwright.webkit.launch({headless:true});
  try{
-  const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',locale:'en-AU'});
+  const ctx=await browser.newContext({viewport:{width:Number(process.env.FPA_RECOVERY_WIDTH||390),height:Number(process.env.FPA_RECOVERY_HEIGHT||844)},serviceWorkers:'block',locale:'en-AU'});
   await ctx.route('**/*',r=>{const u=new URL(r.request().url());
    if(u.origin===origin&&u.pathname==='/fpa-fuelcheck-review')return r.fulfill({contentType:'text/html',body:captureHtml(tag,'dark')});
    if(u.origin===origin&&u.pathname.endsWith('.png'))return r.fulfill({path:path.join(component,'brand/icon@2x.png')});
    return r.abort();});
   const page=await ctx.newPage();await mount(page);const root=page.locator(tag);
-  assert.equal(await page.evaluate(()=>panel.fuelWatchPublicationNotice(new Date('2026-12-16T06:30:00Z'))),
-   'Tomorrow’s WA prices are expected to be issued after 16 Dec 2026, 2:30:00 PM Perth time.');
+  assert.match(await page.evaluate(()=>panel.fuelWatchPublicationNotice(new Date('2026-12-16T06:30:00Z'))),
+   /^Tomorrow’s WA prices are expected to be issued after 16 Dec 2026, 2:30:00\s*pm Perth time\.$/i);
   await page.evaluate(async()=>{
    const original=panel.api.bind(panel);window.originalRecoveryApi=original;window.recoveryCalls=[];
    panel.api=(op,payload)=>{if(op==='recovery_authorise'){window.recoveryCalls.push(payload);return new Promise(resolve=>{window.finishRecovery=resolve;});}
@@ -25,6 +25,10 @@ const out=process.argv[2];fs.mkdirSync(out,{recursive:true});
    await panel.openIssues();
   });
   const dialog=root.locator('.issue-dialog');
+  await dialog.locator('.category-help summary').click();
+  assert.equal(await dialog.locator('.category-help-text ul li').count(),4);
+  assert.match(await dialog.locator('.category-help-text a').getAttribute('href'),/DIAGNOSTICS_AND_SUPPORT\.md$/);
+  await dialog.locator('.category-help summary').click();
   const [report]=await Promise.all([page.waitForEvent('download'),dialog.getByRole('button',{name:'Download issue report'}).click()]);
   let reportText='';for await(const chunk of await report.createReadStream())reportText+=chunk;
   assert.equal(JSON.parse(reportText).provider,'QLD');assert.doesNotMatch(reportText,/VIC/);
@@ -101,6 +105,16 @@ const out=process.argv[2];fs.mkdirSync(out,{recursive:true});
   assert.deepEqual(await page.evaluate(()=>window.savedPreferences),{notifications:true,reminder_minutes:0});
   await root.locator('#test-support').getByRole('button',{name:'Copy support summary'}).click();
   assert.equal(JSON.parse(await page.evaluate(()=>window.copiedSupport)).generated_utc,'2028-02-28T07:00:00Z');
+  await page.evaluate(async()=>{
+   window.issueFixture.preferences={notifications:false,reminder_minutes:0};
+   window.issueFixture.issues=[{id:'QLD:retry_limit_reached',provider:'QLD',title:'Automatic recovery stopped',severity:'error',manual_recovery_available:true,
+    cause:'Automatic attempts have stopped.',impact:'Saved prices expired.',remedy:'Review the recovery options.',target:'update_management'}];
+   await panel.openIssues();
+  });
+  const notificationsOff=root.locator('.issue-dialog');
+  await notificationsOff.getByRole('heading',{name:'QLD · Automatic recovery stopped'}).waitFor();
+  await notificationsOff.getByRole('button',{name:'Review a recovery attempt'}).click();
+  assert.equal(await notificationsOff.getByRole('button',{name:'Authorise one attempt'}).count(),1);
   console.log(JSON.stringify({status:'PASS',journey:'rendered recovery review, confirmation and evaluated schedule'}));
   await ctx.close();
  }finally{await browser.close();}

@@ -117,6 +117,8 @@ class Engine:
         self.journal_state = None
         self.client = None
         self.closed = False
+        self.preflight_review_required = False
+        self.preflight_review_guard = None
         self.lock = asyncio.Lock()
         self.status = 'off'
 
@@ -134,6 +136,14 @@ class Engine:
     async def tick(self):
         if self.closed or self.lock.locked():
             return
+        if self.preflight_review_required:
+            from . import provider_compliance as compliance
+            try:compliance.require_legacy_transport_guard('WA',self.preflight_review_guard)
+            except compliance.ComplianceError:
+                self.status='admission_or_transport_review'
+                return
+            self.preflight_review_required=False
+            self.preflight_review_guard=None
         async with self.lock:
             self.status = self.authorization()
             try:
@@ -180,7 +190,7 @@ class Engine:
                 candidate = await self.io(snapshots.build, 'WA', proposed)
                 fresh = any(row.envelope == document.envelope for row in candidate.rows)
                 if fresh:
-                    value = await self.cache.stage(state['cache'], proposed) if self.cache is not None else proposed
+                    value = await self.cache.stage(state['cache'], proposed,guard=self.active) if self.cache is not None else proposed
                     if await self.finish(attempt, operation, 'success', value=value) and self.active():
                         self.snapshot = candidate
                 else:
@@ -193,6 +203,13 @@ class Engine:
                 self.stop()
                 raise
             except AcquisitionError as error:
+                if self.active() and attempt.request_id is None and error.code=='not_authorized':
+                    from . import provider_compliance as compliance
+                    try:compliance.require_legacy_transport_guard('WA',getattr(client,'_legacy_compliance_guard',None))
+                    except compliance.ComplianceError:
+                        self.preflight_review_required=True
+                        self.preflight_review_guard=getattr(client,'_legacy_compliance_guard',None)
+                        self.status='admission_or_transport_review'
                 if self.active() and attempt.request_id is not None:
                     from .failure_evidence import describe
                     processing=describe('WA',operation,'acquisition',error)

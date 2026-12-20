@@ -168,6 +168,95 @@ def test_export_drops_private_fields_and_handles_missing_completion(tmp_path):
     assert missing['status']=='FAIL' and not missing['evidence_complete']
     with pytest.raises(AssertionError):module('export_evidence').export(source,destination,'a'*40)
 
+
+def test_storage_batch_receipt_exports_only_validated_synthetic_numbers(tmp_path):
+    import xml.etree.ElementTree as ET
+    rows=[dict(batch=b,passes=3,unlinked=3*b,median_ms=10.0,max_ms=12.0,max_loop_delay_ms=2.0)
+          for b in (8,16,32,64)]
+    suite=ET.Element('testsuite');case=ET.SubElement(suite,'testcase',name='test_native_batch_comparison_uses_real_private_locks_and_fsync')
+    properties=ET.SubElement(case,'properties')
+    ET.SubElement(properties,'property',name='fpa_storage_batch_v1',value=json.dumps(rows))
+    xml=tmp_path/'native.xml';ET.ElementTree(suite).write(xml,encoding='utf-8')
+    coordinator=module('run_linux');assert coordinator.storage_batch_facts(xml)==rows
+    source=tmp_path/'raw';source.mkdir()
+    report={'status':'PASS','role':'atlas','python':'3.14.10','kernel':'synthetic','machine':'synthetic',
+        'network':'loopback','limitations':[],'facts':[{'storage_batch_measurements':rows,'private':'SECRET'}]}
+    (source/'native-review.json').write_text(json.dumps(report))
+    exported=module('export_evidence').export(source,tmp_path/'safe','a'*40)
+    assert exported['storage_batch_measurements']==rows
+    assert 'SECRET' not in (tmp_path/'safe'/'review.json').read_text()
+    for fault in ('extra','nan','wrong_batch','bad_count'):
+        bad=[dict(row) for row in rows]
+        if fault=='extra':bad[0]['private']='SECRET'
+        elif fault=='nan':bad[0]['max_ms']=float('nan')
+        elif fault=='wrong_batch':bad[0]['batch']=7
+        else:bad[0]['unlinked']=999
+        with pytest.raises(AssertionError):module('export_evidence').storage_batches(bad)
+    properties.clear();ET.ElementTree(suite).write(xml,encoding='utf-8')
+    with pytest.raises(AssertionError):coordinator.storage_batch_facts(xml)
+    for _ in range(2):ET.SubElement(properties,'property',name='fpa_storage_batch_v1',value=json.dumps(rows))
+    ET.ElementTree(suite).write(xml,encoding='utf-8')
+    with pytest.raises(AssertionError):coordinator.storage_batch_facts(xml)
+
+def test_large_queue_receipt_allows_only_fixed_synthetic_measurements(tmp_path):
+    import xml.etree.ElementTree as ET
+    row=dict(protected_roots=100000,unlinked=32,elapsed_ms=123.0,
+             max_loop_delay_ms=4.0,python_peak_bytes=1000000)
+    suite=ET.Element('testsuite')
+    case=ET.SubElement(suite,'testcase',name='test_native_large_protected_queue_reports_whole_pass')
+    properties=ET.SubElement(case,'properties')
+    ET.SubElement(properties,'property',name='fpa_storage_large_queue_v1',value=json.dumps(row))
+    xml=tmp_path/'native.xml';ET.ElementTree(suite).write(xml,encoding='utf-8')
+    coordinator=module('run_linux');assert coordinator.storage_large_queue_facts(xml)==row
+    exporter=module('export_evidence')
+    source=tmp_path/'raw-large';source.mkdir()
+    report={'status':'PASS','role':'atlas','python':'3.14.10','kernel':'synthetic','machine':'synthetic',
+            'network':'loopback','limitations':[],
+            'facts':[{'storage_large_queue_measurement':row,'private':'SECRET'}]}
+    (source/'native-review.json').write_text(json.dumps(report))
+    exported=exporter.export(source,tmp_path/'safe-large','a'*40)
+    assert exported['storage_large_queue_measurement']==row
+    assert 'SECRET' not in (tmp_path/'safe-large'/'review.json').read_text()
+    for bad in (dict(row,private='secret'),dict(row,protected_roots=1),
+                dict(row,unlinked=33),dict(row,elapsed_ms=float('nan')),
+                dict(row,python_peak_bytes=-1)):
+        with pytest.raises(AssertionError):exporter.storage_large_queue(bad)
+    properties.clear();ET.ElementTree(suite).write(xml,encoding='utf-8')
+    with pytest.raises(AssertionError):coordinator.storage_large_queue_facts(xml)
+    for _ in range(2):ET.SubElement(properties,'property',name='fpa_storage_large_queue_v1',value=json.dumps(row))
+    ET.ElementTree(suite).write(xml,encoding='utf-8')
+    with pytest.raises(AssertionError):coordinator.storage_large_queue_facts(xml)
+
+
+def test_sustained_storage_receipt_is_fixed_and_privacy_filtered(tmp_path):
+    import xml.etree.ElementTree as ET
+    row=dict(batch=32,passes=16,unlinked=512,total_ms=1000.0,max_ms=100.0,max_loop_delay_ms=8.0)
+    suite=ET.Element('testsuite')
+    case=ET.SubElement(suite,'testcase',name='test_native_batch_comparison_uses_real_private_locks_and_fsync')
+    properties=ET.SubElement(case,'properties')
+    ET.SubElement(properties,'property',name='fpa_storage_sustained_v1',value=json.dumps(row))
+    xml=tmp_path/'native.xml';ET.ElementTree(suite).write(xml,encoding='utf-8')
+    coordinator=module('run_linux');assert coordinator.storage_sustained_facts(xml)==row
+    exporter=module('export_evidence')
+    source=tmp_path/'raw-sustained';source.mkdir()
+    report={'status':'PASS','role':'atlas','python':'3.14.10','kernel':'synthetic','machine':'synthetic',
+            'network':'loopback','limitations':[],
+            'facts':[{'storage_sustained_measurement':row,'private':'SECRET'}]}
+    (source/'native-review.json').write_text(json.dumps(report))
+    exported=exporter.export(source,tmp_path/'safe-sustained','a'*40)
+    assert exported['storage_sustained_measurement']==row
+    assert 'SECRET' not in (tmp_path/'safe-sustained'/'review.json').read_text()
+    for bad in (dict(row,private='secret'),dict(row,batch=64),dict(row,passes=15),
+                dict(row,unlinked=511),dict(row,total_ms=float('nan')),
+                dict(row,max_ms=1001.0)):
+        with pytest.raises(AssertionError):exporter.storage_sustained(bad)
+    properties.clear();ET.ElementTree(suite).write(xml,encoding='utf-8')
+    with pytest.raises(AssertionError):coordinator.storage_sustained_facts(xml)
+    for _ in range(2):ET.SubElement(properties,'property',name='fpa_storage_sustained_v1',value=json.dumps(row))
+    ET.ElementTree(suite).write(xml,encoding='utf-8')
+    with pytest.raises(AssertionError):coordinator.storage_sustained_facts(xml)
+
+
 @pytest.mark.parametrize('fault',[None,'partial','xpass','changed-fixture'])
 @pytest.mark.parametrize('lane',['library','native'])
 def test_native_coordinator_verifies_actual_full_receipts(tmp_path,fault,lane):

@@ -181,8 +181,7 @@ class PriceMonitors(DataUpdateCoordinator):
                 self.hass,self.owner_id,self.owner_id if surface=='statistics' and viewer is None else viewer)
         cache=self.hass.data.get(DATA)
         if cache is None:return False
-        from .provider_compliance import binding
-        return binding(provider) is None or not cache.compliance_reason(provider,viewer_id=viewer or self.owner_id)
+        return not cache.compliance_reason(provider,viewer_id=viewer or self.owner_id)
 
     def evaluate(self,config,now):
         cache=self.hass.data.get(DATA);values={};favourites={};stats=None
@@ -429,7 +428,9 @@ class PriceMonitors(DataUpdateCoordinator):
             permitted = self.permitted(item['identity'][0], viewer_id)
             point = current.get('location') or (current.get('current') or {}).get('directions')
             values[item['id']] = {'location': deepcopy(point) if permitted else None}
-        return {'revision': self.config['revision'], 'favourites': favourites,
+        monitors = [{key: item[key] for key in ('id', 'name', 'origin')}
+                    for item in self.config.get('monitors', ())]
+        return {'revision': self.config['revision'], 'favourites': favourites, 'monitors': monitors,
                 'max_favourites': model.MAX_FAVOURITES, 'values': {'favourites': values}}
 
     def public(self,viewer_id,include_history=True):

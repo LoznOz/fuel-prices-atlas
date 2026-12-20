@@ -42,7 +42,7 @@ async function verifyAllowance(page,root,profile,theme){
  const advanced=card.locator('.source-advanced>summary');
  const details=card.locator('.source-advanced');
  const progress=card.locator('.nt-bootstrap');
- const allowance=details.locator('dt').getByText(/^(FPA )?routine requests remaining \(rolling 31 days\)$/i,{exact:true});
+ const allowance=details.locator('dt').getByText('FPA requests remaining (rolling 31 days)',{exact:true});
  assert.equal(await card.getByRole('button',{name:/^(Manage updates|Update management)$/,exact:true}).count(),1);
  await progress.getByText('Initial NT price download in progress',{exact:true}).waitFor();
  assert.equal(await progress.getByText('2 of 22 price batches received',{exact:true}).count(),1);
@@ -70,7 +70,7 @@ async function verifyAllowance(page,root,profile,theme){
  });
  await progress.getByText('Initial NT price download scheduled',{exact:true}).waitFor();
  assert.match(await progress.innerText(),/Waiting for the next scheduled request/);
- assert.equal(await card.getByText('Next permitted attempt',{exact:true}).count(),1);
+ assert.equal(await card.getByText('Next attempt',{exact:true}).count(),1);
  if(profile.name==='phone'&&theme==='dark')await card.screenshot({path:path.join(output,`${engine}-phone-nt-scheduled.png`)});
  await page.evaluate(()=>{
   ntFacts.nt_batch_progress.state='recovery_pending';
@@ -109,8 +109,10 @@ async function verifyAllowance(page,root,profile,theme){
   ntFacts.cache_state='acquired_cache';ntFacts.current_price_count=214;ntFacts.recovery={action:'wait'};
   return panel.refreshSourceStatus();
  });
- await progress.getByText('NT price catalogue published',{exact:true}).waitFor();
- assert.equal(await progress.getByText('22 of 22 price batches received',{exact:true}).count(),1);
+ assert.equal(await card.locator('.nt-bootstrap').count(),0);
+ assert.equal(await card.getByText('214 current prices',{exact:true}).count(),1);
+ assert.equal(await details.getByText('Saved prices available',{exact:true}).count(),1);
+ assert.equal(await details.getByText('Authorised and active',{exact:true}).count(),0);
 }
 
 (async()=>{
@@ -131,11 +133,10 @@ async function verifyAllowance(page,root,profile,theme){
     const root=await mount(page,{nt});
     const cards=root.locator('#overview .compact-station');
     await cards.first().waitFor();
-    const dev73=require(path.join(component,'manifest.json')).version.includes('.dev73+');
-    const expected=dev73?await page.evaluate(()=>{
+    const expected=await page.evaluate(()=>{
      const grid=panel.overviewResults;
      return getComputedStyle(grid).gridTemplateColumns.split(' ').length*(matchMedia('(max-width:700px)').matches?2:1);
-    }):profile.initial;
+    });
     assert.equal(await cards.count(),expected);
     assert.match(await cards.first().innerText(),/Example Darwin Outlet 1/);
     const attribution=root.locator('.overview-notices .required-result-notices');

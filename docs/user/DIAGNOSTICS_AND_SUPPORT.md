@@ -11,10 +11,48 @@ each section's details for stages, accounting, HTTP results, exclusions and reco
 **Updates eligible from** is the earliest eligibility, not promised completion.
 
 Copy support summary copies the sanitised snapshot. Download sanitised diagnostics
-prepares JSON and text; review them before sharing. Measure cached-data performance
+prepares JSON and text; review them before sharing. FPA does not send the reports
+automatically; attach a reviewed report yourself when opening an issue. Measure cached-data performance
 runs local work only. Home Assistant logs opens the instance logs. Contextual Help
 explains the current screen. Repository documentation and Issues are public.
 No formal support service or response time is promised.
+
+In **Stats → FPA storage**, an administrator can select **Measure storage**.
+The result counts top-level routine source-body files and other top-level files
+in currently loaded provider stores and reports the measurement time, logical bytes and allocated
+bytes where available. A partial scan reports only what was observed. Other
+FPA files, nested journals, Home Assistant storage, backups and the separate
+Home Assistant Recorder database are excluded. This is not a complete FPA
+total, a savings figure or a record of removals; files can change while they
+are being measured. The bounded, read-only scan
+does not request provider prices or alter stored data; platforms without the
+supported pinned-directory measurement report it as unavailable.
+If a checkpoint was reviewed during this runtime, Stats also shows that
+provider's last observed marker states and review time; these are historical
+observations, not a live housekeeping status. Open the checkpoint review for
+current state and the meaning of an existing legacy retirement marker.
+
+Administrators can use **Storage checkpoint review** in Diagnostics & support
+to inspect a configured provider's checkpoint status. Reviewing makes no
+provider request and does not change stored data. Activate a checkpoint only
+after separately approving that provider's live operation and verifying its
+backup and recovery plan. The review must be current and cannot proceed while
+the provider has a pending request, hold or active refresh. Activation enables
+routine housekeeping of eligible new data; it does not authorise removal of
+accumulated legacy data. A previously existing legacy retirement marker enables
+both kinds of retirement and is shown separately; activation is held for an
+inactive checkpoint while that marker is present. FPA checks at most one due
+provider on the existing one-minute timer, with at least five minutes between
+maintenance starts for the same provider. Active work, pending requests and
+holds can delay a turn. Failed or cancelled attempts also observe that interval;
+other providers can still take their turns. A missed turn is retried after the system is available;
+this schedule does not change provider updates. If the result is not confirmed,
+review the current status again rather than assuming activation failed.
+If the log says Queensland catalogue retirement was deferred by an identity
+maintenance limit, FPA retains those catalogues while it cannot complete the
+bounded check. Ordinary station lookups and saved associations are unchanged.
+Preserve the existing data and include the warning in a sanitised support report
+if it persists; do not remove catalogue files manually.
 
 ## Prices unavailable or stale
 
@@ -131,7 +169,7 @@ A circled N opens previous/current station metadata and detection date. Visibili
 defaults to 30 days and is HA-user/browser scoped; 0 means Off. It is informational,
 not proof of physical rebranding. If an association needs review, FPA retains the
 favourite and history and provides one actionable notification. Administrators use
-**Settings → Favourites → Review station associations** to inspect local evidence
+**Settings → Edit Locations → Favourite stations → Review station associations** to inspect local evidence
 and explicitly confirm continuity. An ended earlier episode needs a separate
 favourite for a new outlet; histories are never silently combined.
 

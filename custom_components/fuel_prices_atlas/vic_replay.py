@@ -44,7 +44,7 @@ def read(store, state):
         raise storage.StorageError('vic_local_replay_integrity')
     directory = storage.PrivateDirectory(path)
     try:
-        if _name(base) not in directory.names():
+        if not directory.exists(_name(base)):
             if carried is not None:raise storage.StorageError('vic_local_replay_integrity')
             return None
         record = storage.decode(directory.read(_name(base)))
@@ -91,6 +91,19 @@ def _verify_context(cycle, references, document):
         raise storage.StorageError('vic_local_replay_reference_conflict')
 
 
+def _reference_envelopes(original):
+    """Validate the existing VIC operation set before opening any body files."""
+    items=original['pending'] or original['accepted']
+    operations=sources.OPERATIONS['VIC']
+    if type(items) not in (list,tuple) or len(items)>len(operations):
+        raise storage.StorageError('vic_local_replay_reference_conflict')
+    envelopes=tuple(sources.Envelope.restore(item) for item in items)
+    if (any(e.provider!='VIC' or e.operation not in operations for e in envelopes)
+            or len({e.operation for e in envelopes})!=len(envelopes)):
+        raise storage.StorageError('vic_local_replay_reference_conflict')
+    return tuple(e for e in envelopes if e.operation!='prices')
+
+
 def close_expired_validation(store, state):
     """Seal a verified validation outcome once a later full price cache replaces it."""
     if state.get('closed_vic_validation') is not None or state['pending'] or state['hold']:
@@ -123,7 +136,7 @@ def read_expired_validation(store, state):
     if not path.exists():return None
     directory = storage.PrivateDirectory(path)
     try:
-        if _EXPIRED_VALIDATION not in directory.names():return None
+        if not directory.exists(_EXPIRED_VALIDATION):return None
         receipt = storage.decode(directory.read(_EXPIRED_VALIDATION))
     finally:directory.close()
     record = receipt.get('record') if type(receipt) is dict else None
@@ -147,7 +160,7 @@ def read_expired_validation(store, state):
             or verified < utc(datetime.fromisoformat(cycle['at']))
             or count > prior['accepted_records'] + prior['rejected_records']):
         raise storage.StorageError('vic_expired_validation_integrity')
-    refs = [sources.Envelope.restore(e) for e in (original['pending'] or original['accepted']) if e['operation'] != 'prices']
+    refs = _reference_envelopes(original)
     references = tuple(sources.Document(store.io.read('body-'+e.body_sha256+'.bin'),e) for e in refs)
     _verify_context(cycle, references, document)
     return {**record,'resolved_through':cycle['at']}

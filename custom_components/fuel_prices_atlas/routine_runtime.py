@@ -25,6 +25,7 @@ from .local_installation import KEY as INSTALLATION
 from ._vendor.nsw_tas_fuel.diagnostics import parse_retry_after
 from .core_bridge import core_module
 network_budget=core_module('network_budget')
+MAINTENANCE_MIN_INTERVAL=300.0  # Per provider, monotonic seconds.
 
 def serialized(method):
     @wraps(method)
@@ -45,8 +46,12 @@ class ObservedSession:
         lifecycle=kwargs.pop('lifecycle',None)
         previous=tuple(kwargs.pop('middlewares',()))
         def permitted():
-            return (host.enabled(p) and self.generation==host.generations.get(p,0)
-                    and (p!='NT' or host.nt_engine is not None and host.nt_engine.active()))
+            allowed=(host.enabled(p) and self.generation==host.generations.get(p,0)
+                     and (p!='NT' or host.nt_engine is not None and host.nt_engine.active()))
+            if p=='NSW':
+                try:compliance.require_legacy_transport_guard(p,lambda:allowed)
+                except compliance.ComplianceError:return False
+            return allowed
         async def observe(request,handler):
             nonlocal called
             if called or not permitted():raise ValueError('routine_dispatch_not_authorized')
@@ -485,6 +490,7 @@ class Host:
             generation=self.generations.get(p,0)
             def reserve(kind,selector):
                 if selector!='NSW|TAS' or not self.enabled(p) or generation!=self.generations.get(p,0):raise ValueError('routine_selector_not_authorized')
+                compliance.require_legacy_transport_guard(p,lambda:self.enabled(p) and generation==self.generations.get(p,0))
                 # OAuth is not scheduled independently. A new token can be
                 # needed after restart; every such attempt still spends budget.
                 selected=self.recovery_decisions.get(p)
@@ -492,6 +498,7 @@ class Host:
                     timedelta(hours=1) if selected and selected.affected_members else timedelta(minutes=self.options(p)['price_minutes']))
                 with sync_lock(self.hass,'routine_lock',self._io_lock):
                     self.verify_seed(p)
+                    compliance.require_legacy_transport_guard(p,lambda:self.enabled(p) and generation==self.generations.get(p,0))
                     store.reserve(kind,self.clock(),gap,
                         guarded_transport=kind in POLICIES[p].get('pretransport_operations',()))
                     self.cached_states[p]=store.state()
@@ -842,7 +849,8 @@ class Host:
 
             def client():
                 session=self.session_factory('WA') if self.session_factory else async_get_clientsession(self.hass)
-                return Client('WA',network_budget.Session(session),store,{},self.drained_io,clock=self.clock,enabled=True)
+                return Client('WA',network_budget.Session(session),store,{},self.drained_io,clock=self.clock,enabled=True,
+                              legacy_compliance_guard=lambda:authorisation()=='enabled')
 
             engine=self.wa_engine=Engine(store,client,self.drained_io,self.clock,authorisation,
                 POLICIES['WA']['operations'],cache=Cache(self.hass,entry.data['connection_id']))
@@ -1214,20 +1222,37 @@ class Host:
             self.vic_publication_pending=False
             self.vic_publication_failures=0
 
+    def next_maintenance_provider(self,now=None):
+        """Select one due loaded store without delaying the acquisition timer."""
+        now=time.monotonic() if now is None else now
+        stores=tuple(self.stores.items())
+        if not stores:return None
+        last=getattr(self,'_maintenance_last',{})
+        start=getattr(self,'_maintenance_index',0)%len(stores)
+        for offset in range(len(stores)):
+            index=(start+offset)%len(stores);provider,store=stores[index]
+            previous=last.get(provider)
+            if previous is None or previous[0] is not store or now-previous[1]>=MAINTENANCE_MIN_INTERVAL:
+                return provider,index
+        return None
+
     @serialized
     def maintain_storage(self,entry,identity_sources=None):
         if not self.running or self.owner is not entry or self.refreshing:
             return
-        # Rotate one provider per existing timer cycle. No startup task,
-        # extra provider call or independently scheduled maintenance loop.
-        stores=tuple(self.stores.values())
-        if not stores:
-            return
-        index=getattr(self,'_maintenance_index',0)%len(stores)
+        # One due provider per existing timer cycle; no extra provider call.
+        selected=self.next_maintenance_provider()
+        if selected is None:return
+        provider,index=selected;store=self.stores[provider]
         self._maintenance_index=index+1
-        store=stores[index]
-        if store.maintain_checkpoint(self.clock(),identity_sources=identity_sources):
-            self.cached_states[store.provider]=store.state()
+        started=time.monotonic()
+        last=getattr(self,'_maintenance_last',None)
+        if last is None:last={};self._maintenance_last=last
+        # A failed pass also consumes a turn. Otherwise a persistent filesystem
+        # error bypasses the per-provider cadence and is retried every timer tick.
+        last[provider]=(store,started)
+        state=store.maintain_checkpoint(self.clock(),identity_sources=identity_sources,return_state=True)
+        if state:self.cached_states[store.provider]=state
 
     def attach_owner(self,entry):
         from homeassistant.helpers.event import async_track_time_interval
@@ -1243,14 +1268,27 @@ class Host:
                         from .monitoring import KEY as MONITORS
                         monitors=self.hass.data.get(MONITORS)
                         registry=getattr(monitors,'identity_registry',None)
-                        if (registry is None or monitors.lock.locked() or registry.lock.locked()):
+                        selected=self.next_maintenance_provider()
+                        if selected is None:return
+                        if (selected[0]!='QLD' or registry is None or monitors.lock.locked() or registry.lock.locked()):
                             await self.drained_io(self.maintain_storage,entry)
                         else:
                             async with monitors.lock,registry.lock:
                                 sources=None
                                 if (monitors.config is not None and monitors.storage_state=='available'
                                         and monitors.alias_storage_state=='available'):
-                                    sources=registry.unresolved_qld_sources(monitors.config,monitors.favourite_aliases)
+                                    started=time.monotonic();selected_store=self.stores.get(selected[0])
+                                    try:
+                                        sources=await self.drained_io(registry.unresolved_qld_sources,monitors.config,monitors.favourite_aliases)
+                                    except BaseException:
+                                        # A failed or cancelled identity precheck is
+                                        # also a maintenance attempt. Preserve fair
+                                        # rotation and avoid retrying it every tick.
+                                        last=getattr(self,'_maintenance_last',None)
+                                        if last is None:last={};self._maintenance_last=last
+                                        last[selected[0]]=(selected_store,started)
+                                        self._maintenance_index=selected[1]+1
+                                        raise
                                 await self.drained_io(self.maintain_storage,entry,sources)
                     except (OSError,ValueError):
                         import logging

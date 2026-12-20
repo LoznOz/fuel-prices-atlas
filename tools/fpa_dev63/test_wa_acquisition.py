@@ -12,7 +12,7 @@ from yarl import URL
 from custom_components.fuel_prices_atlas import (
     api_usage, consumer_presentation, monitoring, provider_snapshots, routine_storage, wa_support,
 )
-from custom_components.fuel_prices_atlas.provider_transport import Client
+from custom_components.fuel_prices_atlas.provider_transport import Client, AcquisitionError
 from custom_components.fuel_prices_atlas.routine_policy import POLICIES
 from custom_components.fuel_prices_atlas.wa_acquisition import Engine, pending_operation
 from test_fuelwatch_rss import AFTER_PUBLICATION, document, item, rss
@@ -44,7 +44,7 @@ class Feed:
 
     def engine(self, store, operations=('11-tomorrow',)):
         return Engine(store, lambda: Client('WA', self, store, {}, self.io, clock=lambda: self.now,
-                                            enabled=True),
+                                            enabled=True,legacy_compliance_guard=lambda:self.authorization=='enabled'),
                       self.io, lambda: self.now, lambda: self.authorization, operations)
 
     def get(self, url, *, params, middlewares, allow_redirects, **kwargs):
@@ -68,6 +68,58 @@ class Feed:
             yield await middleware(SimpleNamespace(url=URL(url)), send)
 
         return response()
+
+
+async def test_shared_transport_rejects_missing_wa_review_before_dispatch(journal):
+    feed=Feed()
+    client=Client('WA',feed,journal,{},feed.io,clock=lambda:feed.now,enabled=True)
+    with pytest.raises(AcquisitionError):await client.acquire('11-tomorrow')
+    assert feed.requests==[] and journal.charges()==[]
+
+
+async def test_shared_transport_retains_charge_when_wa_review_changes_before_handoff(journal):
+    feed=Feed();checks=[]
+    def guard():
+        checks.append(True)
+        return len(checks)<3
+    client=Client('WA',feed,journal,{},feed.io,clock=lambda:feed.now,enabled=True,
+                  legacy_compliance_guard=guard)
+    with pytest.raises(AcquisitionError):await client.acquire('11-tomorrow')
+    assert len(checks)==3 and feed.requests==[]
+    assert len(journal.charges())==1 and journal.state()['pending']
+
+
+async def test_missing_shared_wa_guard_holds_deterministic_preflight_until_recreated(journal):
+    feed=Feed();engine=feed.engine(journal);created=[]
+    def missing_guard_client():
+        created.append(True)
+        return Client('WA',feed,journal,{},feed.io,clock=lambda:feed.now,enabled=True)
+    engine.create_client=missing_guard_client
+    await engine.tick()
+    assert engine.status=='admission_or_transport_review' and engine.preflight_review_required
+    await engine.tick()
+    assert len(created)==1 and feed.requests==[] and journal.charges()==[]
+    engine.stop()
+    restored=feed.engine(journal)
+    await restored.tick()
+    assert restored.status=='success' and len(feed.requests)==1
+
+
+async def test_restored_wa_review_resumes_without_recreating_engine(journal):
+    feed=Feed();engine=feed.engine(journal);review={'valid':False};created=[]
+    def guarded_client():
+        created.append(True)
+        return Client('WA',feed,journal,{},feed.io,clock=lambda:feed.now,enabled=True,
+                      legacy_compliance_guard=lambda:review['valid'])
+    engine.create_client=guarded_client
+    await engine.tick()
+    assert engine.preflight_review_required and not feed.requests and not journal.charges()
+    await engine.tick()
+    assert len(created)==1 and not feed.requests and not journal.charges()
+    review['valid']=True
+    await engine.tick()
+    assert not engine.preflight_review_required and engine.status=='success'
+    assert len(feed.requests)==1 and len(journal.charges())==1
 
 
 def test_planner_selects_missing_days_and_promotes_without_another_get(journal):
@@ -160,7 +212,7 @@ async def test_wa_slow_local_accounting_does_not_consume_network_budget(journal,
         await asyncio.sleep(0.15)
         return function(*args,**kwargs)
     engine=Engine(journal,lambda:Client('WA',budget.Session(feed),journal,{},slow_io,
-        clock=lambda:feed.now,enabled=True),slow_io,lambda:feed.now,
+        clock=lambda:feed.now,enabled=True,legacy_compliance_guard=lambda:feed.authorization=='enabled'),slow_io,lambda:feed.now,
         lambda:feed.authorization,('11-tomorrow',))
     await engine.tick()
     assert engine.status=='success' and len(feed.requests)==1
@@ -504,12 +556,62 @@ async def test_operational_cache_torn_stage_leaves_committed_pointer(monkeypatch
 
     monkeypatch.setattr(cache,'store',slot)
     old=document(rss(item()))
-    pointer=await cache.stage(None,(old,))
+    pointer=await cache.stage(None,(old,),guard=lambda:True)
     candidate=document(rss(item(day='2028-03-01')),started=AFTER_PUBLICATION+timedelta(days=1))
-    other=await cache.stage(pointer,(candidate,))
+    other=await cache.stage(pointer,(candidate,),guard=lambda:True)
     assert other['slot']!=pointer['slot']
     assert await cache.restore(pointer)==(old,)
     assert await cache.restore(other)==(candidate,)
     data[other['slot']]['bodies'][0]='AAA='
     with pytest.raises(ValueError):
         await cache.restore(other)
+
+
+async def test_operational_cache_rechecks_authority_around_staging(monkeypatch):
+    from custom_components.fuel_prices_atlas.wa_cache import Cache
+    state={'allowed':True,'revoke_during_encode':False,'revoke_during_save':False};data={};writes=[]
+    async def io(function,*args):
+        value=function(*args)
+        if state['revoke_during_encode']:state['allowed']=False
+        return value
+    cache=Cache(SimpleNamespace(async_add_executor_job=io),'fixture')
+    def slot(number):
+        async def save(value):
+            writes.append(number);data[number]=value
+            if state['revoke_during_save']:state['allowed']=False
+        async def load():return data.get(number)
+        return SimpleNamespace(async_save=save,async_load=load)
+    monkeypatch.setattr(cache,'store',slot)
+    old=document(rss(item()))
+    with pytest.raises(ValueError,match='wa_cache_authority_changed'):
+        await cache.stage(None,(old,),guard=None)
+    assert writes==[]
+    pointer=await cache.stage(None,(old,),guard=lambda:state['allowed'])
+    candidate=document(rss(item(day='2028-03-01')),started=AFTER_PUBLICATION+timedelta(days=1))
+    state['revoke_during_encode']=True;writes.clear()
+    with pytest.raises(ValueError,match='wa_cache_authority_changed'):
+        await cache.stage(pointer,(candidate,),guard=lambda:state['allowed'])
+    assert writes==[] and await cache.restore(pointer)==(old,)
+    state.update(allowed=True,revoke_during_encode=False,revoke_during_save=True)
+    with pytest.raises(ValueError,match='wa_cache_authority_changed'):
+        await cache.stage(pointer,(candidate,),guard=lambda:state['allowed'])
+    assert writes==[1-pointer['slot']] and await cache.restore(pointer)==(old,)
+
+
+async def test_wa_review_withdrawal_during_stage_keeps_charge_without_publication(journal,monkeypatch):
+    from custom_components.fuel_prices_atlas.wa_cache import Cache
+    feed=Feed();writes=[]
+    async def encode_then_withdraw(function,*args):
+        value=function(*args);feed.authorization='off';return value
+    cache=Cache(SimpleNamespace(async_add_executor_job=encode_then_withdraw),'fixture')
+    async def save(value):writes.append(value)
+    async def load():return None
+    monkeypatch.setattr(cache,'store',lambda slot:SimpleNamespace(async_save=save,async_load=load))
+    engine=feed.engine(journal);engine.cache=cache
+    await engine.tick()
+    assert len(feed.requests)==1 and writes==[]
+    assert journal.state()['cache'] is None
+    assert len(journal.charges())==len(journal.state()['pending'])==1
+    feed.authorization='enabled'
+    restarted=feed.engine(journal);await restarted.tick()
+    assert restarted.status=='uncertain_dispatch' and len(feed.requests)==1

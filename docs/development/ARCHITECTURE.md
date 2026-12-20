@@ -39,13 +39,23 @@ Restoring v1 files after cutover requires a verified accounting reconciliation.
 
 Migration and retirement have separate explicit entry points. Normal setup and
 reload do not migrate stores or retire files. The existing post-startup timer
-runs one provider's maintenance pass off the event loop and drains it on
-cancellation. The legacy journal remains intact until retirement is authorised.
+runs at most one due provider's maintenance pass off the event loop and drains it
+on cancellation. A loaded store has at least five minutes between maintenance
+starts; the timer continues to check each minute and retries missed turns. This
+does not alter provider acquisition schedules. Recurring body retirement and
+the legacy marker have separate authority; the legacy marker also enables body
+retirement. The legacy journal remains intact until retirement is authorised.
 Open VIC replay and unresolved identity dependencies retain source evidence.
 A later coherent VIC publication permits a verified expired-validation result
 to remain as a compact outcome. QLD historical catalogues can be retired once
 the committed local registry no longer needs them. Physical Home Assistant
 acceptance remains separate.
+
+At most 64 queued roots are examined and 32 selected for body retirement per
+pass; legacy event retirement remains separately controlled and processes at
+most eight events per pass. Those are selection limits, not a complete CPU,
+memory or I/O bound: checkpoint parsing/serialization and protected-reference
+work also contribute. Native and physical performance acceptance remains open.
 
 ### Operational-data restoration: assessed direction
 

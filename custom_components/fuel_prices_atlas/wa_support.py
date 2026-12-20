@@ -260,13 +260,17 @@ async def attach(hass,installation):
 async def options_step(flow,user_input=None):
     import voluptuous as vol
     from .routine_policy import KEY,OPTION,POLICIES,parse,defaults
-    from .routine_options import native_input, advanced_fields
+    from .routine_options import native_input, advanced_fields, advanced_defaults, accounting_summary, reset_draft, validation_error
     entry=flow.config_entry
     current=parse('WA',entry.options.get(OPTION))
     current['enabled']=current['enabled'] and entry.options.get(WA_ENABLE_OPTION) is True
     errors={}
     if user_input is not None:
         try:
+            reset=reset_draft('WA',current,user_input)
+            if reset is not None:
+                flow._routine_review_draft=reset
+                return await options_step(flow)
             user_input = native_input('WA', user_input, getattr(flow, '_routine_review_draft', None) or current)
             if type(user_input) is not dict or set(user_input)-{'enabled','price_minutes','rolling_limit','resume_after_review'}:
                 raise ValueError('invalid_routine_options')
@@ -290,13 +294,12 @@ async def options_step(flow,user_input=None):
                     await host.apply_provider_options('WA',value,first=not existing,resume=resume,
                         await_update=settings!=dict(entry.options))
                 return flow.async_create_entry(title='',data=settings)
-        except (ValueError,TypeError,OSError):errors['base']='routine_configuration_rejected'
-    explanation=('FuelWatch normally needs seven daily requests with the supported product mappings. '
-        'A cold cache can require a current-day bootstrap. The rolling allowance is local. '
-        'Saving with updates off schedules no requests.')
+        except (ValueError,TypeError,OSError):errors['base']=validation_error('WA',user_input) or 'routine_configuration_rejected'
     current = getattr(flow, '_routine_review_draft', current)
+    explanation=accounting_summary('WA',current)+' Saving with updates off schedules no requests.'
     return flow.async_show_form(step_id='wa_dormant',errors=errors,
         description_placeholders={'permission_gap':PERMISSION_GAP,'estimate':explanation,
             'default_rolling_limit':str(defaults('WA')['rolling_limit'])},
         data_schema=vol.Schema({vol.Required('enabled',default=current['enabled']):bool,
-            vol.Optional('advanced', default={}): advanced_fields('WA', current)}))
+            vol.Optional('advanced', default=advanced_defaults('WA',current)): advanced_fields('WA', current),
+            vol.Optional('restore_defaults',default=False):bool}))

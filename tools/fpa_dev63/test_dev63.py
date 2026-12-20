@@ -133,8 +133,13 @@ async def test_native_personal_settings_restart_and_offline_yaml(tmp_path):
     path=tmp_path/'source';hass,monitor=await open_instance(path,seed=True,source=True)
     class LocalHost:
         lock=asyncio.Lock()
-        stores={'NSW':NS(ceiling=200)}
-        def entry(self,p):return hass.config_entries.async_get_entry('nsw')
+        running=True
+        owner=object()
+        refreshing={}
+        stores={'NSW':NS(ceiling=200,checkpoint_activation_preview=lambda:{'provider':'NSW','state':'legacy','pending':0}),
+                'WA':NS(ceiling=700)}
+        async def drained_io(self,fn):return fn()
+        def entry(self,p):return hass.config_entries.async_get_entry('nsw') if p=='NSW' else NS(options={})
         def request_safety_snapshot(self):
             return [safety.projection('NSW',200,[],NOW,self.entry('NSW').options.get(safety.OPTION))]
     host=LocalHost();hass.data[routine_policy.KEY]=host
@@ -144,6 +149,56 @@ async def test_native_personal_settings_restart_and_offline_yaml(tmp_path):
         with pytest.raises(web.HTTPForbidden):await RequestSafety().post(Request(hass,body,admin=False))
         bad=Request(hass,body);bad.headers={'Origin':'http://foreign.invalid'}
         with pytest.raises(web.HTTPForbidden):await RequestSafety().post(bad)
+        estimate={'operation':'estimate','provider':'NSW','settings':{'enabled':False,'price_minutes':120,
+                  'advanced':{'catalogue_hours':24,'rolling_limit':100,'resume_after_review':False}}}
+        with pytest.raises(web.HTTPForbidden):await RequestSafety().post(Request(hass,estimate,admin=False))
+        preview={'operation':'storage_preview','provider':'NSW'}
+        inventory={'operation':'storage_inventory'}
+        with pytest.raises(web.HTTPForbidden):await RequestSafety().post(Request(hass,inventory,admin=False))
+        assert json.loads((await RequestSafety().post(Request(hass,inventory))).text)['providers']==[{'provider':'NSW'}]
+        with pytest.raises(web.HTTPForbidden):await RequestSafety().post(Request(hass,preview,admin=False))
+        result=await RequestSafety().post(Request(hass,preview))
+        assert json.loads(result.text)['storage_preview']=={'provider':'NSW','state':'legacy','pending':0}
+        assert (await RequestSafety().post(Request(hass,{**preview,'provider':'WA'}))).status==400
+        assert dict(host.entry('NSW').options)==original
+        token='a'*64
+        state={'provider':'NSW','state':'legacy','eligible_to_review':True,'review_token':token,'pending':0}
+        calls=[]
+        def activate(*,review_token):
+            calls.append(review_token)
+            state.update(state='active')
+        def housekeeping(*,review_token):
+            state.update(eligible_to_review=False,routine_housekeeping_authorised=True)
+        host.stores['NSW'].checkpoint_activation_preview=lambda:dict(state)
+        host.stores['NSW'].activate_checkpoint=activate
+        host.stores['NSW'].authorise_body_retirement=housekeeping
+        activation={'operation':'storage_activate','provider':'NSW','review_token':token}
+        with pytest.raises(web.HTTPForbidden):await RequestSafety().post(Request(hass,activation,admin=False))
+        assert (await RequestSafety().post(Request(hass,{**activation,'review_token':'b'*64}))).status==400
+        host.refreshing['NSW']=True
+        assert (await RequestSafety().post(Request(hass,activation))).status==400
+        host.refreshing.clear()
+        state['eligible_to_review']=False
+        assert (await RequestSafety().post(Request(hass,activation))).status==400
+        state['eligible_to_review']=True
+        result=await RequestSafety().post(Request(hass,activation))
+        assert json.loads(result.text)['storage_preview']['state']=='active' and calls==[token]
+        assert (await RequestSafety().post(Request(hass,activation))).status==400
+        assert calls==[token] and dict(host.entry('NSW').options)==original
+        result=await RequestSafety().post(Request(hass,estimate))
+        assert result.status==200 and '806 scheduled requests' in json.loads(result.text)['estimate']
+        assert dict(host.entry('NSW').options)==original
+        estimate['settings']['advanced']['rolling_limit']=201
+        result=await RequestSafety().post(Request(hass,estimate))
+        assert result.status==400 and dict(host.entry('NSW').options)==original
+        wa={'operation':'estimate','provider':'WA','settings':{'enabled':False,'advanced':{'rolling_limit':700,'resume_after_review':False}}}
+        result=await RequestSafety().post(Request(hass,wa))
+        assert result.status==200 and 'about 217 requests' in json.loads(result.text)['estimate']
+        assert host.entry('WA').options=={}
+        del host.stores['WA']
+        result=await RequestSafety().post(Request(hass,wa))
+        assert result.status==200 and 'about 217 requests' in json.loads(result.text)['estimate']
+        assert 'WA' not in host.stores
         for value in [setting(201),{**setting(),'critical_percent':80}]:
             response=await RequestSafety().post(Request(hass,{**body,'settings':value}))
             assert response.status==400 and dict(host.entry('NSW').options)==original
@@ -185,3 +240,113 @@ def test_blocked_notification_uses_ha_zone(monkeypatch):
     safety.notify(NS(config=NS(time_zone='Australia/Sydney')),[report],{})
     assert '20 Dec 2026, 2:00:00 PM AEDT' in messages[0]
     assert report['next_local_slot']=='2026-12-20T03:00:00+00:00'
+
+
+async def test_storage_activation_endpoint_with_disposable_journal(tmp_path):
+    import asyncio, json
+    from datetime import timedelta
+    from custom_components.fuel_prices_atlas.request_safety_view import RequestSafety
+    from custom_components.fuel_prices_atlas.routine_policy import KEY
+    from test_settings_backup import Request
+    from tools.fpa_startup_02.verify_ed32_journal import storage, NOW as recorded
+    store=storage.Store(tmp_path/'NSW','NSW','synthetic-account','synthetic-connection',1000,create=True)
+    class Host:
+        lock=asyncio.Lock()
+        running=True
+        owner=object()
+        refreshing={}
+        stores={'NSW':store}
+        async def drained_io(self,fn):return fn()
+    hass=NS(data={KEY:Host()})
+    preview={'operation':'storage_preview','provider':'NSW'}
+    try:
+        old=json.loads((await RequestSafety().post(Request(hass,preview))).text)['storage_preview']
+        request=store.reserve('full',recorded,timedelta(0))
+        stale={'operation':'storage_activate','provider':'NSW','review_token':old['review_token']}
+        assert (await RequestSafety().post(Request(hass,stale))).status==400
+        assert len(store.charges())==1 and not store._has_fence()
+        store.handoff(request,recorded);store.response(request,200,recorded)
+        store._append('finish',recorded,requests=[request],operation='full',outcome='success',
+                      next_due=recorded.isoformat(),hold=None,cache=None)
+        current=json.loads((await RequestSafety().post(Request(hass,preview))).text)['storage_preview']
+        result=await RequestSafety().post(Request(hass,{**stale,'review_token':current['review_token']}) )
+        assert result.status==200 and json.loads(result.text)['storage_preview']['state']=='active'
+        assert len(store.charges())==1
+        journal=store._open_journal()
+        try:assert not journal.retirement_enabled() and journal.body_retirement_enabled()
+        finally:journal.close()
+        from tools.fpa_startup_02.verify_ed32_journal import journal as journal_module
+        (store._journal_path()/journal_module.ACTIVE).unlink()
+        resume=json.loads((await RequestSafety().post(Request(hass,preview))).text)['storage_preview']
+        assert resume['state']=='activation_incomplete' and resume['eligible_to_review']
+        assert (await RequestSafety().post(Request(hass,{**stale,'review_token':current['review_token']}))).status==400
+        resumed=await RequestSafety().post(Request(hass,{**stale,'review_token':resume['review_token']}))
+        assert json.loads(resumed.text)['storage_preview']['state']=='active' and len(store.charges())==1
+        (store._journal_path()/journal_module.BODY_RETIREMENT).unlink()
+        repair=json.loads((await RequestSafety().post(Request(hass,preview))).text)['storage_preview']
+        assert repair['state']=='active' and repair['eligible_to_review'] and not repair['routine_housekeeping_authorised']
+        repaired=await RequestSafety().post(Request(hass,{**stale,'review_token':repair['review_token']}))
+        assert json.loads(repaired.text)['storage_preview']['routine_housekeeping_authorised'] and len(store.charges())==1
+    finally:store.close()
+
+
+async def test_cancelled_storage_activation_drains_before_owner_lock_releases():
+    import asyncio
+    from types import MethodType
+    from custom_components.fuel_prices_atlas.request_safety_view import RequestSafety
+    from custom_components.fuel_prices_atlas.routine_policy import KEY
+    from custom_components.fuel_prices_atlas.routine_runtime import Host
+    from test_settings_backup import Request
+    entered,release=asyncio.Event(),asyncio.Event()
+    token='a'*64
+    state={'provider':'NSW','state':'legacy','eligible_to_review':True,'review_token':token}
+    store=NS(checkpoint_activation_preview=lambda:dict(state),
+             activate_checkpoint=lambda *,review_token:state.update(state='active'),
+             authorise_body_retirement=lambda *,review_token:None)
+    host=NS(lock=asyncio.Lock(),running=True,owner=object(),refreshing={},stores={'NSW':store})
+    async def io(fn,*args):
+        if fn.__name__=='<lambda>' and args==():
+            entered.set();await release.wait()
+        return fn(*args)
+    # The preview is a lambda too; distinguish it by identity from activation.
+    async def selective_io(fn,*args):
+        if fn is store.checkpoint_activation_preview:return fn(*args)
+        return await io(fn,*args)
+    host.io=selective_io
+    host.drained_io=MethodType(Host.drained_io,host)
+    request=Request(NS(data={KEY:host}),{'operation':'storage_activate','provider':'NSW','review_token':token})
+    task=asyncio.create_task(RequestSafety().post(request))
+    await asyncio.wait_for(entered.wait(),2)
+    task.cancel();await asyncio.sleep(0)
+    assert host.lock.locked() and not task.done()
+    release.set()
+    with pytest.raises(asyncio.CancelledError):await task
+    assert not host.lock.locked() and state['state']=='active'
+
+
+async def test_storage_activation_stops_follow_on_work_when_owner_unloads():
+    import asyncio
+    from custom_components.fuel_prices_atlas.request_safety_view import RequestSafety
+    from custom_components.fuel_prices_atlas.routine_policy import KEY
+    from test_settings_backup import Request
+    token='a'*64
+    state={'provider':'NSW','state':'legacy','eligible_to_review':True,'review_token':token}
+    calls=[]
+    def activate(*,review_token):calls.append('activation');state['state']='active'
+    def housekeeping(*,review_token):calls.append('housekeeping');state.update(eligible_to_review=False,routine_housekeeping_authorised=True)
+    store=NS(checkpoint_activation_preview=lambda:dict(state),activate_checkpoint=activate,authorise_body_retirement=housekeeping)
+    host=NS(lock=asyncio.Lock(),running=True,owner=object(),refreshing={},stores={'NSW':store})
+    phase={'stop':'preview'}
+    async def drain(fn):
+        result=fn()
+        if phase['stop']=='preview' and fn is store.checkpoint_activation_preview:host.running=False
+        if phase['stop']=='activation' and calls==['activation']:host.running=False
+        return result
+    host.drained_io=drain
+    req=Request(NS(data={KEY:host}),{'operation':'storage_activate','provider':'NSW','review_token':token})
+    assert (await RequestSafety().post(req)).status==400 and calls==[]
+    host.running=True;phase['stop']='activation'
+    assert (await RequestSafety().post(req)).status==400 and calls==['activation']
+    assert state['state']=='active' and not state.get('routine_housekeeping_authorised',False)
+    host.running=True;phase['stop']=None
+    assert (await RequestSafety().post(req)).status==200 and calls==['activation','housekeeping']

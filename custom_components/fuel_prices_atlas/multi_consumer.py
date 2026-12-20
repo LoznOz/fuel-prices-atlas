@@ -21,6 +21,7 @@ Coordinates=core_module('models').Coordinates
 ordering=core_module('cached_ordering')
 NOTICE_PRESENTATION=json.loads(Path(__file__).with_name('notice_presentation.json').read_text(encoding='utf-8'))
 FAMILY_PRODUCTS={'PDL':'premium_diesel','U91':'u91','P95':'p95','P98':'p98','E10':'e10','E85':'e85','DL':'diesel','B20':'b20','LPG':'lpg'}
+_RELATED_SCOPES=object()
 
 def fuel_availability(row):
     """Only admitted consumer semantics; missing consumer fields are not stock claims."""
@@ -64,24 +65,26 @@ class Cache(BaseCache):
     def fetch_status(self,value):self.family.fetch_status=value
     def _rows(self):
         datasets=tuple(self.family.datasets.items());snapshots=tuple(self.host.snapshots.items())
+        family_decisions=tuple((key,value,self.compliance_reason(key,action='store')) for key,value in datasets)
         # Compliance/status may acquire the routine lock. Resolve it before
         # the row-cache lock: status projection holds the routine lock while
         # reading these rows, so the opposite order can deadlock both requests.
         decisions=[]
         for k,v in snapshots:
-            key_reason=self.compliance_reason(k,action='store') if compliance.binding(k) else None
+            key_reason=self.compliance_reason(k,action='store')
             provider=v.provider
             store_reason=(key_reason if provider==k else
-                self.compliance_reason(provider,action='store') if compliance.binding(provider) else None)
+                self.compliance_reason(provider,action='store'))
             decisions.append((k,v,key_reason,store_reason))
-        key=(tuple((k,id(v)) for k,v in datasets),tuple((k,id(v),a,b) for k,v,a,b in decisions))
+        key=(tuple((k,id(v),reason) for k,v,reason in family_decisions),tuple((k,id(v),a,b) for k,v,a,b in decisions))
+        allowed_family=tuple((k,v) for k,v,reason in family_decisions if not reason)
         allowed=tuple((k,v) for k,v,_,reason in decisions if not reason)
         with self._row_cache['lock']:
             if self._row_cache['key']==key:
                 self._prepared=self._row_cache['prepared']
                 self._future_rows=self._row_cache['future']
                 return self._row_cache['rows']
-            rows=self._build_rows(datasets,allowed)
+            rows=self._build_rows(allowed_family,allowed)
             from .prepared_consumer import PreparedGeneration
             self._prepared=PreparedGeneration()
             from .price_quality import flags
@@ -91,7 +94,7 @@ class Cache(BaseCache):
                     future.setdefault(row.canonical, []).append(row)
             self._future_rows = future
             self._row_cache.update(key=key,rows=rows,sources=(datasets,snapshots),prepared=self._prepared,
-                                   quality=flags(rows),future=future)
+                                   quality=flags(rows),policy_quality={},future=future)
             return rows
 
     def _build_rows(self,datasets,snapshots):
@@ -150,8 +153,57 @@ class Cache(BaseCache):
     def controls(self,p):
         return getattr(self.host,'compliance_options',{}).get(p,self.host.options.get(p,{}).get('compliance')) if hasattr(self.host,'options') else None
     def compliance_reason(self,p,action='display',viewer_id=None):
-        return compliance.reason(compliance.binding(p),self.controls(p),action=action,viewer_id=viewer_id,
+        policy=compliance.binding(p)
+        if policy is None:
+            hass=getattr(self,'hass',None) or getattr(self.host,'hass',None)
+            return compliance.legacy_use_reason(p,action,getattr(hass,'data',None))
+        return compliance.reason(policy,self.controls(p),action=action,viewer_id=viewer_id,
             status=self.host.states.get(p,{}).get('status'))
+    def row_use_reason(self,row,action,viewer_id,decisions):
+        reason=decisions.get(row.provider)
+        if reason:return reason
+        scopes=decisions[_RELATED_SCOPES].get(row.provider,())
+        if scopes:
+            classifications=getattr(getattr(self,'family',None),'classifications',{})
+            fingerprint=getattr(getattr(row,'original',None),'station_fingerprint',None)
+            region=classifications.get(fingerprint,{}).get('geographical_jurisdiction')
+            if region in scopes:return decisions.get(region,'legacy_use_metadata_missing')
+            if not region:
+                return next((decisions.get(scope,'legacy_use_metadata_missing') for scope in scopes
+                             if decisions.get(scope,'legacy_use_metadata_missing')),None)
+        return None
+    def use_decisions(self,providers,action,viewer_id):
+        scopes=set(providers)
+        related={p:compliance.legacy_geographic_scopes(p) for p in scopes}
+        for values in related.values():scopes.update(values)
+        decisions={p:self.compliance_reason(p,action=action,viewer_id=viewer_id) for p in scopes}
+        decisions[_RELATED_SCOPES]=related
+        return decisions
+    def quality_for_viewer(self,viewer_id):
+        """Do not derive a visible anomaly from rows the viewer cannot use."""
+        rows=getattr(self,'rows',())
+        row_cache=getattr(self,'_row_cache',{})
+        lock=row_cache.get('lock')
+        decisions=Cache.use_decisions(self,{row.provider for row in rows},'display',viewer_id)
+        if not any(reason for key,reason in decisions.items() if key is not _RELATED_SCOPES):
+            if lock is None:return row_cache.get('quality',{})
+            with lock:
+                if row_cache.get('rows') is rows:return row_cache.get('quality',{})
+            from .price_quality import flags
+            return flags(rows)
+        from .price_quality import flags
+        selected=lambda:[row for row in rows if not Cache.row_use_reason(self,row,'display',viewer_id,decisions)]
+        if lock is None or row_cache.get('rows') is not rows:return flags(selected())
+        signature=(tuple(sorted((p,reason) for p,reason in decisions.items() if p is not _RELATED_SCOPES)),
+                   tuple(sorted(decisions[_RELATED_SCOPES].items())))
+        with lock:
+            # Another generation may have replaced the rows before this lock.
+            if row_cache.get('rows') is not rows:return flags(selected())
+            cache=row_cache.setdefault('policy_quality',{})
+            if signature not in cache:
+                if len(cache)>=8:cache.pop(next(iter(cache)))
+                cache[signature]=flags(selected())
+            return cache[signature]
     def source_licences(self):
         return [self.source_licence(p) for p in ('NSW','ACT','TAS','QLD','VIC','WA','NT')]
     def source_licence(self,provider):
@@ -162,9 +214,8 @@ class Cache(BaseCache):
         return compliance.information(provider,self.controls(provider),self.host.states.get(provider,{}).get('status'))
     def catalog_private(self,viewer_id):
         view=copy(self);value=view.catalog()
-        permitted={p:compliance.binding(p) is None or not view.compliance_reason(p,viewer_id=viewer_id)
-            for p in {r.provider for r in view.rows}}
-        counts=Counter(r.canonical for r in view.rows if permitted[r.provider])
+        decisions=Cache.use_decisions(view,{r.provider for r in view.rows},'display',viewer_id)
+        counts=Counter(r.canonical for r in view.rows if not Cache.row_use_reason(view,r,'display',viewer_id,decisions))
         for product in value['products']:
             product['validated_records']=counts[product['canonical']]
         return value
@@ -176,13 +227,12 @@ class Cache(BaseCache):
         """
         key_fn=getattr(self,'identity_key',lambda i,reference_id=None:(*i[:3],i[4]))
         requested={((reference_ids[n],) if reference_ids else tuple(i[:3])):(i,reference_ids[n] if reference_ids else None) for n,i in enumerate(identities)}
-        permitted = {p: compliance.binding(p) is None or not self.compliance_reason(
-            p, action='lookup', viewer_id=viewer_id) for p in {i[0] for i in identities}}
+        decisions=Cache.use_decisions(self,{i[0] for i in identities},'lookup',viewer_id)
         result = {}
         for row in self._rows():
             key = (row.provider, row.source_domain, row.station_code)
             aliases=[saved for saved,(i,ref) in requested.items() if key_fn([*i[:3],'_','_'],ref)==key_fn([*key,'_','_'])]
-            if not aliases or not permitted[row.provider]:
+            if not aliases or Cache.row_use_reason(self,row,'lookup',viewer_id,decisions):
                 continue
             point = destination(row)
             if point:
@@ -195,9 +245,8 @@ class Cache(BaseCache):
 
     def lookup_private(self,text,viewer_id):
         view=copy(self);view._index()
-        permitted={p:compliance.binding(p) is None or not view.compliance_reason(p,action='lookup',viewer_id=viewer_id)
-            for p in {r.provider for r in view.places.values()}}
-        view.places={k:r for k,r in view.places.items() if permitted[r.provider]}
+        decisions=Cache.use_decisions(view,{r.provider for r in view.places.values()},'lookup',viewer_id)
+        view.places={k:r for k,r in view.places.items() if not Cache.row_use_reason(view,r,'lookup',viewer_id,decisions)}
         return BaseCache.lookup(view,text)
     def _index(self,*,places=True,phones=True):
         # Resolve native resources on every catalogue/query, including after a
@@ -356,8 +405,8 @@ class Cache(BaseCache):
             result['VIC']['bootstrap_progress']=bootstrap(state,getattr(routine,'refreshing',{}).get('VIC'),
                                                         replay=getattr(store,'local_replay',None))
         for p in result:
-            if compliance.binding(p) is not None and self.compliance_reason(p,viewer_id=viewer_id):
-                for key in ('accepted','by_fuel','rejected'):result[p].pop(key,None)
+            if self.compliance_reason(p,action='store') or self.compliance_reason(p,viewer_id=viewer_id):
+                for key in ('accepted','by_fuel','rejected','geographical_station_counts'):result[p].pop(key,None)
                 result[p]['compliance_status']='use_not_cleared'
         return result
 
@@ -386,10 +435,9 @@ class Cache(BaseCache):
         accepted=[];excluded=Counter()
         rows=self.rows
         eligibility=self._prepared.eligibility_reader(now)
-        permitted={p:compliance.binding(p) is None or not self.compliance_reason(p,viewer_id=viewer_id)
-            for p in {r.provider for r in rows}}
+        decisions=Cache.use_decisions(self,{r.provider for r in rows},'display',viewer_id)
         for r in rows:
-            if not permitted[r.provider]:
+            if Cache.row_use_reason(self,r,'display',viewer_id,decisions):
                 excluded['compliance_use_not_cleared']+=1;continue
             if product is not None and r.canonical!=product:continue
             if required is not None and not required(r):continue
@@ -425,7 +473,7 @@ class Cache(BaseCache):
         candidates = self._future_rows.get(req.product, ())
         if not candidates:
             return None, {}
-        permitted = {provider: compliance.binding(provider) is None or not self.compliance_reason(provider, viewer_id=viewer_id)
+        permitted = {provider: not self.compliance_reason(provider, viewer_id=viewer_id)
                      for provider in {row.provider for row in candidates}}
         openings = {}
         for kind in {row.kind for row in candidates}:
@@ -466,6 +514,7 @@ class Cache(BaseCache):
 
     def project_row(self,r,d,mode):
         a=r.envelope
+        quality=getattr(self,'_request_quality',self._row_cache.get('quality',{}))
         end=a.finished_at if r.provider in ('NSW','TAS') else a.finished
         geography=(self.family.classifications.get(r.original.station_fingerprint,{})
             if r.provider in ('NSW','TAS') else self._prepared.geography(r.location) if r.provider=='VIC' else {'geographical_jurisdiction':None})
@@ -486,7 +535,7 @@ class Cache(BaseCache):
             'station_phone':self.station_phones.get((r.provider,r.station_code)),
             'suburb':getattr(r,'suburb',None),
             'directions':destination(r),
-            **({'price_quality':dict(self._row_cache['quality'][id(r)])} if id(r) in self._row_cache.get('quality',{}) else {}),
+            **({'price_quality':dict(quality[id(r)])} if id(r) in quality else {}),
             'source_state':r.provider if r.provider in ('NSW','TAS','VIC','NT') else None,
             'provider':r.provider,'source_domain':r.source_domain,'price_exact':str(r.price),'price_basis':basis_label(r.basis) if type(r.basis) is PriceBasis else None,'distance_km':d,
             'canonical_fuel':r.canonical,'native_fuel':r.native_product,'source_update_original':r.raw_source_time,
@@ -515,6 +564,7 @@ class Cache(BaseCache):
     def eligible_projected_rows(self,*,now=None,viewer_id=None,required=None):
         view=copy(self);view._index(places=False,phones=False);now=s.utc(now or datetime.now(UTC))
         rows,_=view._eligible_rows(None,'unified',now,viewer_id,view.enabled,required)
+        view._request_quality=Cache.quality_for_viewer(view,viewer_id)
         return [{**view.project_row(r,None,'unified'),'display_until':view.display_deadline(r,'unified')} for r in rows]
 
     def monitor_projected_rows(self,config,*,now,viewer_id):
@@ -532,6 +582,7 @@ class Cache(BaseCache):
                 if row.provider in ('NSW','TAS') else view._prepared.geography(row.location) if row.provider=='VIC' else {})
             return selection['jurisdiction']==(geography.get('geographical_jurisdiction') or row.provider)
         rows,_=view._eligible_rows(None,'unified',now,viewer_id,view.enabled,required)
+        view._request_quality=Cache.quality_for_viewer(view,viewer_id)
         return [{**view.project_row(row,None,'unified'),'display_until':view.display_deadline(row,'unified')} for row in rows]
 
     def query(self,value,*,now=None,viewer_id=None):
@@ -548,11 +599,15 @@ class Cache(BaseCache):
         from .location_catalog import saved_places
         hass=getattr(self,'hass',None) or getattr(self.host,'hass',None)
         home=(hass.config.latitude,hass.config.longitude) if hasattr(hass,'config') else None
+        legacy=compliance.REGISTRY.get('legacy_use_policies')
+        if type(legacy) is not dict:raise compliance.ComplianceError('legacy_use_metadata_missing')
+        providers=tuple(dict.fromkeys((*s.PROVIDERS,'NT',*legacy)))
         return (self.enabled,home,tuple(saved_places(self.owner)),self.identity_generation(),
                 tuple((key,id(item)) for key,item in self.family.datasets.items()),
                 tuple((key,id(item)) for key,item in self.host.snapshots.items()),
                 tuple((p,self.compliance_reason(p,viewer_id=viewer_id),
-                       json.dumps(self.controls(p),sort_keys=True)) for p in (*s.PROVIDERS,'NT')))
+                       json.dumps(self.controls(p),sort_keys=True)) for p in providers),
+                json.dumps(compliance.REGISTRY.get('legacy_geographic_scopes'),sort_keys=True))
 
     def display_deadline(self,row,mode):
         """Upper bound for displaying an already-eligible projection while refreshing."""
@@ -589,11 +644,13 @@ class Cache(BaseCache):
         if compact:self._index(places=type(place) is str,phones=False)
         else:self._index()
         selected=self.places.get(place) if type(place) is str else None
-        if selected is not None and compliance.binding(selected.provider) is not None and self.compliance_reason(selected.provider,viewer_id=viewer_id):
+        decisions=Cache.use_decisions(self,{selected.provider},'lookup',viewer_id) if selected is not None else {}
+        if selected is not None and Cache.row_use_reason(self,selected,'lookup',viewer_id,decisions):
             raise ValueError('private_source_origin_unavailable')
         origin_label={'origin_label':selected.station_name+' / '+selected.source_address} if compact and selected else {}
         req=self._parse(value);now=s.utc(now or datetime.now(UTC));enabled=self.enabled and req.enabled
         candidates,excluded=self._eligible_rows(req.product,req.mode,now,viewer_id,enabled)
+        self._request_quality=Cache.quality_for_viewer(self,viewer_id)
         accepted=[]
         for r in candidates:
             distance=rank._distance_km(req.origin,r.location)

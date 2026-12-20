@@ -58,7 +58,10 @@ def acknowledged_review(policy_id,entry,owner_id,*,now=None):
     retention period. Existing revision, expiry and stop-use gates are unchanged.
     """
     p=REGISTRY['policies'][policy_id]
-    if p.get('intended_use_verified') is False:raise ComplianceError(p['activation_blocker'])
+    if p.get('intended_use_verified') is not True:
+        raise ComplianceError(p.get('activation_blocker') or 'compliance_assessment_unverified')
+    preliminary=reason(policy_id,{},action='metadata',now=now)
+    if preliminary!='compliance_review_missing':raise ComplianceError(preliminary)
     a=p['acknowledgement'];now=now or datetime.now(UTC)
     if p.get('notice_year_required') is False:
         c=dict(policy_revision=p['revision'],licence_sha256=p['licence_sha256'],authorisation='authorised',
@@ -87,6 +90,89 @@ def binding(provider):
     if provider not in REGISTRY['bindings']:raise ComplianceError('connector_compliance_metadata_missing')
     return REGISTRY['bindings'][provider]
 
+
+def require_legacy_transport_guard(provider, guard):
+    """Enforce a declared existing-review adapter at the shared transport edge.
+
+    This adapter reuses an existing authority; it is not a complete declaration
+    or a new grant. Separate legacy use paths still require integration.
+    """
+    guards=REGISTRY.get('legacy_transport_guards')
+    if type(guards) is not dict:raise ComplianceError('legacy_transport_guard_missing')
+    declaration=guards.get(provider)
+    if type(declaration) is not dict:raise ComplianceError('legacy_transport_guard_missing')
+    if (declaration.get('kind') not in ('bound_personal_use_review','bound_existing_authority')
+            or any(type(declaration.get(key)) is not str or not declaration[key].strip()
+                   for key in ('assessment_reference','scope'))):
+        raise ComplianceError('legacy_transport_guard_invalid')
+    if not callable(guard):
+        raise ComplianceError('legacy_transport_review_required')
+    try:allowed=guard()
+    except Exception as error:raise ComplianceError('legacy_transport_review_unavailable') from error
+    if allowed is not True:raise ComplianceError('legacy_transport_review_required')
+
+
+def legacy_use_reason(provider, action, context=None):
+    """Validate the recorded legacy operational-use scope without inventing a receipt."""
+    policies=REGISTRY.get('legacy_use_policies')
+    if type(policies) is not dict:return 'legacy_use_metadata_missing'
+    policy=policies.get(provider)
+    if type(policy) is not dict:return 'legacy_use_metadata_missing'
+    if (policy.get('kind') not in ('recorded_personal_use','bound_existing_review')
+            or any(type(policy.get(key)) is not str or not policy[key].strip()
+                   for key in ('assessment_reference','scope'))):
+        return 'legacy_use_metadata_invalid'
+    actions=policy.get('actions')
+    if (type(actions) is not list or not actions
+            or any(type(item) is not str or item not in ('store','display','lookup') for item in actions)
+            or len(set(actions))!=len(actions)):
+        return 'legacy_use_metadata_invalid'
+    if action not in actions:return 'legacy_use_not_approved'
+    if policy['kind']=='bound_existing_review':
+        key,status=policy.get('review_key'),policy.get('approved_status')
+        if any(type(value) is not str or not value.strip() for value in (key,status)):
+            return 'legacy_use_metadata_invalid'
+        reviews=context.get(key) if type(context) is dict else None
+        if type(reviews) is not dict:return 'legacy_use_review_required'
+        reviews=reviews.copy()
+        if len(reviews)!=1:return 'legacy_use_review_required'
+        review=next(iter(reviews.values()))
+        if type(review) is not dict or review.get('status')!=status:return 'legacy_use_review_required'
+    return None
+
+
+def require_legacy_store(selectors):
+    """Check every declared scope before committing an existing family cache."""
+    selectors=tuple(selectors)
+    if not selectors:return  # Status-only persistence contains no source data.
+    dependencies=REGISTRY.get('legacy_store_dependencies')
+    if type(dependencies) is not dict:raise ComplianceError('legacy_store_metadata_missing')
+    for selector in selectors:
+        if type(selector) is not str:raise ComplianceError('legacy_store_metadata_invalid')
+        scopes=dependencies.get(selector)
+        if (type(scopes) is not list or not scopes
+                or any(type(scope) is not str or not scope for scope in scopes)
+                or len(set(scopes))!=len(scopes)):
+            raise ComplianceError('legacy_store_metadata_invalid')
+        for scope in scopes:
+            policies=REGISTRY.get('legacy_use_policies')
+            if type(policies) is not dict or type(policies.get(scope)) is not dict or policies[scope].get('kind')!='recorded_personal_use':
+                raise ComplianceError('legacy_store_metadata_invalid')
+            reason=legacy_use_reason(scope,'store')
+            if reason:raise ComplianceError(reason)
+
+
+def legacy_geographic_scopes(provider):
+    """Return additional geographic scopes declared by a shared source."""
+    mapping=REGISTRY.get('legacy_geographic_scopes')
+    if type(mapping) is not dict:raise ComplianceError('legacy_geography_metadata_missing')
+    scopes=mapping.get(provider,[])
+    if (type(scopes) is not list
+            or any(type(scope) is not str or not scope for scope in scopes)
+            or len(set(scopes))!=len(scopes)):
+        raise ComplianceError('legacy_geography_metadata_invalid')
+    return tuple(scopes)
+
 def parse_controls(value):
     if value is None:return {}
     if type(value) is not dict or set(value)!=FIELDS:raise InvalidComplianceReview(value)
@@ -112,7 +198,18 @@ def reason(policy_id,controls,*,action='display',viewer_id=None,status=None,now=
     p=REGISTRY['policies'].get(policy_id)
     if p is None:return 'compliance_declaration_missing'
     if action not in ('acquire','store','display','lookup','metadata'):return 'personal_use_output_prohibited'
-    if p.get('intended_use_verified') is False:return p['activation_blocker']
+    if p.get('intended_use_verified') is not True:return p.get('activation_blocker') or 'compliance_assessment_unverified'
+    required=('source','licence_title','licence_url','assessment_reference','product_scope','retention','freshness')
+    if (any(type(p.get(key)) is not str or not p[key].strip() for key in required)
+            or not p['licence_url'].startswith('https://')
+            or type(p.get('licence_sha256')) is not str
+            or re.fullmatch('[0-9a-f]{64}',p['licence_sha256']) is None):
+        return 'compliance_declaration_incomplete'
+    assessed=p.get('assessed_actions')
+    if (type(assessed) is not list or any(type(item) is not str for item in assessed)
+            or len(assessed)!=len(set(assessed))
+            or set(assessed)-{'acquire','store','display','lookup','metadata'}
+            or action not in assessed):return 'compliance_use_unverified'
     c=controls or {};now=now or datetime.now(UTC)
     if type(c) is not dict or set(c)!=FIELDS:return 'compliance_review_missing'
     if c['authorisation'] in ('terminated','revoked'):return 'provider_stop_use'

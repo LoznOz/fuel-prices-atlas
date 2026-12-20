@@ -20,6 +20,37 @@ def isolated_links(raw):
     assert isinstance(links,list) and [link.get('ifname') for link in links]==['lo']
     return links
 
+
+def storage_batch_facts(path):
+    from tools.startup04_ci.export_evidence import storage_batches
+    matches=[]
+    for case in ET.parse(path).getroot().iter('testcase'):
+        if case.get('name')=='test_native_batch_comparison_uses_real_private_locks_and_fsync':
+            matches.extend(p.get('value') for p in case.findall('./properties/property')
+                           if p.get('name')=='fpa_storage_batch_v1')
+    assert len(matches)==1
+    return storage_batches(json.loads(matches[0]))
+
+def storage_large_queue_facts(path):
+    from tools.startup04_ci.export_evidence import storage_large_queue
+    matches=[]
+    for case in ET.parse(path).getroot().iter('testcase'):
+        if case.get('name')=='test_native_large_protected_queue_reports_whole_pass':
+            matches.extend(p.get('value') for p in case.findall('./properties/property')
+                           if p.get('name')=='fpa_storage_large_queue_v1')
+    assert len(matches)==1
+    return storage_large_queue(json.loads(matches[0]))
+
+def storage_sustained_facts(path):
+    from tools.startup04_ci.export_evidence import storage_sustained
+    matches=[]
+    for case in ET.parse(path).getroot().iter('testcase'):
+        if case.get('name')=='test_native_batch_comparison_uses_real_private_locks_and_fsync':
+            matches.extend(p.get('value') for p in case.findall('./properties/property')
+                           if p.get('name')=='fpa_storage_sustained_v1')
+    assert len(matches)==1
+    return storage_sustained(json.loads(matches[0]))
+
 def child_failure(name,result,out):
     """Useful fixed-schema failure facts, never input/config/traceback values."""
     failures=[];path=out/(name+'.xml')
@@ -120,6 +151,12 @@ def main():
         # Core lifecycle; its subprocess guard is not widened for Node.
         child('native','pytest_worker.py',root,'native',out)
         facts.append(verified_suite(root,'native',out))
+        facts.append({'scope':'synthetic private-filesystem storage batches',
+                      'storage_batch_measurements':storage_batch_facts(out/'native.xml')})
+        facts.append({'scope':'synthetic large protected storage queue',
+                      'storage_large_queue_measurement':storage_large_queue_facts(out/'native.xml')})
+        facts.append({'scope':'synthetic sustained storage backlog',
+                      'storage_sustained_measurement':storage_sustained_facts(out/'native.xml')})
         child('prepare','prepare_core.py','--root',root,'--home',home)
         for mode in ('boot','restart','reload','cancel'):
             raw=child(mode,'core_worker.py','--root',root,'--home',home,'--mode',mode)

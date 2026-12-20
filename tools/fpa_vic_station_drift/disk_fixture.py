@@ -21,6 +21,8 @@ class DiskDirectory:
 
     def names(self):return {p.name for p in self.path.iterdir()}
 
+    def exists(self,name):return (self.path/name).exists()
+
     def read(self, name):return (self.path/name).read_bytes()
 
     def write_once(self, name, raw):

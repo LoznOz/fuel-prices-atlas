@@ -13,6 +13,10 @@ def native_input(p, value, current=None):
     """Flatten a native Advanced section into the unchanged operational schema."""
     if type(value) is not dict:
         return value
+    value=dict(value)
+    reset=value.pop('restore_defaults',False)
+    if type(reset) is not bool or reset:
+        raise ValueError('invalid_routine_options')
     required = {'enabled'} | ({'price_minutes'} if p != 'WA' else set())
     if 'advanced' not in value and (current is None or set(value) != required):
         return value  # Preserve the legacy flat submission contract.
@@ -38,6 +42,40 @@ def advanced_fields(p, current):
     fields[vol.Optional('resume_after_review', default=current.get('resume_after_review', False))] = bool
     return section(vol.Schema(fields), {'collapsed': True})
 
+def advanced_defaults(p, current):
+    """Seed the native section with effective saved values, not empty fields."""
+    values={'rolling_limit':current['rolling_limit'],'resume_after_review':False}
+    if p!='WA':values['catalogue_hours']=current['catalogue_hours']
+    return values
+
+def reset_draft(p,current,user_input):
+    """Prepare, but never save, defaults when the native reset control is chosen."""
+    if type(user_input) is not dict:return None
+    selected=user_input.get('restore_defaults',False)
+    if type(selected) is not bool:raise ValueError('invalid_routine_options')
+    if not selected:return None
+    # Validate shape without accepting a recovery or authority change.
+    candidate=native_input(p,{**user_input,'restore_defaults':False},current)
+    expected=({'enabled','rolling_limit','resume_after_review'} if p=='WA' else
+              set(defaults(p)) - {'version'} | {'resume_after_review'})
+    if (type(candidate) is not dict or set(candidate)!=expected
+            or type(candidate.get('enabled')) is not bool
+            or type(candidate.get('resume_after_review')) is not bool):
+        raise ValueError('invalid_routine_options')
+    return {**defaults(p),'enabled':candidate['enabled'],'resume_after_review':False}
+
+
+def validation_error(p, value):
+    """Identify an invalid submitted value without changing the saved settings."""
+    if type(value) is not dict:return None
+    checks=(('price_minutes',POLICIES[p]['minimum_minutes'],1440,'routine_price_interval_invalid'),
+            ('catalogue_hours',24,720,'routine_catalogue_interval_invalid'),
+            ('rolling_limit',1,POLICIES[p]['maximum_ceiling'],'routine_request_limit_invalid'))
+    for key,minimum,maximum,reason in checks:
+        if key in value and (type(value[key]) is not int or not minimum<=value[key]<=maximum):
+            return reason
+    return None
+
 
 async def step(flow,user_input=None):
     p=provider(flow.config_entry);host=flow.hass.data.get(KEY)
@@ -51,6 +89,10 @@ async def step(flow,user_input=None):
     current=parse(p,flow.config_entry.options.get(OPTION));errors={}
     if user_input is not None:
         try:
+            reset=reset_draft(p,current,user_input)
+            if reset is not None:
+                flow._routine_review_draft=reset
+                return routine_form(flow,reset,{},accounting_summary(p,reset))
             user_input = native_input(p, user_input, getattr(flow, '_routine_review_draft', None) or current)
             if type(user_input) is not dict or set(user_input)!={'enabled','price_minutes','catalogue_hours','rolling_limit','resume_after_review'}:
                 raise ValueError('invalid_routine_options')
@@ -103,20 +145,36 @@ async def step(flow,user_input=None):
             errors['base'] = ('routine_identity_conflict' if error.args == ('routine_identity_conflict',)
                               else 'routine_configuration_rejected')
         except Exception:
-            errors['base']='routine_configuration_rejected'
+            errors['base']=validation_error(p,user_input) or 'routine_configuration_rejected'
     draft = getattr(flow, '_routine_review_draft', None)
     presentation = draft if draft is not None else current
     estimate_options = {key: presentation[key] for key in current}
     return routine_form(flow,presentation,errors,accounting_summary(p,estimate_options))
 
-def accounting_summary(p,current):
+def accounting_summary(p,current,*,proposed=False):
+    current={key:current[key] for key in defaults(p)}
     estimate=estimates(p,current)
-    if p=='NT':
-        return ('One request per scheduler tick at most. Every token, reference or outlet-batch '
-                'reservation spends the local rolling allowance. Actual volume depends on '
-                'catalogue size and expiry. No numerical provider quota is declared.')
     worst=estimate.get('worst_case_cold_dispatches',estimate.get('total'))
-    summary=f"Up to {worst} scheduled dispatches in 31 days under the conservative estimate; local rolling ceiling {current['rolling_limit']}. Every attempted operation spends allowance, including validation where applicable. This is not provider-account remaining telemetry."
+    percent=100*worst/current['rolling_limit']
+    if p=='WA':
+        return (f"Normal FuelWatch schedule: about {worst:,} requests in 31 days against an FPA limit of "
+                f"{current['rolling_limit']:,} ({percent:.1f}%). A cold cache can need up to "
+                f"{estimate['bootstrap_extra']} additional current-day requests; retries and recovery may add more. "
+                'This is projected usage, not the actual remaining allowance. Publication, daily restrictions, provider conditions and holds still apply.'
+                + (' The normal estimate reaches or exceeds the FPA limit.' if worst>=current['rolling_limit'] else ''))
+    introduction='Conservative estimate for these proposed settings' if proposed else 'Conservative estimate when this form opened'
+    summary=(f"{introduction}: up to {worst:,} scheduled requests in 31 days "
+             f"against an FPA limit of {current['rolling_limit']:,} ({percent:.1f}%). "
+             'This is projected usage, not the actual remaining allowance. Validation, recovery and '
+             'other attempted operations can also consume the allowance. Provider limits and holds still apply.')
+    if worst>=current['rolling_limit']:
+        summary+=' The estimate reaches or exceeds the FPA limit.'
+    if p=='NSW':
+        summary+=' NSW, ACT and TAS share this allowance; the estimate includes a conservative token and catalogue assumption.'
+    if p=='NT':
+        summary+=' The upper bound assumes up to 50 outlet batches per cohort; actual use depends on catalogue size and token expiry.'
+    if not proposed:
+        summary+=' Reopen the form to recalculate if live estimation is unavailable.'
     return summary
 
 
@@ -166,7 +224,8 @@ def routine_form(flow,current,errors,summary):
         data_schema=vol.Schema({
             vol.Required('enabled',default=current['enabled']):bool,
             vol.Required('price_minutes',default=current['price_minutes']):vol.All(int,vol.Range(min=POLICIES[p]['minimum_minutes'],max=1440)),
-            vol.Optional('advanced', default={}): advanced_fields(p, current)}))
+            vol.Optional('advanced', default=advanced_defaults(p,current)): advanced_fields(p, current),
+            vol.Optional('restore_defaults',default=False):bool}))
 
 
 async def help_step(flow,user_input=None):

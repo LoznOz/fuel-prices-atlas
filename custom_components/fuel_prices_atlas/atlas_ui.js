@@ -513,7 +513,7 @@ function fpaInstallAtlasUx(Panel){
    period?.state==='no_eligible_saved_prices'?'No eligible saved prices for tomorrow in this search.':'';
  },
  fuelWatchPublicationNotice(date){
-  const when=FpaDateTime.instant(date.toISOString(),{time_zone:'Australia/Perth'});
+  const when=FpaDateTime.instant(date.toISOString(),{...this.presentation(),time_zone:'Australia/Perth'});
   return 'Tomorrow’s WA prices are expected to be issued after '+when+' Perth time.';
  },
  renderOverview(){
@@ -698,12 +698,7 @@ function fpaInstallAtlasUx(Panel){
   else if(row.temporal?.class==='provider_current'&&row.acquired_utc)
    this.el('p','Retrieved '+p.instant(row.acquired_utc)+' · Source update time unavailable',parent).className='station-time';
   else if(row.source_update_original){
-   const raw=row.source_update_original, match=/^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})$/.exec(raw);
-   const [day,month,year,hour,minute,second]=match?.slice(1).map(Number)||[];
-   const ymd=match&&`${match[3]}-${match[2]}-${match[1]}`;
-   // Reformat the provider's clock text without inferring a timezone or shifting it.
-   const valid=match&&hour<24&&minute<60&&second<60&&FpaDateTime.parse(`${ymd}T00:00:00Z`);
-   const friendly=valid?`${match[1]} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][month-1]} ${year} ${hour%12||12}:${match[5]}${hour<12?'AM':'PM'}`:raw;
+   const raw=row.source_update_original, friendly=p.wallClock(raw);
    const line=this.el('p','Prices '+friendly,parent);line.className='station-time';
    const inferred=row.source_timezone_interpretation?.status==='inferred'&&FpaDateTime.parse(row.inferred_source_instant);
    this.el('small',inferred?'Time zone inferred':'Source time · Time zone unverified',line);line.title=raw;
@@ -799,14 +794,17 @@ function fpaInstallAtlasUx(Panel){
   const summary=this.el('summary','',help);this.icon('help',summary);this.el('span','Help',summary);
   summary.setAttribute('aria-label','Help for '+(page.getAttribute('aria-label')||id));
   const text={
-   home:'Cheapest sorts by price, then distance. Nearest sorts by straight-line distance, then price. Initially two rows appear on phones and one row on larger screens. More stations adds one row at the current width. Find fuel keeps your search. Locations changes where you search, Stats shows saved stations and history, and Settings manages preferences and sources.',
-   find:'Cheapest sorts by price, then distance. Nearest sorts by straight-line distance, then price. Favourites shows saved station and fuel combinations. Change search selects a location, fuel and radius. Tap a card for details or use its arrow for directions. Today shows eligible saved prices. Tomorrow shows only eligible following-day prices and keeps your search.',
-   locations:'Home uses Home Assistant’s fixed location. My location uses a permission-based device location fix over secure access; GPS hardware is not required. If unavailable, explicitly choose Home, a saved place or Choose on map. Favourite station searches around a saved station without changing its fuel. Tap a saved place or Favourite station to search there. To add a Favourite, tap a listed station and choose Add favourite in Station details. Map changes to a saved place take effect when you save the form.',
-   settings:'Choose a section to manage saved stations, display preferences, providers, backups or local diagnostics. Use Locations to change where you search.',
-   stats:'Fuel Price Extremes and the two combined HA sensors compare the lowest and highest eligible saved prices for one fuel and area. Daily FuelWatch prices and 24h delayed Victorian prices can win; the winning price keeps its source and publication label. Combined sensor IDs include combined and start new histories. Earlier temporal sensor IDs and history remain retained disabled. Your favourites track individual station and fuel combinations. History plots stored observations and breaks the line at recorded gaps. Area price monitors track Cheapest and Nearest around a fixed location, fuel and radius. Their HA sensors can be used in automations.',
+   home:'Cheapest sorts by price, then distance. Nearest sorts by straight-line distance, then price. Initially two rows appear on phones and one row on larger screens. More stations adds one row at the current width.\n\nFind fuel keeps your search. Locations changes where you search, Stats shows saved stations and history, and Settings manages preferences and sources.',
+   find:'Cheapest sorts by price, then distance. Nearest sorts by straight-line distance, then price. Favourites shows saved station and fuel combinations. Change search selects a location, fuel and radius.\n\nTap a card for details or use its arrow for directions. Today shows eligible saved prices. Tomorrow shows only eligible following-day prices and keeps your search.',
+   locations:'Home uses Home Assistant’s fixed location. My location uses a permission-based device location fix over secure access; GPS hardware is not required. If unavailable, explicitly choose Home, a saved place or Choose on map.\n\nTap a saved place, Favourite station or test location to search there. A Favourite station changes the search origin without changing its fuel. To add a Favourite, open Station details and choose Add favourite.\n\nUse Edit Locations to manage saved places, favourites, area monitors and test locations. Map changes to a saved place take effect when you save the form.',
+   settings:'Choose a section to manage your FPA settings.\n\n- Edit Locations manages saved places, favourites, area monitors and test locations.\n- Navigation preferences and Appearance & display apply to this user and browser.\n- Manage sources controls provider setup and updates.\n- Diagnostics & support helps you review issues. Administrators can also use Backup & restore for portable settings.\n\nUse Locations to change where you search.',
+   stats:'Fuel Price Extremes and the two combined HA sensors compare the lowest and highest eligible saved prices for one fuel and area.\n\n- Daily FuelWatch and 24h delayed Victorian prices retain their source and publication labels.\n- Combined sensor IDs start new histories; earlier temporal sensors and their histories remain retained disabled.\n- Favourites track station and fuel combinations. History plots stored observations and breaks at recorded gaps.\n- Area price monitors track Cheapest and Nearest around a fixed location, fuel and radius. Their HA sensors can be used in automations.\n- FPA storage measures selected local files on request; its scope and exclusions are shown beside the result.',
   };
-  const prose=content?this.el('div','',help):this.el('p',text[id]||'',help);
-  if(content)content(prose);
+  const prose=this.el('div','',help);
+  if(content)content(prose);else this.helpProse(prose,text[id]||'');
+  const doc=({home:'FIND_FUEL.md',find:'FIND_FUEL.md',locations:'CONFIGURATION.md',
+   settings:'CONFIGURATION.md',stats:'ENTITIES.md',sources:'PROVIDERS.md'})[id]||'CONFIGURATION.md';
+  this.helpDocumentation(prose,doc,true);
   if(order){order.after(prose);prose.id='fpa-'+id+'-help';summary.setAttribute('aria-controls',prose.id);prose.className='order-help';prose.hidden=!help.open;}
   else page.prepend(help);
   page.classList.toggle('help-on',help.open);
@@ -848,7 +846,7 @@ function fpaInstallAtlasUx(Panel){
   const dialog=this.el('dialog','');dialog.className='place-editor navigation-dialog issue-dialog';
   const editor=this.placeEditor={dialog,user:this.userId,server:this.server,cancelled:false,trigger:this.shadowRoot.activeElement};
   const toolbar=this.el('div','',dialog);toolbar.className='category-help-toolbar';
-  this.settingHelp(toolbar,dialog,'Each issue remains listed until its underlying cause is resolved. Other providers can continue to work.\n\nOpen diagnostics shows the recorded source state. Review provider access opens settings only for an access or authorisation issue. Dismiss notification hides the current Home Assistant notification but does not fix the issue. Remind later hides it temporarily; the reminder uses the selected interval, or one hour when Only new faults is selected.\n\nNotification preferences affect Home Assistant notifications, not the underlying issue, provider safeguards or saved prices. Close returns to FPA.');
+  this.settingHelp(toolbar,dialog,'Each issue remains listed until its underlying cause is resolved. Other providers can continue to work.\n\n- Open diagnostics shows the recorded source state.\n- Review provider access opens settings for an access or authorisation issue.\n- Dismiss notification hides the current Home Assistant notification; it does not fix the issue.\n- Remind later hides it temporarily. The reminder uses your selected interval, or one hour when Only new faults is selected.\n\nNotification preferences affect Home Assistant notifications, not the underlying issue, provider safeguards or saved prices. Close returns to FPA.','DIAGNOSTICS_AND_SUPPORT.md');
   const title=this.el('h2','FPA issues',dialog);title.id='fpa-issues-title';dialog.setAttribute('aria-labelledby',title.id);
   this.el('p','Other eligible providers continue to work. Dismissing a notification keeps an unresolved issue in this list.',dialog);
   const content=this.el('div','',dialog),message=this.el('p','',dialog);message.setAttribute('role','status');
@@ -879,7 +877,7 @@ function fpaInstallAtlasUx(Panel){
     const accessIssue=/:((credential_review_required)|(authentication_failure)|(consent_expired))$/.test(issue.id||'');
     const review=this.button(issue.target==='station_associations'?'Review station associations':accessIssue?'Review provider access':'Open diagnostics',section,()=>{
      this.closePlaceEditor(false);
-     if(issue.target==='station_associations'){this.showSection('settings');this.favouriteSettings.open=true;this.favouriteSettings.querySelector('summary')?.focus();}
+     if(issue.target==='station_associations'){this.showSection('settings');this.editLocations.open=true;this.favouriteSettings.open=true;this.favouriteSettings.querySelector('summary')?.focus();}
      else if(accessIssue&&this._hass?.user?.is_admin){this.showSection('sources');this.openProviderOptions(issue.provider);}
      else{this.showSection('settings');this.supportSettings.open=true;this.supportSettings.querySelector('summary')?.focus();}
     });
@@ -917,7 +915,7 @@ function fpaInstallAtlasUx(Panel){
        this.button('Cancel',recovery,()=>render());
       });
      }
-     this.el('p',this._hass?.user?.is_admin?'Need help? Download the sanitised report, review it, then attach it to a new issue. Do not include credentials or private provider responses.':'Need help? Ask a Home Assistant administrator to download the sanitised issue report. Review it before attaching it to an issue.',section);
+     this.el('p',this._hass?.user?.is_admin?'Need help? Download the sanitised report, review it, then attach it to a new issue. FPA does not send it automatically. Do not include credentials or private provider responses.':'Need help? Ask a Home Assistant administrator to download the sanitised issue report. Review it before attaching it to an issue. FPA does not send it automatically.',section);
      if(this._hass?.user?.is_admin)this.button('Download issue report',section,async()=>{
       try{
        const value=await this.api('support',{profile:false});if(!this.currentEditor(editor))return;
@@ -948,20 +946,23 @@ function fpaInstallAtlasUx(Panel){
   const category=this.el('details','',parent);category.className='settings-category';
   this.el('summary',title,category);
   queueMicrotask(()=>{
-   if(!category.isConnected||category.querySelector('.category-help,.context-help'))return;
+   if(!category.isConnected||category.querySelector(':scope > .category-help-toolbar .category-help, :scope > .category-toolbar .category-help, :scope > .context-help'))return;
    const guidance={
-    'Favourites':'Favourites retain a station and fuel combination independently of the current search. Manage history retention here. Station association review preserves saved history while you check an ambiguous or moved station. Normal station name changes use the informational N indicator.',
+    'Edit Locations':'Manage saved places, favourite stations, area price monitors and test locations here. Selecting a location changes the search origin without changing Home. Saved places, favourites and monitors belong to the installation; test locations belong to this Home Assistant user and browser. When prompted about unsaved changes, choose whether to save, discard or continue editing.',
+    'Saved places':'Administrators can add, edit or delete shared saved places. Choose a name and map point, then save. A saved place can be selected as a search origin without moving Home. Deleting a place requires confirmation; choose another origin if the deleted place was active.',
+    'Favourite stations':'Favourites retain a station and fuel combination independently of the current search. Manage history retention here. Station association review preserves saved history while you check an ambiguous or moved station. Normal station name changes use the informational N indicator.',
     'Appearance & display':'Appearance settings apply to this HA user and browser. By default, distance text is orange, fuel text green, delayed labels red and Tomorrow text purple. Low-contrast choices fall back to readable colours. These choices only change FPA presentation and do not change prices, eligibility or provider requests.',
     'Area price monitors':'A monitor compares eligible saved prices around Home or a Saved place for a selected fuel and radius in kilometres. Cheapest ranks price first; Nearest ranks distance first. Saving a monitor does not request provider data. An unavailable source leaves independently eligible sources usable.',
     'Attributions':'Source names, linked conditions, copyright and required notices accompany the data. Provider conditions take precedence over cosmetic collapse preferences. FPA is for personal, non-commercial use in your own installation. Software licensing is separate from provider data rights.',
-    'Fuel price extremes sensors':'Choose the fuel and geographic scope for eligible lowest and highest prices. Current and delayed results remain identifiable. HA sensors preserve separate temporal measurement series. Tomorrow prices retain their following-day meaning and do not become current extrema.',
+    'Fuel price extremes sensors':'Choose the fuel and geographic scope for eligible lowest and highest prices. Two combined HA sensors may include current and delayed prices, which remain identifiable. Earlier temporal sensors and their history remain retained disabled; the combined sensors start new histories. Tomorrow prices retain their following-day meaning and do not become current extrema.',
     'API request limits':'These are FPA local rolling-window request safeguards for applicable API and RSS acquisition. They do not represent the provider account quota. Lowering a limit restricts subsequent dispatch without erasing existing request accounting or resetting recovery state. Provider permissions, consent, request spacing and server holds continue to apply.',
     'API credentials & provider setup':'Select Add a provider to choose a country and an available provider, read its setup instructions and continue in Home Assistant. Manage configured providers goes directly to existing connections. Some providers require individual credentials; FuelWatch RSS does not. Saving a connection, validating access, accepting conditions, authorising acquisition, enabling updates and publishing usable prices are separate steps. Never share personal credentials in review feedback, diagnostics or exported support messages.',
-    'Diagnostics & support':'Read the ordinary source or issue guidance first. This section exposes sanitised existing operational state, request accounting and completed processing stages. Copy or download a support summary when needed. Detailed private journals and provider originals require separate controlled handling.',
+    'Diagnostics & support':'Read the source or issue guidance first.\n\n- Review sanitised operational state, request accounting and completed processing stages.\n- Copy or download a support summary when needed.\n- Handle private journals and original provider responses separately; they can contain sensitive information.',
    }[title];
    if(!guidance)return;
    const toolbar=this.el('div','',category);toolbar.className='category-help-toolbar';
-   category.querySelector(':scope>summary').after(toolbar);this.settingHelp(toolbar,category,guidance);
+   const guide=title==='Diagnostics & support'?'DIAGNOSTICS_AND_SUPPORT.md':title==='Attributions'?'PROVIDERS.md':'CONFIGURATION.md';
+   category.querySelector(':scope>summary').after(toolbar);this.settingHelp(toolbar,category,guidance,guide);
   });
   if(parent===this.pages.settings)category.addEventListener('toggle',()=>{
    if(!category.open){if(this.activeSettingsCategory===category)this.closeSettingsCategory();return;}
@@ -976,7 +977,18 @@ function fpaInstallAtlasUx(Panel){
  buildSettings(){
   const page=this.pages.settings;this.el('h2','Settings',page);
   this.settingsReturn=this.button('Back',page,()=>this.closeSettingsCategory());this.settingsReturn.setAttribute('aria-label','Back');this.settingsReturn.className='settings-return';this.settingsReturn.hidden=true;this.settingsReturn.style.display='none';
-  this.favouriteSettings=this.settingsCategory(page,'Favourites');this.favouriteSettings.classList.add('favourite-settings');
+  this.editLocations=this.settingsCategory(page,'Edit Locations');
+  this.editLocations.classList.add('location-management');
+  this.el('p','Manage saved places, favourite stations, area price monitors and test locations.',this.editLocations);
+  const saved=this.settingsCategory(this.editLocations,'Saved places');
+  this.savedPlacesManagerStatus=this.el('p','',saved);this.savedPlacesManagerStatus.setAttribute('role','status');
+  this.savedPlacesManager=this.el('div','',saved);this.renderSavedPlacesManager();
+  this.favouriteSettings=this.settingsCategory(this.editLocations,'Favourite stations');this.favouriteSettings.classList.add('favourite-settings');
+  this.monitorSettings=this.settingsCategory(this.editLocations,'Area price monitors');
+  this.el('p','Track Cheapest and Nearest for a fixed location, fuel and radius.',this.monitorSettings);
+  this.monitorSettingsStatus=this.el('p','',this.monitorSettings);this.monitorSettingsStatus.setAttribute('role','status');
+  this.monitorSettingsList=this.el('div','',this.monitorSettings);
+  this.buildTestLocations(this.editLocations,true);
   const navigation=this.settingsCategory(page,'Navigation preferences');
   const navHeader=this.el('div','',navigation);navHeader.className='category-toolbar fpa-toolbar';
   this.el('h3','Navigation preferences',navHeader);
@@ -987,10 +999,6 @@ function fpaInstallAtlasUx(Panel){
   this.manageSources=this.settingsCategory(page,'Manage sources');
   this.manageSources.classList.add('manage-sources');
   this.sources=this.el('div','',this.manageSources);this.sources.id='data-sources';
-  this.monitorSettings=this.settingsCategory(this.manageSources,'Area price monitors');
-  this.el('p','Track Cheapest and Nearest for a fixed location, fuel and radius.',this.monitorSettings);
-  this.monitorSettingsStatus=this.el('p','',this.monitorSettings);this.monitorSettingsStatus.setAttribute('role','status');
-  this.monitorSettingsList=this.el('div','',this.monitorSettings);
   this.manageSources.addEventListener('toggle',()=>{if(this.ready&&this.manageSources.open)this.refreshSourceStatus();});
   this.sourceAttributions=this.settingsCategory(this.manageSources,'Attributions');
   this.sourceAttributions.classList.add('source-attribution');
@@ -1037,16 +1045,23 @@ function fpaInstallAtlasUx(Panel){
   };
   section.addEventListener('toggle',()=>{if(section.open)request({operation:'read'});});
  },
- settingHelp(toolbar,parent,message){
+ settingHelp(toolbar,parent,message,doc='CONFIGURATION.md'){
   const help=this.el('details','',toolbar);help.className='category-help';
   const summary=this.el('summary','',help);this.icon('help',summary);this.el('span','Help',summary);
-  const note=this.el('div','',parent);this.helpProse(note,message);note.hidden=true;note.className='category-help-text';
+  const note=this.el('div','',parent);this.helpProse(note,message);this.helpDocumentation(note,doc,true);note.hidden=true;note.className='category-help-text';
   note.id='fpa-help-'+String(this.helpSerial=(this.helpSerial||0)+1);summary.setAttribute('aria-controls',note.id);
   help.addEventListener('toggle',()=>{note.hidden=!help.open;});
+ },
+ helpDocumentation(parent,doc,block){
+  const line=block?this.el('p','',parent):this.el('span',' ',parent);
+  this.el('strong','Further assistance: ',line);
+  const link=this.link('Fuel Prices Atlas — Help and documentation','https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/'+doc,line);
+  link.target='_blank';link.rel='noopener noreferrer';
  },
  helpProse(parent,message){
   for(const paragraph of message.split('\n\n')){
    if(paragraph.startsWith('- ')){const list=this.el('ul','',parent);for(const line of paragraph.split('\n'))this.el('li',line.replace(/^- /,''),list);}
+   else if(/^1\. /.test(paragraph)){const list=this.el('ol','',parent);for(const line of paragraph.split('\n'))this.el('li',line.replace(/^\d+\. /,''),list);}
    else this.el('p',paragraph,parent);
   }
  },
@@ -1054,7 +1069,7 @@ function fpaInstallAtlasUx(Panel){
   const section=this.settingsCategory(parent,'Backup & restore');section.classList.add('backup-settings');
   const header=this.el('div','',section);header.className='category-toolbar fpa-toolbar';
   this.el('h3','Backup & restore',header);
-  this.settingHelp(header,section,'Save a portable YAML backup. To restore, choose a file, preview the changes and review any conflicts, then apply or cancel. Applying can replace existing settings listed in the preview. Keep a backup of your current settings first.');
+  this.settingHelp(header,section,'Save a portable YAML backup before restoring settings.\n\n1. Choose a backup file.\n2. Preview the changes and review any conflicts.\n3. Apply the changes or cancel.\n\nApplying can replace existing settings listed in the preview.','SETTINGS_BACKUP.md');
   fpaBuildBackupRestore(section,()=>this._hass,value=>{
    if(Number.isInteger(value.station_change_days)){
     this.stationChangeDays();
@@ -1114,6 +1129,7 @@ function fpaInstallAtlasUx(Panel){
   this.style.colorScheme=dark?'dark':'light';
   this.style.setProperty('--backup-save-ink',dark?'#ffe16b':'#735200');
   this.style.setProperty('--restore-apply-ink',dark?'#ff9b90':'#a42720');
+  this.style.setProperty('--provider-name-colour',dark?'#ffe16b':'#795700');
   const periods=this.pricePeriodColours(dark);
   const defaults=dark?{fuel:'#a7edac',station_name:'#f5f5f5',price:'#ffe16b',distance:'#ffb36b',border:'#82a8b0'}:{fuel:'#266638',station_name:'#202020',price:'#795700',distance:'#9b4705',border:'#52717a'};
   const contrast=hex=>this.sourceContrast('rgb('+hex.slice(1).match(/../g).map(c=>parseInt(c,16)).join(',')+')',surface);
@@ -1228,6 +1244,7 @@ function fpaInstallAtlasUx(Panel){
  buildLocations(){
   const page=this.pages.locations;page.replaceChildren();
   const toolbar=this.el('div','',page);toolbar.className='location-toolbar';this.el('h2','Locations',toolbar);
+  this.button('Edit Locations',toolbar,()=>{this.showSection('settings');this.editLocations.open=true;});
   this.locationsHeading=this.el('p','Current search location: '+this.activeLocationLabel(),page);
   this.locationsStatus=this.el('p','',page);this.locationsStatus.setAttribute('role','status');
   const primary=this.el('div','',page);primary.className='location-choices';
@@ -1240,7 +1257,6 @@ function fpaInstallAtlasUx(Panel){
   const saved=this.el('section','',page);saved.className='section-card saved-places';
   const heading=this.el('div','',saved);heading.className='saved-places-heading';
   this.el('h3','Saved places ('+places.length+')',heading);
-  if(this._hass?.user?.is_admin)this.button('Add place',heading,()=>this.managePlace('add'));
   if(!places.length)this.el('p','No saved places yet.',saved);
   const list=this.el('div','',saved);list.className='saved-place-list';
   for(const point of places){
@@ -1248,14 +1264,6 @@ function fpaInstallAtlasUx(Panel){
    const button=this.rowAction(point.label,row,()=>this.useLocation(point.id));
    button.classList.add('saved-place-name');button.title=point.label;
    button.setAttribute('aria-pressed',String(this.origin.value===point.id));
-   if(this._hass?.user?.is_admin){
-    const actions=this.el('div','',row);actions.className='place-actions';
-    for(const [action,symbol] of [['edit','✎'],['delete','×']]){
-     const control=this.button(symbol,actions,()=>this.managePlace(action,point));
-     control.setAttribute('aria-label',(action==='edit'?'Edit':'Delete')+' place '+point.label);
-     control.title=(action==='edit'?'Edit':'Delete')+' '+point.label;
-    }
-   }
   }
   const temporary=this.el('section','',page);temporary.className='section-card location-alternatives';
   const locationData=this.locationFavourites||this.monitorData;
@@ -1276,10 +1284,39 @@ function fpaInstallAtlasUx(Panel){
    this.el('p',!favourites?'Loading favourites…':favourites.length?'No saved favourite stations are available as search locations.':'No favourites saved.',choices);
    if(favourites?.length===0)this.el('p','To add one, tap a listed station and choose Add favourite in Station details.',temporary);
   }
+  const areas=this.el('section','',page);areas.className='section-card location-monitors';
+  const monitors=locationData?.monitors||this.monitorData?.monitors;
+  this.el('h3','Area price monitors'+(monitors?' ('+monitors.length+')':''),areas);
+  if(!monitors)this.el('p','Loading area price monitors…',areas);
+  else if(!monitors.length)this.el('p','No area price monitors configured.',areas);
+  else for(const monitor of monitors){
+   const row=this.el('div','',areas);row.className='saved-place-item';
+   this.el('span',monitor.name,row);
+   this.el('span',this.catalog.presets.find(point=>point.id===monitor.origin)?.label||'Location unavailable',row).className='detail';
+  }
+  this.button('Manage area price monitors',areas,()=>{this.showSection('settings');this.editLocations.open=true;this.monitorSettings.open=true;});
 
   this.managementHelp=this.el('section','',page);this.managementHelp.hidden=true;
   this.buildTestLocations(page);
   this.installHelp(page,'locations');
+  this.renderSavedPlacesManager();
+ },
+ renderSavedPlacesManager(){
+  const parent=this.savedPlacesManager;if(!parent?.isConnected||!this.catalog)return;
+  parent.replaceChildren();
+  const places=this.catalog.presets.filter(p=>p.kind==='saved');
+  if(this._hass?.user?.is_admin)this.button('Add place',parent,()=>this.managePlace('add'));
+  if(!places.length)this.el('p','No saved places yet.',parent);
+  for(const point of places){
+   const row=this.el('div','',parent);row.className='saved-place-item location-management-row';this.el('span',point.label,row);
+   if(this._hass?.user?.is_admin){
+    const actions=this.el('div','',row);actions.className='place-actions';
+    for(const [action,label]of [['edit','Edit'],['delete','Delete']]){
+     const control=this.button(label,actions,()=>this.managePlace(action,point));
+     control.setAttribute('aria-label',label+' place '+point.label);
+    }
+   }
+  }
  },
  testLocationsKey(){return 'fpa.test-locations.v1.'+JSON.stringify([this.server,this.userId]);},
  validTestPoint(point){
@@ -1296,19 +1333,24 @@ function fpaInstallAtlasUx(Panel){
   }catch{/* Fall back to the shipped public points. */}
   return (this.catalog.test_locations||[]).filter(point=>this.validTestPoint(point));
  },
- buildTestLocations(parent){
-  const details=this.el('details','',parent);details.className='section-card test-locations';
-  this.el('summary','Test locations',details);
+ buildTestLocations(parent,manage=false){
+  const details=this.el(manage?'details':'section','',parent);details.className='section-card test-locations';
+  this.el(manage?'summary':'h3','Test locations',details);
+  const helpBar=this.el('div','',details);helpBar.className='category-toolbar';
+  this.settingHelp(helpBar,details,'Test locations are temporary search origins stored for this Home Assistant user and browser. They do not move Home or request provider data. Manage them under Settings → Edit Locations → Test locations. Restore defaults replaces this browser’s test-location list after confirmation.');
   this.el('p','Search from a temporary test point. Your Home stays fixed. Test locations are saved for your Home Assistant user in this browser.',details);
-  const actions=this.el('div','',details);
-  this.button('Add test location',actions,()=>this.editTestLocation());
-  this.button('Restore defaults',actions,()=>this.editTestLocation(null,'restore'));
-  this.el('div','',details).className='test-location-list';
-  details.addEventListener('toggle',()=>{if(details.open)this.renderTestLocations();});
+  if(manage){
+   const actions=this.el('div','',details);
+   this.button('Add test location',actions,()=>this.editTestLocation());
+   this.button('Restore defaults',actions,()=>this.editTestLocation(null,'restore'));
+  }
+  this.el('div','',details).className='test-location-list'+(manage?' test-location-management':'');
+  if(manage)details.addEventListener('toggle',()=>{if(details.open)this.renderTestLocations();});
   this.renderTestLocations();
  },
  renderTestLocations(){
   const points=this.readTestLocations();
+  for(const heading of this.shadowRoot.querySelectorAll('.test-locations > h3'))heading.textContent=`Test locations (${points.length})`;
   const select=this.shadowRoot.querySelector('.test-location-select');
   if(select){
    select.replaceChildren();
@@ -1320,12 +1362,14 @@ function fpaInstallAtlasUx(Panel){
    list.replaceChildren();
    if(!points.length)this.el('p','No test locations saved.',list);
    for(const point of points){
-    const row=this.el('div','',list);row.className='test-location-row';
+    const row=this.el('div','',list);row.className='test-location-row'+(list.classList.contains('test-location-management')?' location-management-row':'');
     this.rowAction(point.label,row,()=>this.useLocation('coordinates',{point,label:point.label}));
-    for(const [action,label]of [['edit','Edit'],['delete','Delete']]){
-     const button=this.button(label,row,()=>this.editTestLocation(point,action));
+    if(list.classList.contains('test-location-management')){
+     const actions=this.el('div','',row);actions.className='place-actions';
+     for(const [action,label]of [['edit','Edit'],['delete','Delete']]){
+     const button=this.button(label,actions,()=>this.editTestLocation(point,action));
      button.setAttribute('aria-label',label+' test location '+point.label);
-    }
+    }}
    }
   }
  },
@@ -1417,7 +1461,7 @@ function fpaInstallAtlasUx(Panel){
    if(!selected)return;
    this.closePlaceEditor(false);this.useLocation('coordinates',{point:selected});
   });use.disabled=true;editor.save=()=>use.click();
-  this.button('Cancel',dialog,()=>this.closePlaceEditor());dialog.addEventListener('cancel',e=>{e.preventDefault();this.closePlaceEditor();});dialog.showModal();
+  this.button('Cancel',dialog,()=>this.closePlaceEditor());dialog.addEventListener('cancel',e=>{e.preventDefault();this.closePlaceEditor();});
   const select=location=>{
    if(!this.currentEditor(editor)||!Array.isArray(location))return;
    const [latitude,longitude]=location;
@@ -1426,6 +1470,7 @@ function fpaInstallAtlasUx(Panel){
    status.textContent='Selected pin · '+this.presentation().number(latitude,4)+', '+this.presentation().number(longitude,4);
   };
   this.mapLocationTools(editor,dialog,status,select);
+  dialog.showModal();
   const load=async()=>{
    status.textContent='Loading Home Assistant map…';mapBox.replaceChildren();
    try{await this.loadTemporaryMap(editor,mapBox,seed,select);}
@@ -1442,11 +1487,11 @@ function fpaInstallAtlasUx(Panel){
   const tools=this.el('div','',parent);tools.className='map-location-tools';
   const toolbar=this.el('div','',parent);toolbar.className='category-help-toolbar';
   const test=editor.dialog.querySelector('h2')?.textContent.includes('test location');
-  this.settingHelp(toolbar,parent,(test?'Test locations let you view and search results from another point, including overlapping provider coverage near borders. The current Australian defaults are examples, not a geographical restriction. Your Home remains unchanged. Test locations are stored for this Home Assistant server and user in this browser. Add, edit or delete them under Locations > Test locations. \n\n':'')+
-   '- Select a point by tapping the displayed Home Assistant map or dragging its marker.\n- Address/suburb search matches station names and addresses in eligible locally saved source records. It selects a station point. If it does not find the point you need, select another point manually on the map.\n- Current device location is a one-time, permission-based browser location fix. Secure access is required; GPS hardware and a mobile device are not required. An unavailable, old or imprecise fix leaves manual map selection available.\n\n'+
+  this.settingHelp(toolbar,parent,(test?'Test locations let you view and search results from another point, including overlapping provider coverage near borders. The current Australian defaults are examples, not a geographical restriction. Your Home remains unchanged. Test locations are stored for this Home Assistant server and user in this browser. Add, edit or delete them under Settings > Edit Locations > Test locations. \n\n':'')+
+   '- Select a point by tapping the displayed Home Assistant map or dragging its marker.\n- Search saved stations matches names and addresses in eligible locally saved source records. It selects a station point, not a general address or suburb. If it does not find the point you need, select another point manually on the map.\n- Current device location is a one-time, permission-based browser location fix. Secure access is required; GPS hardware and a mobile device are not required. An unavailable, old or imprecise fix leaves manual map selection available.\n\n'+
    (test?'Save keeps a new or edited test location. Delete removes only that test location. Back or Cancel asks whether to save, discard changes or continue editing. Saved changes must be confirmed before leaving.':'Use this location applies the point to the current search; it does not save a test location or change Home. Cancel or Back returns to the previous FPA context.'));
   const actions=editor.dialog.querySelector('.location-dialog-actions');if(actions)actions.prepend(toolbar);
-  const input=this.el('input','',this.el('label','Search by address, suburb or station name',tools));
+  const input=this.el('input','',this.el('label','Search saved station names or addresses',tools));
   input.type='search';input.maxLength=120;
   const matches=this.el('div','',tools);
   let sequence=0;
@@ -1470,7 +1515,9 @@ function fpaInstallAtlasUx(Panel){
      if(!Number.isFinite(row.latitude)||!Number.isFinite(row.longitude))continue;
      this.button(row.label,matches,()=>choose([row.latitude,row.longitude]));
     }
-    status.textContent=matches.children.length?'Choose a matching station point, then adjust the marker if needed.':'No saved address matches. Try different words or choose a point on the map.';
+    status.textContent=matches.children.length?
+     (result.limited===true?`Showing ${matches.children.length} saved station ${matches.children.length===1?'match':'matches'}; more may exist. Refine your search or choose a station point and adjust the marker.`:'Choose a matching station point, then adjust the marker if needed.'):
+     'No usable saved station matches. Try different words or choose a point on the map.';
    }catch{if(this.currentEditor(editor)&&request===sequence)status.textContent='Saved address search could not complete. Choose a point on the map or try again.';}
   };
   this.button('Find station',tools,search);
@@ -1549,27 +1596,27 @@ function fpaInstallAtlasUx(Panel){
    const name=this.catalog.provider_labels?.[code]||code;this.el('h3',name,card);
    const on=d.automatic_updates_configured===true;
    const bootstrap=d.nt_batch_progress;
-   const flag=this.el('strong',on?'Updates on':'Updates off',card);flag.className=on?'updates-on':'updates-off';
+   const flag=this.el('strong',on?'Updates are on':d.automatic_updates_configured===false?'Updates are off':'Update setting unavailable',card);flag.className=on?'updates-on':'updates-off';
    if(on&&d.recovery?.action==='hold'&&(!bootstrap||bootstrap.state==='published'))this.el('p','Acquisition on hold',card).className='source-error';
-   const explanation=this.providerExplanation(d),availability=d.cache_state==='expired'?'Prices expired':d.cache_state==='missing'?'No accepted prices':d.requires_review?'Prices need attention':['acquired_cache','eligible_by_review_policy'].includes(d.cache_state)?'Eligible saved prices available':explanation.label;
+   const explanation=this.providerExplanation(d),availability=d.cache_state==='expired'?'Prices expired':d.cache_state==='missing'?'No accepted prices':d.requires_review?'Prices need attention':['acquired_cache','eligible_by_review_policy'].includes(d.cache_state)?'Eligible saved prices available:':explanation.label;
    this.el('p',availability,card).className=d.requires_review?'source-error':'';
    const counts=new Intl.NumberFormat(this.presentation().locale);
    if(Number.isInteger(d.current_price_count))this.el('p',counts.format(d.current_price_count)+' current '+(d.current_price_count===1?'price':'prices'),card).className='source-price-count';
-   if(d.delayed_price_count>0)this.el('p',counts.format(d.delayed_price_count)+' eligible delayed '+(d.delayed_price_count===1?'price':'prices'),card).className='source-price-count';
-   if(bootstrap)this.renderNtBootstrap(card,bootstrap,d.recovery,counts);
+   if(d.delayed_price_count>0)this.el('p',counts.format(d.delayed_price_count)+(code==='VIC'?' delayed 24hr ':' delayed ')+(d.delayed_price_count===1?'price':'prices'),card).className='source-price-count source-delayed-count';
+   if(bootstrap&&bootstrap.state!=='published')this.renderNtBootstrap(card,bootstrap,d.recovery,counts);
    if(code==='WA'){
     const review=({
      confirmation_required:'Confirm personal use under Connection & source use.',
-     personal_use_confirmed:'Personal-use confirmation saved. Updates are '+(on?'on.':'off.'),
      owner_review_required:'The Home Assistant owner changed. Review the saved confirmation.',
      review_unavailable:'The saved personal-use confirmation could not be verified. Check FPA diagnostics.',
     })[d.personal_use_status];
     if(review)this.el('p',review,card);
-    this.el('p','Geographic completeness of the saved FuelWatch responses is unverified.',card);
    }
-   if(code==='VIC'&&on)this.el('p','VIC activation requires separate owner authorisation.',card);
    this.sourceTime(card,'Last successful download',d.acquisition_finished_at);
-   if(d.recovery?.next_permitted_attempt)this.sourceTime(card,'Next permitted attempt',d.recovery.next_permitted_attempt);
+   if(d.recovery?.next_permitted_attempt&&['wait','ready'].includes(d.recovery.action)){
+    this.sourceTime(card,'Next attempt',d.recovery.next_permitted_attempt);
+    this.el('p','No earlier than this time; provider restrictions are checked again.',card).className='source-time';
+   }
    if(!byExplanation.has(explanation.text))byExplanation.set(explanation.text,new Set());
    byExplanation.get(explanation.text).add(name);
    const controls=this.el('div','',card);controls.className='source-controls';
@@ -1623,13 +1670,17 @@ function fpaInstallAtlasUx(Panel){
   const grant=d.grant_installed===true&&Number.isInteger(d.authorized_remaining)?format.format(d.authorized_remaining):null;
   const dl=this.el('dl','',parent);
   for(const [label,value]of [
-   ['Saved prices',({acquired_cache:'Accepted saved prices',eligible_by_review_policy:'Eligible under the source review policy',expired:'Previous prices expired',expired_acquisition:'Previous prices expired',missing:'Initial acquisition pending',empty:'The accepted response contains no eligible prices'})[d.cache_state]||null],
-   ['Connection access',({validated:'Provider access validated',saved:'Credentials saved; validation is a separate action',not_configured:'Connection setup is required',invalid_auth:'Provider access was rejected'})[d.credential_status]||null],
-   ['FPA routine requests remaining (rolling 31 days)',allowance?`${format.format(allowance.remaining)} of ${format.format(allowance.limit)}`:null],
+   ['Saved prices',({acquired_cache:'Saved prices available',eligible_by_review_policy:'Saved prices available under the review policy',expired:'Previous prices expired',expired_acquisition:'Previous prices expired',missing:'Initial acquisition pending',empty:'The accepted response contains no eligible prices'})[d.cache_state]||null],
+   ['Provider connection',({validated:'Access verified previously; current connection health may differ',saved:'Credentials saved; validation is a separate action',not_configured:'Connection setup is required',invalid_auth:'Provider access was rejected'})[d.credential_status]||null],
+   ['FPA requests remaining (rolling 31 days)',allowance?`${format.format(allowance.remaining)} of ${format.format(allowance.limit)}`:null],
    ['Original test grant requests remaining',grant],
   ])if(value!==undefined&&value!==null){this.el('dt',label,dl);this.el('dd',String(value),dl);}
-  if(allowance&&['NSW','ACT','TAS'].includes(code))this.el('p','NSW, ACT and TAS share this routine allowance.',parent);
-  if(allowance||grant!==null)this.el('p','These are FPA local safeguards. The provider account allowance is supplied separately by the provider.',parent);
+  if(allowance&&Number.isInteger(allowance.limit)&&allowance.limit>0&&Number.isInteger(allowance.remaining)&&allowance.remaining>=0&&allowance.remaining<=allowance.limit){
+   const bar=this.el('progress','',parent);bar.max=allowance.limit;bar.value=allowance.remaining;
+   bar.setAttribute('aria-label','FPA requests remaining');bar.className='source-allowance';
+  }
+  if(allowance&&['NSW','ACT','TAS'].includes(code))this.el('p','Shared allowance for NSW, ACT and TAS.',parent);
+  if(allowance||grant!==null)this.el('p','FPA price acquisition frequency safeguards apply, along with any applicable provider allowance limits.',parent).className='source-allowance-note';
  },
  openProviderSetup(stage='country',selected=null){
   if(!this._hass?.user?.is_admin)return;
@@ -1763,7 +1814,14 @@ function fpaInstallAtlasUx(Panel){
   if(['create_entry','abort'].includes(flow.type)){editor.flow=null;this.closePlaceEditor(false);this.refreshSourceStatus();return;}
   editor.back.hidden=false;editor.atMenu=flow.type==='menu';
   if(flow.type==='menu'){
-   editor.guide.replaceChildren();this.el('p','Choose Routine updates to configure automatic acquisition, or Connection & source use to review this connection and its supplier conditions. Saving acceptance and enabling updates are separate actions. Back or Cancel returns to Manage sources. Provider permissions, local safeguards, request spacing and holds still apply.',editor.guide);
+   editor.guide.replaceChildren();
+   const options=this.el('ul','',editor.guide);
+   const routine=this.el('li','Choose ',options);this.el('strong','Routine updates',routine);this.el('span',' to configure automatic acquisition, or',routine);
+   const connection=this.el('li','',options);this.el('strong','Connection & source use',connection);this.el('span',' to review this connection and its supplier conditions.',connection);
+   this.el('li','Back or Cancel returns to Manage sources.',options);
+   const note=this.el('p','',editor.guide);this.el('strong','Note: ',note);this.el('span','Saving acceptance of provider conditions and enabling updates are two separate actions.',note);
+   this.el('p','Provider permissions, FPA price acquisition safeguards, request spacing and holds always apply.',editor.guide);
+   this.helpDocumentation(editor.guide,'PROVIDERS.md',true);
    editor.help?.setAttribute('aria-label','Help for Update management');
    this.el('p','Choose what to manage for this provider.',body);
    for(const step of flow.menu_options.filter(step=>step!=='routine_help')){
@@ -1779,10 +1837,12 @@ function fpaInstallAtlasUx(Panel){
   editor.guide?.replaceChildren();
   const guidance=flow.type==='menu'?'Choose Routine updates to configure acquisition, or Connection & source use to review this connection and its supplier conditions. Saving conditions acceptance and enabling updates are separate actions.':confirming?
    'Read the linked supplier conditions before agreeing. Confirm saves acceptance for this connection only. If you came from Routine updates, it returns to the unsaved draft: review and submit it separately. Otherwise it closes the saved confirmation. Cancel discards this unsaved confirmation. Other independently authorised providers continue to work.':
-   ['routine_updates','wa_dormant'].includes(flow.step_id)?'Enable routine updates controls automatic acquisition. Off pauses requests while eligible saved prices retain their expiry rules. The displayed values are this provider’s native current settings. Price intervals use minutes and catalogue intervals use hours where offered; FuelWatch uses fixed daily scheduling. The rolling request limit is a local safeguard, not a provider account quota. Lowering it preserves accounting and recovery. Resume after review requires checking the cause, retained evidence and remaining recovery authority. Continue applies settings after required conditions are accepted. Back or Cancel discards this unsaved form. Provider permissions, spacing and server holds still apply.':
+   ['routine_updates','wa_dormant'].includes(flow.step_id)?'Routine updates control automatic price collection. Turning updates off pauses collection; eligible saved prices retain their expiry rules.\n\n- The form shows current settings. Price intervals use minutes and catalogue intervals use hours where offered. FuelWatch follows its fixed daily schedule.\n- The rolling request limit is an FPA safeguard, not a provider account balance. Changing it preserves request accounting and recovery. Provider limits, spacing and holds still apply.\n- Restore defaults prepares an unsaved draft. Review it before saving.\n- Authorise a recovery attempt only after reviewing its cause and remaining restrictions.\n- Continue applies settings after required conditions are accepted. Back or Cancel discards this unsaved form.':
    'Review the configured connection and source-use instructions. Saving or replacing credentials is separate from validation, acquisition authorisation and usable price publication. Use Home Assistant Reconfigure or its authentication repair prompt to change access details.';
-  this.el('p',guidance,editor.guide);editor.help?.setAttribute('aria-label','Help for '+(confirming?'provider conditions':flow.step_id?.replaceAll('_',' ')||'Update management'));
+  this.helpProse(editor.guide,guidance);editor.help?.setAttribute('aria-label','Help for '+(confirming?'provider conditions':flow.step_id?.replaceAll('_',' ')||'Update management'));
   if(confirming)this.el('p',waUse?'A checked confirmation reflects a saved personal-use receipt for this connection and owner. A changed owner requires review.':'A checked confirmation reflects the active saved review. Applicable FPA provider reviews expire after one year and can be renewed here; supplier rights and any stop-use hold still apply.',editor.guide);
+  this.helpDocumentation(editor.guide,'PROVIDERS.md',true);
+  let estimateOutput=null;
   if(confirming){
    this.el('p','Please confirm your acceptance of '+(waUse?'WA FuelWatch':copy.provider||'the provider')+' conditions of use:',body);
    const conditions=this.el('ol','',body);
@@ -1800,35 +1860,62 @@ function fpaInstallAtlasUx(Panel){
   }else{
    for(const key of ['permission_gap','credential_instruction','connection_help'])if(copy[key])this.el('p',copy[key],body);
    if(copy.default_price_minutes&&copy.default_catalogue_hours&&copy.default_rolling_limit)
-    this.el('p',`Provider defaults: prices every ${copy.default_price_minutes} minutes; catalogue every ${copy.default_catalogue_hours} hours; local rolling limit ${copy.default_rolling_limit}. The form shows the saved values. To restore a default, enter it and save; existing request accounting is retained.`,body);
-   else if(copy.default_rolling_limit)this.el('p',`The default local rolling limit is ${copy.default_rolling_limit}. The form shows the saved value. To restore the default, enter it and save; existing request accounting is retained.`,body);
-   if(copy.estimate){const technical=this.el('details','',body);this.el('summary','Advanced request estimate',technical);this.el('p',copy.estimate,technical);}
+    this.el('p',`Provider defaults: prices every ${copy.default_price_minutes} minutes; catalogue every ${copy.default_catalogue_hours} hours; local rolling limit ${copy.default_rolling_limit}. The form shows the saved values. Restore defaults prepares a draft to review and save; existing request accounting is retained.`,body);
+   else if(copy.default_rolling_limit)this.el('p',`The default local rolling limit is ${copy.default_rolling_limit}. The form shows the saved value. Restore defaults prepares a draft to review and save; existing request accounting is retained.`,body);
+   if(copy.estimate){const technical=this.el('details','',body);this.el('summary','Advanced request estimate',technical);estimateOutput=this.el('p',copy.estimate,technical);estimateOutput.setAttribute('role','status');}
   }
   const labels={price_minutes:'Price update interval (minutes)',catalogue_hours:'Catalogue update interval (hours)',rolling_limit:'FPA rolling request limit',resume_after_review:'Authorise one reviewed recovery attempt',enabled:'Enable routine updates'};
   const fieldLabel=field=>confirming&&field.name==='acknowledge'?'I agree to comply with supplier terms and conditions':labels[field.name]||field.name.replaceAll('_',' ');
-  const fieldHelper=field=>({price_minutes:'Minimum time between routine price checks, subject to provider limits and existing authority.',catalogue_hours:'Minimum time between station catalogue checks. Searches use saved records.',rolling_limit:'Local FPA request ceiling for the rolling window. This does not report or replenish a provider account quota.',resume_after_review:'Authorise one attempt only after review. Existing charges, cooldowns, quotas and provider restrictions remain in force.',enabled:'Off pauses acquisition. Eligible saved prices keep their existing expiry rules.'})[field.name]||'';
+  const fieldHelper=field=>({price_minutes:'Minimum time between routine price checks, subject to provider limits and existing authority.',catalogue_hours:'Minimum time between station catalogue checks. Searches use saved records.',rolling_limit:'Local FPA request ceiling for the rolling window. This does not report or replenish a provider account quota.',resume_after_review:'Authorise one attempt only after review. Existing charges, cooldowns, quotas and provider restrictions remain in force.',enabled:'Disabling updates pauses price collection. Eligible saved prices keep their existing expiry rules.'})[field.name]||'';
+  const visibleSchema=(flow.data_schema||[]).filter(field=>field.name!=='restore_defaults');
   const values={};
-  for(const field of flow.data_schema||[])if(field.default!==undefined||field.description?.suggested_value!==undefined)values[field.name]=field.default??field.description.suggested_value;
+  for(const field of visibleSchema)if(field.default!==undefined||field.description?.suggested_value!==undefined)values[field.name]=field.default??field.description.suggested_value;
   if(['routine_updates','wa_dormant'].includes(flow.step_id)&&editor.routineDraft){
-   for(const field of flow.data_schema||[])if(Object.hasOwn(editor.routineDraft,field.name))values[field.name]=editor.routineDraft[field.name];
+   for(const field of visibleSchema)if(Object.hasOwn(editor.routineDraft,field.name))values[field.name]=editor.routineDraft[field.name];
    editor.routineDraft=null;
   }
-  if(customElements.get('ha-form')){const form=this.el('ha-form','',body);form.hass=this._hass;form.schema=flow.data_schema||[];form.computeLabel=fieldLabel;form.computeHelper=fieldHelper;form.data=values;form.addEventListener('value-changed',e=>Object.assign(values,e.detail.value));}
-  else for(const field of flow.data_schema||[]){
+  let estimateSequence=0,estimateTimer=null,lastEstimate=JSON.stringify(values);
+  const updateEstimate=()=>{
+   if(!estimateOutput||!['routine_updates','wa_dormant'].includes(flow.step_id))return;
+   const snapshot=JSON.stringify(values);if(snapshot===lastEstimate)return;lastEstimate=snapshot;
+   const sequence=++estimateSequence;clearTimeout(estimateTimer);
+   estimateTimer=setTimeout(async()=>{
+    if(!this.currentEditor(editor)||!estimateOutput.isConnected)return;
+    try{
+     const result=await this._hass.callApi('POST','fuel_prices_atlas/request_safety',
+      {operation:'estimate',provider:editor.providerCode,settings:JSON.parse(snapshot)});
+     if(typeof result?.estimate!=='string')throw Error('estimate_unavailable');
+     if(this.currentEditor(editor)&&estimateOutput.isConnected&&sequence===estimateSequence)estimateOutput.textContent=result.estimate;
+    }catch{if(this.currentEditor(editor)&&estimateOutput.isConnected&&sequence===estimateSequence)estimateOutput.textContent='Estimate unavailable. Check the settings and connection, then try again.';}
+   },300);
+  };
+  let nativeForm=null;
+  if(customElements.get('ha-form')){const form=nativeForm=this.el('ha-form','',body);form.hass=this._hass;form.schema=visibleSchema;form.computeLabel=fieldLabel;form.computeHelper=fieldHelper;form.data=values;form.addEventListener('value-changed',e=>{Object.assign(values,e.detail.value);updateEstimate();});}
+  else for(const field of visibleSchema){
    const label=this.el('label',fieldLabel(field),body),selector=field.selector||{};
    if(fieldHelper(field))this.el('small',fieldHelper(field),label);
    if(selector.select||field.type==='select'){
     const input=this.el('select','',label);input.multiple=selector.select?.multiple===true;
     for(const option of selector.select?.options||field.options||[]){const [id,caption]=Array.isArray(option)?option:[typeof option==='object'?option.value:option,typeof option==='object'?option.label:option];this.option(input,String(id),String(caption));}
     for(const option of input.options)option.selected=input.multiple?(values[field.name]||[]).includes(option.value):option.value===String(values[field.name]);
-    input.addEventListener('change',()=>values[field.name]=input.multiple?[...input.selectedOptions].map(o=>o.value):input.value);
+    input.addEventListener('change',()=>{values[field.name]=input.multiple?[...input.selectedOptions].map(o=>o.value):input.value;updateEstimate();});
    }else{const input=this.el('input','',label);input.type=selector.boolean||field.type==='boolean'?'checkbox':selector.number||['integer','float','number'].includes(field.type)?'number':selector.text?.type==='password'?'password':'text';input.required=field.required===true;
     if(input.type==='checkbox'){label.className='provider-checkbox';input.checked=values[field.name]===true;label.prepend(input);}else input.value=values[field.name]??'';
-    input.addEventListener('input',()=>values[field.name]=input.type==='checkbox'?input.checked:input.type==='number'?Number(input.value):input.value);
+    input.addEventListener('input',()=>{values[field.name]=input.type==='checkbox'?input.checked:input.type==='number'?Number(input.value):input.value;updateEstimate();});
    }
    const control=label.querySelector('input,select'),helper=label.querySelector('small');
    control.setAttribute('aria-label',fieldLabel(field));
    if(helper){helper.id='fpa-provider-helper-'+field.name;control.setAttribute('aria-describedby',helper.id);}
+  }
+  if(nativeForm&&['routine_updates','wa_dormant'].includes(flow.step_id)&&/^\d+$/.test(copy.default_rolling_limit||'')){
+   this.button('Restore defaults',body,()=>{
+    const advanced={...(values.advanced||{}),rolling_limit:Number(copy.default_rolling_limit),resume_after_review:false};
+    if(/^\d+$/.test(copy.default_catalogue_hours||''))advanced.catalogue_hours=Number(copy.default_catalogue_hours);
+    values.advanced=advanced;
+    if(/^\d+$/.test(copy.default_price_minutes||'')&&Object.hasOwn(values,'price_minutes'))values.price_minutes=Number(copy.default_price_minutes);
+    nativeForm.data={...values,advanced:{...advanced}};updateEstimate();
+   });
+   this.el('p','Defaults are a draft until you save. Existing accounting and provider restrictions remain in force.',body).className='detail';
   }
   // HA forms carry native selectors and validation. No credentials are saved
   // to browser storage, diagnostic exports or another FPA preference store.
@@ -1896,9 +1983,73 @@ function fpaInstallAtlasUx(Panel){
   }
   if(entries.length>40)this.el('p','Additional details are in the downloaded report.',parent);
  },
+ buildCheckpointReview(parent){
+  const section=this.el('details','',parent);section.className='checkpoint-review';
+  this.el('summary','Storage checkpoint review',section);
+  const help=this.el('div','',section);help.className='category-toolbar';
+  this.settingHelp(help,section,'Review one provider at a time. Check pending requests or holds and verify a restorable backup before a separately authorised activation. The current review becomes invalid if the journal or saved bodies change. Routine housekeeping and accumulated legacy retirement have separate authorities. If the outcome is unavailable, review the current status before taking another action.','DIAGNOSTICS_AND_SUPPORT.md');
+  this.el('p','Review one configured provider at a time. Activation requires separate approval for that provider, a verified backup and a recovery plan. This does not authorise removal of accumulated legacy data.',section);
+  const select=this.el('select','',this.el('label','Provider',section));
+  select.setAttribute('aria-label','Provider');
+  this.option(select,'','Load providers first');select.disabled=true;
+  const status=this.el('p','Load providers to begin.',section);status.setAttribute('role','status');
+  const output=this.el('div','',section);let serial=0,busy=false,review=null;
+  const valid=(seq,user,server)=>seq===serial&&user===this.userId&&server===this.server&&section.isConnected&&section.open;
+  const invalidate=()=>{serial++;review=null;output.replaceChildren();};
+  section.addEventListener('toggle',()=>{if(!section.open)invalidate();});
+  select.addEventListener('change',invalidate);
+  const load=this.button('Load providers',section,async()=>{
+   if(busy)return;busy=true;load.disabled=true;invalidate();const seq=serial,user=this.userId,server=this.server;
+   try{
+    const result=await this._hass.callApi('POST','fuel_prices_atlas/request_safety',{operation:'storage_inventory'});
+    if(!valid(seq,user,server))return;
+    select.replaceChildren();this.option(select,'','Choose provider');
+    for(const item of result.providers||[])if(typeof item.provider==='string')this.option(select,item.provider,item.provider==='NSW'?'NSW / ACT / TAS (shared)':item.provider);
+    select.disabled=select.options.length<2;status.textContent=select.disabled?'No configured provider journals are available.':'Choose a provider, then review its checkpoint.';
+   }catch{if(valid(seq,user,server))status.textContent='Provider journals could not be read.';}
+   finally{busy=false;load.disabled=false;}
+  });
+  const preview=this.button('Review checkpoint',section,async()=>{
+   if(busy||!select.value)return;busy=true;preview.disabled=true;invalidate();const seq=serial,user=this.userId,server=this.server,provider=select.value;
+   try{
+    const result=await this._hass.callApi('POST','fuel_prices_atlas/request_safety',{operation:'storage_preview',provider});
+    if(!valid(seq,user,server)||select.value!==provider)return;
+    const item=result.storage_preview;
+    if(!item||item.provider!==provider||!['legacy','activation_incomplete','active'].includes(item.state))throw Error('invalid_preview');
+    status.textContent=item.state==='active'?(item.routine_housekeeping_authorised?'Checkpoint is active; routine housekeeping is authorised.':'Checkpoint is active; routine housekeeping is not yet authorised.'):'Checkpoint status: '+(item.state==='legacy'?'not activated':'activation incomplete')+'.';
+    this.el('p',`${item.pending} pending requests · ${item.hold?'a hold requires review':'no hold recorded'}.`,output);
+    this.el('p',item.legacy_retirement_marker===true?'Legacy retirement marker present: it authorises both recurring body housekeeping and accumulated legacy retirement. Review this existing authority before proceeding.':item.legacy_retirement_marker===false?'Legacy retirement marker absent: accumulated legacy retirement is not authorised by this marker.':'Legacy retirement marker status unavailable.',output);
+    if(item.legacy_retirement_marker===true&&item.state!=='active')this.el('p','Checkpoint activation is held while this legacy marker is present. Review its effects and the separate legacy-retirement approval before any live operation.',output);
+    this.el('p',item.recurring_body_marker===true?'Separate recurring-body marker present.':item.recurring_body_marker===false?'Separate recurring-body marker absent.':'Separate recurring-body marker status unavailable.',output);
+    if(item.eligible_to_review===true&&typeof item.review_token==='string'){
+     review={provider,token:item.review_token};
+     const label=this.el('label','',output),confirmed=this.el('input','',label);confirmed.type='checkbox';
+     this.el('span',' I have separately authorised this provider’s live checkpoint operation and verified its backup and recovery plan.',label);
+     const activate=this.button(item.state==='active'?'Enable routine housekeeping':'Activate checkpoint',output,async()=>{
+      if(busy||!confirmed.checked||!review)return;busy=true;activate.disabled=true;const checked=review,actionSerial=serial;
+      if(!valid(actionSerial,user,server)){invalidate();busy=false;status.textContent='The user or connection changed. Review the checkpoint again.';return;}
+      confirmed.disabled=true;status.textContent='Activating checkpoint…';
+      try{
+       const response=await this._hass.callApi('POST','fuel_prices_atlas/request_safety',{operation:'storage_activate',provider:checked.provider,review_token:checked.token});
+       if(!valid(actionSerial,user,server))return;
+       output.replaceChildren();review=null;
+       const result=response.storage_preview;
+       status.textContent=result?.state==='active'&&result.routine_housekeeping_authorised===true?
+        (result.legacy_retirement_marker===true?'Checkpoint is active. The existing legacy marker also authorises accumulated legacy retirement; review its existing authority.':result.legacy_retirement_marker===false?'Checkpoint is active; routine housekeeping is authorised. Accumulated legacy retirement remains separately controlled.':'Checkpoint is active; legacy retirement marker status is unavailable. Review before proceeding.'):
+        'Operation outcome unavailable; review the checkpoint again.';
+      }catch{if(valid(actionSerial,user,server)){review=null;output.replaceChildren();status.textContent='Checkpoint was not confirmed. Review its current status before trying again.';}}
+      finally{busy=false;}
+     });
+     activate.disabled=true;confirmed.addEventListener('change',()=>{activate.disabled=!confirmed.checked;});
+    }
+   }catch{if(valid(seq,user,server))status.textContent='Checkpoint review is unavailable for this provider.';}
+   finally{busy=false;preview.disabled=false;}
+  });
+ },
  buildSupportCentre(parent){
   const centre=this.el('section','',parent);centre.className='support-centre section-card';
   if(this._hass?.user?.is_admin){
+   this.buildCheckpointReview(centre);
    const settings=this.el('details','',centre);settings.className='notification-preferences';this.el('summary','Notification preferences',settings);
    const body=this.el('div','',settings),status=this.el('p','Open to load notification preferences.',body);status.setAttribute('role','status');
    let loaded=false,loadingPreferences=false;
@@ -2079,6 +2230,8 @@ header .ha-exit{flex:0 1 auto;margin-inline-start:auto;max-width:42%;line-height
 .source-attribution{margin:8px 0}.source-attribution>summary{min-height:44px;cursor:pointer;align-content:center}
 .source-attribution>a{display:block;width:fit-content;margin-block:4px;overflow-wrap:anywhere}
 .source-price-count{font-weight:650}.source-time{display:flex;flex-wrap:wrap;column-gap:8px;font-size:.85rem}.source-time>span:first-child{color:var(--muted)}
+.source-delayed-count{color:var(--delayed-price-ink,#a12927)}
+.source-allowance{display:block;width:100%;height:.5rem;margin:.5rem 0}.source-allowance-note{font-size:.85em;font-style:italic}
 .delayed-indicator summary{min-height:32px;display:flex;gap:5px;align-items:center;cursor:pointer}.delayed-indicator svg{color:var(--station-delay);width:16px;height:16px}
 @media(max-width:700px){
  main{padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right))}
@@ -2146,6 +2299,7 @@ const FPA_DEV63_STYLE=`
 header{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}header .product-identity{min-width:0;flex:1}header .ha-exit{flex:none;margin-inline-start:auto;max-width:none;white-space:nowrap;min-height:44px}
 .settings-return{display:none!important}.current-location-action{font-weight:inherit;border-color:var(--line)!important}.location-choices button[aria-pressed=true]{border:2px solid var(--section-accent)!important;font-weight:700}
 .saved-place-item{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;padding:4px 0}.saved-place-name{flex:1;text-align:start;min-width:0}.place-actions{display:flex;flex:none;gap:4px}.place-actions button{width:44px;min-width:44px;min-height:44px;padding:4px;margin:0}.saved-place-name,.location-alternatives .location-choices button{min-height:44px;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.location-management-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-block-end:1px solid var(--line)}.location-management-row>div:first-child,.location-management-row>span:first-child,.location-management-row>.row-action{flex:1;min-width:0;overflow-wrap:anywhere}.location-management-row>.place-actions{flex:none}.location-management-row h4,.location-management-row p{margin:2px 0}.location-management .place-actions button{width:auto;min-width:64px;padding:6px 8px}
 .location-alternatives .location-choices{display:flex;flex-direction:column;gap:4px}.location-alternatives button{text-align:start;width:100%}
 .station-dialog .station-address{color:var(--station-address-colour)}.station-dialog .station-detail-price,.card-price,.station-card .price,.station .price{color:var(--station-price-colour)}.station-card h3,.station-name{color:var(--station-name-colour)}.station-distance{color:var(--station-distance-colour)}
 .card-delay,.delayed-indicator summary svg{color:var(--delayed-warning)!important}.station-dialog h2{margin:0 0 8px}.station-dialog p{margin:8px 0}
@@ -2274,6 +2428,7 @@ header .nav-icon:hover,dialog>.nav-icon:hover,.location-dialog-actions>.nav-icon
 .test-location-row>button{min-height:44px;margin-block:3px}
 .provider-dialog-heading{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px}
 .provider-dialog-heading>h2{margin:0}
+.provider-dialog-heading>h2{color:var(--section-settings)}.provider-dialog-source{color:var(--provider-name-colour)}
 .provider-dialog-heading>button{margin:0}.standard-help,.category-help>summary{display:flex;align-items:center;gap:5px;font-size:.9rem}.standard-help,.category-help>summary{padding:0 8px;border:1px solid var(--line);border-radius:9px;background:var(--station-surface)}.standard-help .fpa-icon,.category-help .fpa-icon{width:18px;height:18px}.category-help-text li{margin-block:8px;line-height:1.5}.provider-setup .provider-setup-body>section{margin-block:12px}
 .provider-dialog-help{padding-inline:8px;border-inline-start:2px solid var(--line)}
 .provider-options .row-action{margin:6px 0;padding-inline:12px}
@@ -2294,4 +2449,5 @@ details[open]:not(.context-help,.category-help,.provider-dialog-help,.source-adv
  transform:rotate(225deg)
 }
 .settings-category:is(.favourite-settings,.navigation-category,.backup-settings)[open]>summary:not([hidden]){display:none}
+.location-management .favourite-settings[open]>summary:not([hidden]){display:flex}
 `;

@@ -11,6 +11,7 @@ FENCE = 'retired-by-routine-v2.json'
 HEAD = 'head.json'
 ACTIVE = 'authority-committed.json'
 RETIREMENT = 'retirement-authorised.json'
+BODY_RETIREMENT = 'body-retirement-authorised.json'
 SLOTS = ('checkpoint-0.json', 'checkpoint-1.json')
 TAIL_LIMIT = 256
 MAX_BYTES = 32 * 1024 * 1024
@@ -19,11 +20,25 @@ MAX_BYTES = 32 * 1024 * 1024
 class Directory(PrivateDirectory):
     """Atomic replacement restricted to the v2 journal files."""
 
+    def has_record(self,name):
+        """Check a fixed journal leaf without enumerating the directory."""
+        if name not in (HEAD,ACTIVE,RETIREMENT,BODY_RETIREMENT,*SLOTS,
+                        *(('stage-'+item) for item in (HEAD,*SLOTS))):
+            raise StorageError('routine_v2_record_invalid')
+        directory=self.directory
+        exists=getattr(directory,'exists',None)
+        if exists is not None:return exists(name)
+        directory.check()
+        try:os.lstat(directory.path/name);found=True
+        except FileNotFoundError:found=False
+        directory.check()
+        return found
+
     def replace_record(self, name, raw):
         if name not in (HEAD, *SLOTS) or len(raw) > MAX_BYTES:
             raise StorageError('routine_v2_record_invalid')
         stage = 'stage-' + name
-        if stage in self.names():
+        if self.has_record(stage):
             self._check_artifact(stage)
             directory = self.directory
             directory.check()
@@ -48,7 +63,7 @@ class Directory(PrivateDirectory):
         directory = self.directory
         directory.check()
         self._check_artifact(stage)
-        if name in self.names():
+        if self.has_record(name):
             self._check_artifact(name)
         if os.name == 'nt':
             os.replace(directory.path / stage, directory.path / name)
@@ -69,8 +84,13 @@ class Journal:
     def close(self):
         self.io.close()
 
+    def has_record(self,name):
+        # The fallback is used only by isolated test directory implementations.
+        check=getattr(self.io,'has_record',None)
+        return check(name) if check is not None else name in self.io.names()
+
     def retirement_enabled(self):
-        if RETIREMENT not in self.io.names():
+        if not self.has_record(RETIREMENT):
             return False
         if decode(self.io.read(RETIREMENT)) != self.retirement_authority():
             raise StorageError('routine_v2_retirement_authority_invalid')
@@ -78,6 +98,16 @@ class Journal:
 
     def retirement_authority(self):
         return dict(schema='fpa.routine.retirement.v2',origin=self.binding)
+
+    def body_retirement_enabled(self):
+        if not self.has_record(BODY_RETIREMENT):
+            return False
+        if decode(self.io.read(BODY_RETIREMENT)) != self.body_retirement_authority():
+            raise StorageError('routine_v2_body_retirement_authority_invalid')
+        return True
+
+    def body_retirement_authority(self):
+        return dict(schema='fpa.routine.body-retirement.v1',origin=self.binding)
 
 
     def _read_head(self):
@@ -116,18 +146,18 @@ class Journal:
 
     def checkpoint(self, anchor, projection, *, previous=None, refresh_prepared=False):
         if previous is None:
-            if HEAD in self.io.names():
+            if self.has_record(HEAD):
                 raise StorageError('routine_v2_already_prepared')
             slot = 0
         else:
             if refresh_prepared:
-                if ACTIVE in self.io.names() or previous['tail'] or anchor.tip < previous['tip']:
+                if self.has_record(ACTIVE) or previous['tail'] or anchor.tip < previous['tip']:
                     raise StorageError('routine_v2_preparation_not_inert')
             if (self._read_head() != previous or not refresh_prepared and
                     (anchor.tip != previous['tip'] or anchor.digest != previous['digest'])):
                 raise StorageError('routine_v2_checkpoint_stale')
             slot = 1 - previous['slot']
-        raw = checkpoint_bytes(self.origin, anchor, projection, encode=encode)
+        raw = checkpoint_bytes(self.origin, anchor, projection, encode=encode,canonical=True)
         self.io.replace_record(SLOTS[slot], raw)
         if self.io.read(SLOTS[slot]) != raw:
             raise StorageError('routine_v2_checkpoint_unverified')

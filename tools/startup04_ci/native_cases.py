@@ -13,6 +13,10 @@ from custom_components.fuel_prices_atlas import routine_storage as routine
 from tools.fpa_startup_02.test_ed32_native import (
     test_native_v2_keeps_bounded_generations_and_restores_exact_accounting,
     test_post_ready_maintenance_uses_native_ha_executor,
+    test_native_recurring_retirement_preserves_pre_cutover_body,
+    test_native_batch_comparison_uses_real_private_locks_and_fsync,
+    test_native_large_protected_queue_reports_whole_pass,
+    test_native_storage_statistics_use_pinned_directory_without_changing_it,
 )
 
 @pytest.fixture

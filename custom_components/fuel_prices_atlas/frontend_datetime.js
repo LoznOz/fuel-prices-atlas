@@ -25,11 +25,14 @@ const FpaDateTime = (() => {
     const country = config.country || instance.country;
     if (!new Intl.Locale(language).region && typeof country === 'string' && /^[a-z]{2}$/i.test(country))
       language = locale(new Intl.Locale(language, {region: country.toUpperCase()}).toString()) || language;
-    const time_zone = zone(config.time_zone) || zone(instance.time_zone);
+    let preferredZone;
+    if(user.time_zone==='local'){
+      try{preferredZone=zone(new Intl.DateTimeFormat().resolvedOptions().timeZone);}catch{/* Use the HA instance fallback. */}
+    }else if(user.time_zone!=='server')preferredZone=zone(user.time_zone);
+    const time_zone = preferredZone || zone(config.time_zone) || zone(instance.time_zone);
     let hour12 = user.time_format === '12' ? true : user.time_format === '24' ? false : undefined;
     if (user.time_format === 'system')
       hour12 = new Intl.DateTimeFormat(undefined, {hour: 'numeric'}).resolvedOptions().hour12;
-    // FPA-2 explicitly selects the installation zone, even on a travelling client.
     return {locale: language, time_zone, hour12};
   }
   function parse(value) {
@@ -48,11 +51,13 @@ const FpaDateTime = (() => {
   function instant(value, settings = {}) {
     const date = parse(value), timeZone = zone(settings.time_zone);
     if (!date || !timeZone) return unavailable;
-    const formatter=memo(instants,timeZone,()=>new Intl.DateTimeFormat('en-AU',{
-      timeZone,day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',hourCycle:'h12'
+    const language=locale(settings.locale)||'en';
+    const hour12=typeof settings.hour12==='boolean'?settings.hour12:undefined;
+    const formatter=memo(instants,JSON.stringify([timeZone,language,hour12]),()=>new Intl.DateTimeFormat(language,{
+      timeZone,day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',
+      ...(hour12===undefined?{}:{hourCycle:hour12?'h12':'h23'})
     }));
-    const parts=Object.fromEntries(formatter.formatToParts(date).map(part=>[part.type,part.value]));
-    return `${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute}:${parts.second} ${parts.dayPeriod.toUpperCase()}`;
+    return formatter.format(date);
   }
   function calendarDate(value, settings = {}) {
     // Journal day buckets are calendar dates, not instants. Never shift their day.
@@ -60,6 +65,15 @@ const FpaDateTime = (() => {
     const date = parse(value + 'T12:00:00Z');
     return date ? memo(dates,locale(settings.locale)||'en',()=>new Intl.DateTimeFormat(locale(settings.locale)||'en',
       {timeZone:'UTC',day:'numeric',month:'short',year:'numeric'})).format(date) : unavailable;
+  }
+  function sourceWallClock(value, settings = {}) {
+    // This provider text has no verified offset. UTC is only a neutral formatting
+    // frame for its components; it does not assert or convert an actual instant.
+    const match=typeof value==='string'&&/^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})$/.exec(value);
+    if(!match)return value;
+    const [,day,month,year,hour,minute,second]=match;
+    const neutral=`${year}-${month}-${day}T${hour}:${minute}:${second}Z`;
+    return parse(neutral)?instant(neutral,{...settings,time_zone:'UTC'}):value;
   }
   function diagnostics(value, settings, key = '') {
     if (Array.isArray(value)) return value.map(item => diagnostics(item, settings, key));
@@ -72,9 +86,9 @@ const FpaDateTime = (() => {
   function presentation(hass, instance) {
     const settings = context(hass, instance);
     return {...settings, zone: settings.time_zone, instant: value => instant(value, settings),
-      date: value => calendarDate(value, settings), diagnostics: value => diagnostics(value, settings),
+      date: value => calendarDate(value, settings), wallClock: value => sourceWallClock(value, settings), diagnostics: value => diagnostics(value, settings),
       number: (value, digits = 3) => memo(numbers,JSON.stringify([settings.locale,typeof digits,String(digits)]),()=>new Intl.NumberFormat(settings.locale,
         {minimumFractionDigits:digits,maximumFractionDigits:digits})).format(value)};
   }
-  return {context, instant, calendarDate, diagnostics, parse, presentation};
+  return {context, instant, calendarDate, sourceWallClock, diagnostics, parse, presentation};
 })();

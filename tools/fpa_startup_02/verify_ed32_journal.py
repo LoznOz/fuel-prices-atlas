@@ -200,6 +200,352 @@ class RuntimeJournalTests(unittest.TestCase):
                 self.assertEqual(len(after['events']),len(before['events'])-20)
                 self.assertEqual(project(after,retained),expected)
 
+    def test_checkpoint_preview_is_read_only_and_detects_pending(self):
+        store=self.open('NSW',create=True)
+        before=sorted(store.path.rglob('*'))
+        preview=store.checkpoint_activation_preview()
+        self.assertEqual(preview['state'],'legacy')
+        self.assertTrue(preview['eligible_to_review'])
+        self.assertEqual(sorted(store.path.rglob('*')),before)
+        request=store.reserve('full',NOW,timedelta(0))
+        self.assertFalse(store.checkpoint_activation_preview()['eligible_to_review'])
+        self.assertEqual(store.checkpoint_activation_preview()['pending'],1)
+        self.assertEqual(len(store.charges()),1)
+        store.handoff(request,NOW);store.response(request,200,NOW)
+        store._append('finish',NOW,requests=[request],operation='full',outcome='success',
+                      next_due=NOW.isoformat(),hold=None,cache=None)
+        store.activate_checkpoint(review_token=store.checkpoint_activation_preview()['review_token'])
+        after=store.checkpoint_activation_preview()
+        self.assertEqual(after['state'],'active')
+        self.assertEqual(after['pending'],0)
+        self.assertEqual(len(store.charges()),1)
+        marker=store._journal_path()/journal.ACTIVE
+        raw=marker.read_bytes();marker.unlink()
+        self.assertEqual(store.checkpoint_activation_preview()['state'],'activation_incomplete')
+        self.assertFalse(marker.exists())
+        marker.write_bytes(b'{}')
+        with self.assertRaisesRegex(ValueError,'routine_v2_active_unverified'):
+            store.checkpoint_activation_preview()
+        marker.write_bytes(raw)
+
+    def test_checkpoint_review_token_rejects_changed_or_pending_evidence(self):
+        store=self.open('NSW',create=True)
+        token=store.checkpoint_activation_preview()['review_token']
+        (store.path/('body-'+'a'*64+'.bin')).write_bytes(b'synthetic')
+        with self.assertRaisesRegex(ValueError,'routine_migration_preview_changed'):
+            store.activate_checkpoint(review_token=token)
+        self.assertFalse(store._has_fence())
+        token=store.checkpoint_activation_preview()['review_token']
+        store.reserve('full',NOW,timedelta(0))
+        with self.assertRaisesRegex(ValueError,'routine_migration_preview_changed'):
+            store.activate_checkpoint(review_token=token)
+        pending=store.checkpoint_activation_preview()
+        self.assertFalse(pending['eligible_to_review'])
+        with self.assertRaisesRegex(ValueError,'routine_migration_review_required'):
+            store.activate_checkpoint(review_token=pending['review_token'])
+        self.assertFalse(store._has_fence())
+        self.assertEqual(len(store.charges()),1)
+
+    def test_incomplete_activation_requires_fresh_resume_review(self):
+        store=self.open('NSW',create=True)
+        token=store.checkpoint_activation_preview()['review_token']
+        store.activate_checkpoint(review_token=token)
+        marker=store._journal_path()/journal.ACTIVE
+        marker.unlink()
+        resume=store.checkpoint_activation_preview()
+        self.assertEqual(resume['state'],'activation_incomplete')
+        self.assertTrue(resume['eligible_to_review'])
+        with self.assertRaisesRegex(ValueError,'routine_migration_preview_changed'):
+            store.activate_checkpoint(review_token=token)
+        self.assertFalse(marker.exists())
+        store.activate_checkpoint(review_token=resume['review_token'])
+        self.assertEqual(store.checkpoint_activation_preview()['state'],'active')
+        with self.assertRaisesRegex(ValueError,'routine_migration_preview_changed'):
+            store.activate_checkpoint(review_token=resume['review_token'])
+
+    def test_retirement_scan_rotates_past_protected_backlog(self):
+        store=self.open('NSW',create=True)
+        roots=[f'{i:064x}' for i in range(129)]
+        state={'cache':None,'retirement':{'queue':roots.copy(),'protected':[],'identity':[]}}
+        removed=[]
+        store._remove_superseded_body=removed.append
+        for _ in range(2):
+            state,retired=store._retire_bodies(state,extra_protected=roots[:128])
+            self.assertFalse(retired)
+            self.assertEqual(removed,[])
+        state,retired=store._retire_bodies(state,extra_protected=roots[:128])
+        self.assertTrue(retired)
+        self.assertEqual(removed,[roots[-1]])
+        self.assertEqual(state['retirement']['queue'],roots[:128])
+
+    def test_whole_maintenance_pass_retains_large_protected_queue(self):
+        # Exercise checkpoint load, queue selection, state reconstruction and
+        # checkpoint write together; no performance claim is inferred here.
+        store=self.open('NSW',create=True)
+        store.activate_checkpoint()
+        store.authorise_body_retirement()
+        roots=[f'{i:064x}' for i in range(14001)]
+        handle=store._open_journal()
+        try:
+            anchor,projection,tail,_,head=handle.load()
+            state=store._state(tail,base=store._restore_projection(anchor,projection))
+            state['legacy_body_roots']=roots[1:]
+            state['retirement']={'queue':roots.copy(),'protected':[],'identity':[]}
+            handle.checkpoint(anchor,store._checkpoint_projection(state),previous=head)
+        finally:handle.close()
+        removed=[];store._remove_superseded_body=removed.append
+        reads=[];writes=[];read=Disk.read;replace=Disk.replace_record
+        def count_read(io,name):
+            value=read(io,name);reads.append((name,len(value)));return value
+        def count_replace(io,name,raw):
+            writes.append((name,len(raw)));return replace(io,name,raw)
+        Disk.read=count_read;Disk.replace_record=count_replace
+        try:result=store.maintain_checkpoint(NOW,return_state=True);self.assertIsInstance(result,dict)
+        finally:Disk.read=read;Disk.replace_record=replace
+        self.assertEqual(removed,[roots[0]])
+        self.assertLessEqual(len(reads),20)
+        self.assertLessEqual(len(writes),2)
+        self.assertLessEqual(max(size for _,size in reads+writes),journal.MAX_BYTES)
+        self.assertTrue(any(name.startswith('checkpoint-') for name,_ in reads))
+        self.assertTrue(any(name.startswith('checkpoint-') for name,_ in writes))
+        restored=store.state()
+        self.assertEqual(store._checkpoint_projection(result),store._checkpoint_projection(restored))
+        self.assertEqual(restored['retirement']['queue'],roots[1:])
+        self.assertEqual(restored['legacy_body_roots'],roots[1:])
+
+    def test_retirement_cursor_does_not_skip_work_after_queue_shrinks(self):
+        store=self.open('NSW',create=True)
+        roots=[f'{i:064x}' for i in range(192)]
+        state={'cache':None,'retirement':{'queue':roots.copy(),'protected':[],'identity':[]}}
+        removed=[];store._remove_superseded_body=removed.append
+        for _ in range((64+storage.RETIRE_BATCH_LIMIT-1)//storage.RETIRE_BATCH_LIMIT):
+            state,retired=store._retire_bodies(state,extra_protected=roots[64:])
+            self.assertTrue(retired)
+        self.assertEqual(removed,roots[:64])
+        self.assertEqual(state['retirement']['queue'],roots[64:])
+
+    def test_sorted_legacy_lookup_matches_set_protection(self):
+        roots=[f'{i:064x}' for i in range(256)]
+        legacy=roots[::2]
+        states=[{'cache':None,'retirement':{'queue':roots.copy(),'protected':[],'identity':[]}} for _ in range(2)]
+        removed=[[],[]]
+        stores=[SimpleNamespace(provider='NSW',_retirement_scan_cursor=0,
+                  _remove_superseded_body=removed[i].append) for i in range(2)]
+        for _ in range(5):
+            outcomes=[]
+            for i in range(2):
+                states[i],changed=storage.Store._retire_bodies(stores[i],states[i],
+                    extra_protected=legacy,legacy_sorted=bool(i))
+                outcomes.append(changed)
+            self.assertEqual(outcomes[0],outcomes[1])
+            self.assertEqual(states[0],states[1])
+            self.assertEqual(removed[0],removed[1])
+
+    def test_returned_maintenance_state_matches_committed_restart_state(self):
+        store=self.open('NSW',create=True)
+        store.activate_checkpoint()
+        for i in range(32):store._append('resume',NOW+timedelta(seconds=i))
+        result=store.maintain_checkpoint(NOW+timedelta(minutes=1),return_state=True)
+        self.assertIsInstance(result,dict)
+        self.assertEqual(store._checkpoint_projection(result),store._checkpoint_projection(store.state()))
+        store.close();store=self.open('NSW')
+        self.assertEqual(store._checkpoint_projection(result),store._checkpoint_projection(store.state()))
+
+    def test_one_minute_request_cycles_reach_tail_guard_before_150_minute_turn(self):
+        store=self.open('QLD',create=True)
+        store.activate_checkpoint()
+        for minute in range(60):
+            at=NOW+timedelta(minutes=minute)
+            request=store.reserve('prices',at,timedelta(0))
+            store.handoff(request,at);store.response(request,200,at)
+            store._append('finish',at,requests=[request],operation='prices',outcome='success',
+                          next_due=at.isoformat(),hold=None,cache=None)
+        with self.assertRaisesRegex(storage.BudgetHold,'routine_v2_maintenance_required'):
+            store.reserve('prices',NOW+timedelta(minutes=60),timedelta(0))
+        self.assertTrue(store.maintain_checkpoint(NOW+timedelta(minutes=60)))
+        store.reserve('prices',NOW+timedelta(minutes=61),timedelta(0))
+        self.assertEqual(len(store.charges()),61)
+
+    def test_five_minute_turns_keep_up_with_one_minute_synthetic_cycles(self):
+        for provider in ('QLD','NT'):
+            with self.subTest(provider=provider):
+                store=self.open(provider,create=True)
+                store.activate_checkpoint();store.authorise_body_retirement()
+                max_tail=0
+                for minute in range(60):
+                    at=NOW+timedelta(minutes=minute)
+                    request=store.reserve('prices',at,timedelta(0))
+                    store.handoff(request,at);store.response(request,200,at)
+                    store._append('finish',at,requests=[request],operation='prices',outcome='success',
+                                  next_due=at.isoformat(),hold=None,cache=None)
+                    handle=store._open_journal()
+                    try:max_tail=max(max_tail,len(handle.load()[2]))
+                    finally:handle.close()
+                    if (minute+1)%5==0:store.maintain_checkpoint(at)
+                self.assertLess(max_tail,journal.TAIL_LIMIT-16)
+                self.assertEqual(len(store.charges()),60)
+
+    def test_batched_publication_matches_each_existing_transition(self):
+        from ed32_isolated.routine_retirement import PublicationBatch,publication
+        roots=[f'{i:064x}' for i in range(9)]
+        def cache(provider,index):
+            document={'body_sha256':roots[index],'operation':'stations' if index%3==0 else 'prices'}
+            if provider=='NSW':return {'type':'NSW','reference':document}
+            if provider=='VIC':return {'type':'VIC.Coherent.v1','accepted':[document],'pending':[]}
+            return {'type':'QLD','documents':[document]}
+        for provider in ('NSW','QLD','VIC'):
+            for initial in (None,cache(provider,0)):
+                with self.subTest(provider=provider,initial=initial is not None):
+                    plan={'queue':roots[:5],'protected':[roots[1]],'identity':[roots[2]],'released_identity':[roots[8]]}
+                    batch=PublicationBatch(provider,plan);expected=plan;previous=initial
+                    for index in range(1,9):
+                        current=cache(provider,index)
+                        event={'cache':current,'hold':index==4,'outcome':'validation_failed' if index==6 else 'success'}
+                        expected=publication(provider,expected,previous,event)
+                        batch.apply(previous,event);previous=current
+                        self.assertEqual(batch.result(),expected)
+                    event={'cache':None,'hold':False,'outcome':'success'}
+                    self.assertEqual(publication(provider,expected,previous,event),batch.result())
+
+    def test_housekeeping_requires_current_review_and_does_not_authorise_legacy(self):
+        store=self.open('NSW',create=True)
+        store.activate_checkpoint(review_token=store.checkpoint_activation_preview()['review_token'])
+        before=store.checkpoint_activation_preview()
+        self.assertTrue(before['eligible_to_review'])
+        self.assertFalse(before['routine_housekeeping_authorised'])
+        self.assertFalse(before['legacy_retirement_marker'])
+        self.assertFalse(before['recurring_body_marker'])
+        with self.assertRaisesRegex(ValueError,'routine_migration_preview_changed'):
+            store.authorise_body_retirement(review_token='0'*64)
+        store.authorise_body_retirement(review_token=before['review_token'])
+        after=store.checkpoint_activation_preview()
+        self.assertTrue(after['routine_housekeeping_authorised'])
+        self.assertFalse(after['legacy_retirement_marker'])
+        self.assertTrue(after['recurring_body_marker'])
+        journal_handle=store._open_journal()
+        try:self.assertFalse(journal_handle.retirement_enabled())
+        finally:journal_handle.close()
+        store.authorise_retirement()
+        combined=store.checkpoint_activation_preview()
+        self.assertTrue(combined['legacy_retirement_marker'])
+        self.assertTrue(combined['recurring_body_marker'])
+        self.assertTrue(combined['routine_housekeeping_authorised'])
+
+    def test_legacy_marker_alone_enables_both_retirement_authorities(self):
+        store=self.open('NSW',create=True)
+        store.activate_checkpoint()
+        store.authorise_retirement()
+        preview=store.checkpoint_activation_preview()
+        self.assertTrue(preview['legacy_retirement_marker'])
+        self.assertFalse(preview['recurring_body_marker'])
+        self.assertTrue(preview['routine_housekeeping_authorised'])
+
+    def test_prepared_legacy_marker_blocks_activation_and_changes_review_token(self):
+        store=self.open('NSW',create=True)
+        before=store.checkpoint_activation_preview()
+        prepared=journal.Journal(store._journal_path(),store.origin,create=True)
+        try:prepared.io.write_once(journal.RETIREMENT,encode(prepared.retirement_authority()))
+        finally:prepared.close()
+        after=store.checkpoint_activation_preview()
+        self.assertTrue(after['legacy_retirement_marker'])
+        self.assertFalse(after['eligible_to_review'])
+        self.assertNotEqual(after['review_token'],before['review_token'])
+        with self.assertRaisesRegex(ValueError,'routine_migration_preview_changed'):
+            store.activate_checkpoint(review_token=before['review_token'])
+        with self.assertRaisesRegex(ValueError,'routine_migration_review_required'):
+            store.activate_checkpoint(review_token=after['review_token'])
+        self.assertFalse(store._has_fence())
+
+    def test_pre_cutover_body_classification_survives_each_provider_restart(self):
+        for provider in ('NSW','QLD','VIC','NT','WA'):
+            with self.subTest(provider=provider):
+                store=self.open(provider,create=True)
+                root=hashlib.sha256(b'synthetic legacy body').hexdigest()
+                original=store.path/('body-'+root+'.bin')
+                original.write_bytes(b'synthetic legacy body')
+                store.activate_checkpoint(review_token=store.checkpoint_activation_preview()['review_token'])
+                store.authorise_body_retirement(review_token=store.checkpoint_activation_preview()['review_token'])
+                store.close()
+                store=self.open(provider)
+                self.assertIn(root,store.state()['legacy_body_roots'])
+                self.assertEqual(original.read_bytes(),b'synthetic legacy body')
+                journal_handle=store._open_journal()
+                try:self.assertTrue(journal_handle.body_retirement_enabled());self.assertFalse(journal_handle.retirement_enabled())
+                finally:journal_handle.close()
+                store.close()
+
+    def test_recurring_body_retirement_keeps_pre_cutover_bodies_and_events(self):
+        store=self.open('NSW',create=True)
+        roots=['a'*64,'b'*64,'c'*64,'d'*64]
+        def publish(root,i):
+            at=NOW+timedelta(minutes=i)
+            request=store.reserve('full',at,timedelta(0))
+            store.handoff(request,at);store.response(request,200,at)
+            cache=dict(type='OneGovCombined.v1',references=[],catalogues={},
+                       evidence={'full':{'body_sha256':root}})
+            store._append('finish',at,requests=[request],operation='full',outcome='success',
+                          next_due=at.isoformat(),hold=None,cache=cache)
+            (store.path/('body-'+root+'.bin')).write_bytes(b'synthetic')
+        publish(roots[0],0);publish(roots[1],1)
+        store.activate_checkpoint()
+        legacy=sorted(store.path.rglob('e-*.json'))
+        store.authorise_body_retirement();store.authorise_body_retirement()
+        publish(roots[2],2);publish(roots[3],3)
+        store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
+        self.assertTrue(store.maintain_checkpoint(NOW+timedelta(minutes=4)))
+        self.assertTrue(all((store.path/('body-'+root+'.bin')).exists() for root in (roots[0],roots[1],roots[3])))
+        self.assertFalse((store.path/('body-'+roots[2]+'.bin')).exists())
+        self.assertEqual(sorted(store.path.rglob('e-*.json')),legacy)
+        self.assertEqual(len(store.charges()),4)
+        # A failed checkpoint head switch must not release pre-cutover bodies.
+        publish(roots[2],4);publish(roots[3],5)
+        Disk.fail_head=True
+        with self.assertRaises(OSError):
+            store.maintain_checkpoint(NOW+timedelta(minutes=6))
+        Disk.fail_head=False
+        self.assertTrue(all((store.path/('body-'+root+'.bin')).exists() for root in roots[:2]))
+        store.close();store=self.open('NSW')
+        store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
+        store.maintain_checkpoint(NOW+timedelta(minutes=6))
+        self.assertEqual(len(store.charges()),6)
+        self.assertTrue(all((store.path/('body-'+root+'.bin')).exists() for root in roots[:2]))
+        (store._journal_path()/journal.BODY_RETIREMENT).write_bytes(b'{}')
+        with self.assertRaisesRegex(ValueError,'routine_v2_body_retirement_authority_invalid'):
+            store.maintain_checkpoint(NOW+timedelta(minutes=5))
+        self.assertEqual(sorted(store.path.rglob('e-*.json')),legacy)
+
+    def test_body_authority_rejects_existing_v2_without_legacy_classification(self):
+        store=self.open('NSW',create=True)
+        store.activate_checkpoint()
+        current=store._open_journal()
+        try:
+            anchor,projection,tail,_,head=current.load()
+            self.assertFalse(tail)
+            projection.pop('legacy_body_roots')
+            current.checkpoint(anchor,projection,previous=head)
+        finally:
+            current.close()
+        with self.assertRaisesRegex(ValueError,'routine_legacy_body_classification_missing'):
+            store.authorise_body_retirement()
+        self.assertFalse((store._journal_path()/journal.BODY_RETIREMENT).exists())
+        current=store._open_journal()
+        try:
+            current.io.write_once(journal.BODY_RETIREMENT,encode(current.body_retirement_authority()))
+        finally:
+            current.close()
+        with self.assertRaisesRegex(ValueError,'routine_legacy_body_classification_missing'):
+            store.maintain_checkpoint(NOW)
+        self.assertEqual(len(store.charges()),0)
+
+    def test_body_authority_is_not_created_for_pending_work(self):
+        store=self.open('NSW',create=True)
+        store.activate_checkpoint()
+        store.reserve('full',NOW,timedelta(0))
+        with self.assertRaisesRegex(ValueError,'routine_migration_review_required'):
+            store.authorise_body_retirement()
+        self.assertFalse((store._journal_path()/journal.BODY_RETIREMENT).exists())
+        self.assertEqual(len(store.charges()),1)
+
     def test_retirement_requires_separate_authority_and_holds_live_bodies(self):
         store=self.open('NSW',create=True)
         names=['a'*64,'b'*64,'c'*64]
@@ -391,6 +737,137 @@ class RuntimeJournalTests(unittest.TestCase):
         (store._journal_path() / journal.HEAD).write_bytes(b'{}')
         with self.assertRaisesRegex(ValueError,'routine_v2_head_invalid'):
             self.open('QLD')
+
+
+def test_incomplete_vic_replay_scan_preserves_retryable_receipt(tmp_path,monkeypatch):
+    store=storage.Store(tmp_path/'VIC','VIC','account','connection',1000,create=True)
+    store.activate_checkpoint();store.authorise_body_retirement()
+    replay=tmp_path/'VIC-replay';replay.mkdir()
+    (replay/'expired-validation.json').write_text('{}',encoding='utf8')
+    for i in range(32):store._append('resume',NOW+timedelta(seconds=i))
+    receipt={'retained_price_sha256':'a'*64}
+    monkeypatch.setitem(sys.modules,PACKAGE+'.vic_replay',SimpleNamespace(close_expired_validation=lambda *args:receipt))
+    monkeypatch.setattr(storage,'replay_may_have_caches',lambda path:None)
+    assert store.maintain_checkpoint(NOW+timedelta(minutes=1))
+    assert 'closed_vic_validation' not in store.state()
+    monkeypatch.setattr(storage,'replay_may_have_caches',lambda path:False)
+    for i in range(32,64):store._append('resume',NOW+timedelta(seconds=i))
+    assert store.maintain_checkpoint(NOW+timedelta(minutes=2))
+    assert store.state()['closed_vic_validation']==receipt
+
+
+def test_sustained_large_queue_allows_async_loop_progress(tmp_path):
+    import asyncio,os,time,tracemalloc
+    store=storage.Store(tmp_path/'NSW','NSW','account','connection',1000,create=True)
+    store.activate_checkpoint();store.authorise_body_retirement()
+    eligible=8*storage.RETIRE_BATCH_LIMIT
+    roots=[f'{i:064x}' for i in range(14000+eligible)]
+    handle=store._open_journal()
+    try:
+        anchor,projection,tail,_,head=handle.load()
+        state=store._state(tail,base=store._restore_projection(anchor,projection))
+        state['legacy_body_roots']=roots[eligible:]
+        state['retirement']={'queue':roots.copy(),'protected':[],'identity':[]}
+        handle.checkpoint(anchor,store._checkpoint_projection(state),previous=head)
+    finally:handle.close()
+    removed=[];store._remove_superseded_body=removed.append
+    durations=[];lags=[]
+    def work():
+        for _ in range(8):
+            start=time.perf_counter();assert store.maintain_checkpoint(NOW)
+            durations.append((time.perf_counter()-start)*1000)
+    async def observe():
+        task=asyncio.create_task(asyncio.to_thread(work))
+        while not task.done():
+            start=time.perf_counter();await asyncio.sleep(.01)
+            lags.append(max(0,(time.perf_counter()-start-.01)*1000))
+        await task
+    tracing=os.environ.get('FPA_MEASURE_MEMORY')=='1'
+    if tracing:tracemalloc.start()
+    try:
+        asyncio.run(observe())
+        peak=tracemalloc.get_traced_memory()[1] if tracing else None
+    finally:
+        if tracing:tracemalloc.stop()
+    assert removed==roots[:eligible] and store.state()['legacy_body_roots']==roots[eligible:]
+    assert lags
+    print(f'synthetic 8 passes: removed={len(removed)}, protected=14000, '
+          f'max_pass_ms={max(durations):.1f}, max_loop_delay_ms={max(lags):.1f}, ticks={len(lags)}, '
+          f'peak_traced_python_bytes={peak}')
+
+
+def test_disposable_batch_comparison_includes_queue_io_and_file_unlinks(tmp_path,monkeypatch):
+    import asyncio,statistics,time
+    for batch in (8,16,32,64):
+        parent=tmp_path/f'batch-{batch}';parent.mkdir()
+        store=storage.Store(parent/'NSW','NSW','account','connection',1000,create=True)
+        store.activate_checkpoint();store.authorise_body_retirement()
+        roots=[f'{i:064x}' for i in range(14192)]
+        for root in roots[:192]:(store.path/('body-'+root+'.bin')).write_bytes(b'x'*1024)
+        handle=store._open_journal()
+        try:
+            anchor,projection,tail,_,head=handle.load()
+            state=store._state(tail,base=store._restore_projection(anchor,projection))
+            state['legacy_body_roots']=roots[192:]
+            state['retirement']={'queue':roots.copy(),'protected':[],'identity':[]}
+            handle.checkpoint(anchor,store._checkpoint_projection(state),previous=head)
+        finally:handle.close()
+        removed=[]
+        def unlink(root):
+            (store.path/('body-'+root+'.bin')).unlink();removed.append(root)
+        store._remove_superseded_body=unlink
+        monkeypatch.setattr(storage,'RETIRE_BATCH_LIMIT',batch)
+        durations=[];lags=[]
+        def work():
+            for _ in range(3):
+                start=time.perf_counter();assert store.maintain_checkpoint(NOW)
+                durations.append((time.perf_counter()-start)*1000)
+        async def observe():
+            task=asyncio.create_task(asyncio.to_thread(work))
+            while not task.done():
+                start=time.perf_counter();await asyncio.sleep(.01)
+                lags.append(max(0,(time.perf_counter()-start-.01)*1000))
+            await task
+        asyncio.run(observe())
+        assert len(removed)==3*batch and removed==roots[:3*batch]
+        assert store.state()['legacy_body_roots']==roots[192:]
+        assert all(not (store.path/('body-'+root+'.bin')).exists() for root in removed)
+        print(f'batch={batch}, passes=3, unlinked={len(removed)}, '
+              f'median_pass_ms={statistics.median(durations):.1f}, max_pass_ms={max(durations):.1f}, '
+              f'max_loop_delay_ms={max(lags):.1f}')
+
+
+def test_large_queue_whole_pass_resource_observation(tmp_path):
+    import asyncio,time,tracemalloc
+    store=storage.Store(tmp_path/'NSW','NSW','account','connection',1000,create=True)
+    store.activate_checkpoint();store.authorise_body_retirement()
+    roots=[f'{i:064x}' for i in range(100032)]
+    handle=store._open_journal()
+    try:
+        anchor,projection,tail,_,head=handle.load()
+        state=store._state(tail,base=store._restore_projection(anchor,projection))
+        state['legacy_body_roots']=roots[32:]
+        state['retirement']={'queue':roots.copy(),'protected':[],'identity':[]}
+        handle.checkpoint(anchor,store._checkpoint_projection(state),previous=head)
+    finally:handle.close()
+    removed=[];store._remove_superseded_body=removed.append
+    lags=[]
+    async def observe():
+        started=time.perf_counter()
+        task=asyncio.create_task(asyncio.to_thread(store.maintain_checkpoint,NOW))
+        while not task.done():
+            probe=time.perf_counter();await asyncio.sleep(.01)
+            lags.append(max(0,(time.perf_counter()-probe-.01)*1000))
+        assert await task
+        return (time.perf_counter()-started)*1000
+    tracemalloc.start()
+    try:
+        elapsed=asyncio.run(observe());peak=tracemalloc.get_traced_memory()[1]
+    finally:tracemalloc.stop()
+    assert removed==roots[:32]
+    assert store.state()['legacy_body_roots']==roots[32:]
+    print(f'synthetic 100000 protected roots: pass_ms={elapsed:.1f}, '
+          f'max_loop_delay_ms={max(lags):.1f}, peak_traced_python_bytes={peak}')
 
 
 if __name__ == '__main__':

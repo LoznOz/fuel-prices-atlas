@@ -86,11 +86,18 @@ class CheckpointAnchor:
             raise ValueError('routine_checkpoint_anchor_invalid')
 
 
-def checkpoint_bytes(origin, anchor, projection, *, encode):
+def checkpoint_bytes(origin, anchor, projection, *, encode, canonical=False):
     """Encode an origin-bound checkpoint with independent checksum."""
     payload = dict(schema='fpa.routine.checkpoint.v2', origin=hashlib.sha256(encode(origin)).hexdigest(),
                    sequence=anchor.tip, digest=anchor.digest, projection=projection)
-    return encode(dict(payload=payload, sha256=hashlib.sha256(encode(payload)).hexdigest()))
+    payload_bytes=encode(payload)
+    checksum=hashlib.sha256(payload_bytes).hexdigest()
+    if canonical:
+        # The caller's fixed sorted compact JSON encoder uses this exact outer
+        # representation. Reuse the encoded payload instead of walking the
+        # potentially large projection a second time.
+        return b''.join((b'{"payload":',payload_bytes,b',"sha256":"',checksum.encode('ascii'),b'"}'))
+    return encode(dict(payload=payload,sha256=checksum))
 
 
 def read_checkpoint(raw, origin, *, encode, decode):

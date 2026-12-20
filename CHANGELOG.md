@@ -1,5 +1,114 @@
 # Changelog
 
+## Unreleased — v0.2.0b6.dev6 in progress
+
+- Add an administrator-initiated, bounded Stats measurement of top-level
+  routine provider source bodies and other files, with measurement time and partial or
+  unavailable coverage. It excludes other FPA storage and HA Recorder and is not
+  a complete storage total or a measure of savings. Contextual Help identifies
+  the included files, exclusions and meaning of partial results.
+- Reduce routine journal work by replaying retirement transitions as one batch,
+  checking fixed journal files without directory enumeration and calculating QLD
+  identity protection only on its maintenance turn. A bounded VIC replay scan
+  conservatively retains evidence and retries when absence cannot be established.
+  Whole-pass and native filesystem verification remain in progress.
+- Limit routine maintenance turns to one per provider per five minutes on the
+  existing one-minute scheduler, with round-robin selection and restart catch-up.
+  Provider update scheduling and restrictions are unchanged.
+- Increase the provisional recurring body batch from eight to 32 after
+  disposable-file comparison, while retaining a 64-entry candidate scan and
+  the separate legacy-retirement authority. Native filesystem validation and
+  whole-pass workload verification remain open.
+- Bound the Queensland identity-reference work used by housekeeping. If the
+  maintenance limit is reached, FPA retains affected catalogues and records a
+  warning; ordinary station lookup and saved identities remain unchanged.
+- Limit Queensland identity-body checks during compaction and retain unchecked
+  evidence for later eligible compaction passes.
+- Apply the maintenance interval after failed or cancelled attempts as well as
+  successful ones, while allowing other providers to take their turns.
+- Reformat Routine updates Help into contextual bullets and correct its
+  Restore defaults guidance to describe the reviewable unsaved draft.
+- Validate area-monitor radius against the existing server limit before saving,
+  with a clear explanation and support for valid small positive distances.
+- Show the correct category Help in Favourite and area-monitor removal dialogs,
+  regardless of the item's name.
+- Keep removal dialogs open while a request is in progress and require a saved
+  state review before retrying an unconfirmed removal.
+- Require a fresh saved-place review before retrying an unconfirmed rename or
+  deletion.
+- Correct the support summary's station-association review path to the
+  consolidated Edit Locations menu.
+- Recheck a previously failed FuelWatch preflight review locally so a restored
+  valid review can resume the existing engine. Missing or invalid review remains
+  held, and the transport still checks authority before dispatch.
+- Apply the existing FuelWatch personal-use review to cached display and lookup,
+  and recheck authority around operational cache staging. Existing saved data
+  remains intact when review is unavailable.
+- Apply the shared FuelCheck transport guard to its existing authorised account
+  and active client, including rechecks before handoff; existing request
+  accounting, provider conditions and per-jurisdiction use remain unchanged.
+- Apply the recorded FuelCheck operational-use conditions to cache commits,
+  display and local lookup while retaining the shared account, existing records
+  and ACT's separate geography.
+- Present unverified provider wall-clock timestamps with the HA user's locale
+  and clock preference, including seconds, without inferring or shifting their
+  time zone. Retain the original source text and uncertainty label.
+- Simplify source-card update, price-count and allowance wording. Retain NT
+  initial-download and held-state details, while omitting completed batch details
+  from the normal overview. Display a next attempt only for a scheduled or ready
+  recovery state. Further Sources, Help, storage, compliance and other Dev6
+  requirements remain in progress and have not been accepted.
+- Consolidate location management under Settings → Edit Locations and expose
+  location selection from Locations. Existing saved-place, test-location,
+  favourite and monitor records are retained; consistent presentation and
+  complete journeys remain under development and verification.
+- List configured area monitors on Locations using a bounded local response
+  without loading price history or requesting provider data.
+- Add a read-only provider-scoped checkpoint preview primitive. The supported
+  user-facing activation and safe legacy-retirement separation remain unfinished;
+  this preview does not migrate or delete data.
+- Add an authenticated admin-only checkpoint preview and token-bound activation
+  endpoint; the preview does not grant authority or start storage changes.
+  An administrator can review a configured provider in Diagnostics & support;
+  activation requires a separately authorised live operation and backup and
+  enables recurring new-data housekeeping without granting legacy retirement.
+  Native lifecycle, bounded-work and physical verification remain unfinished.
+- Prototype separate recurring body-retirement authority that records bodies
+  present at migration as protected legacy evidence. Existing v2 checkpoints
+  without that classification fail closed. Production activation, bounded-work
+  analysis, wider provider checks and operational acceptance remain outstanding.
+- Add links to existing public user documentation in shared panel Help. Native
+  dialogs, screen-specific completeness and final documentation remain under review.
+- Rewrite native setup Help as short steps with a link to the existing public
+  provider guide; the full Help audit remains open.
+- Clarify issue and backup Help using action lists and links to their relevant
+  public guides.
+- Link Diagnostics and Attributions Help to their respective public guides and
+  make the diagnostics guidance easier to scan.
+- Label station-point lookup accurately: it searches saved station names and
+  addresses, while manual map selection remains available for other points.
+- Tell users when the local station lookup returns a limited set of matches.
+- Remove duplicate, misleading saved-place Help from the temporary-map dialog.
+- Seed native Advanced sections with the saved effective catalogue interval and
+  local request limit, retaining the one-attempt recovery control as off. The
+  panel Restore defaults and native prepare-defaults controls produce a draft
+  without resetting accounting; wider native and physical verification remains.
+- Explain rejected provider price intervals, station intervals and request limits
+  using the existing policy ranges while retaining the previous saved settings.
+- Require an explicit assessed-use flag in declared shared provider policies;
+  record the existing Queensland private-consumer assessment without changing
+  its review or entitlement requirements. Legacy null bindings remain open.
+- Recheck the existing owner-bound WA personal-use authorisation at the shared
+  transport boundary; missing or revoked review cannot send a new request.
+  WA display/retention and FuelCheck shared-policy integration remain incomplete.
+- Format shared panel timestamps using the HA user's locale, clock and time-zone
+  preferences, including seconds. Comprehensive screen and native-dialog audit
+  remains open.
+- Present supported providers' conservative scheduled-request estimate as a
+  count and percentage of the local FPA limit, with shared FuelCheck and NT
+  batch qualifications. The panel recalculates proposed settings locally;
+  an estimate is not the actual remaining allowance.
+
 ## Unreleased — v0.2.0b6.dev5 in progress
 
 - Acknowledge dedicated-interface recovery authorisation immediately while the

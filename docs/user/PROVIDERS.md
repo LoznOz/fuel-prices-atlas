@@ -12,6 +12,12 @@ FPA is a beta integration being prepared for public distribution. Each connectio
 
 South Australia is unavailable under the terms reviewed for FPA’s personal-use model.
 
+In the development candidate, Manage sources summarises configured updates and
+eligible saved prices. Completed NT batch details are omitted from the overview;
+an initial or interrupted acquisition still shows its progress or hold. The
+displayed next attempt is conditional on the recorded scheduler state, and source
+permissions and holds continue to apply.
+
 ## Obtain the right access
 
 FPA’s **API credentials & provider setup** guide uses the registered connector
@@ -74,6 +80,9 @@ and VIC, including late-result ownership checks. Updates OFF pauses downloads;
 permitted cached results and required status/monitor evaluation can continue.
 Disable/re-enable preserves the saved connection and identities. See
 [configuration controls](CONFIGURATION.md) for the shared NSW/ACT/TAS scope.
+For FuelCheck, FPA checks the existing acquisition authority again before a
+pending update is sent. A stopped or replaced connection cannot send that update;
+any already recorded request reservation remains in the account history.
 
 NSW/ACT/TAS are one shared external source; jurisdiction cards are not three independent requests. Every attempted operation retains existing accounting. FPA local allowances are not government quota telemetry. Existing grants, consent, real server Retry-After, operation spacing and bounded 1/15/60-minute missing-price recovery are preserved. No historical VIC deadline exception is implemented.
 
@@ -98,7 +107,9 @@ Source: **FuelWatch, Government of Western Australia**. [FuelWatch](https://www.
 Personal-use correspondence does not establish blanket public redistribution,
 extended retention or derived-history rights. Each installation must establish its
 applicable source authority. Saving the private acknowledgement does not enable
-Routine updates. Eligible WA prices can be used in the two locally
+Routine updates. If that existing review becomes unavailable, FPA retains the
+saved WA data but does not show it in searches or station lookup until the review
+is valid again. Eligible WA prices can be used in the two locally
 calculated combined extrema and their normal HA measurement history, under the
 same personal non-commercial use applied to on-screen comparisons. This bounded
 exception does not authorise dataset archives, separate observed WA history,
