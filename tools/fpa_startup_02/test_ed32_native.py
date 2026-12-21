@@ -441,3 +441,12 @@ def test_native_storage_statistics_use_pinned_directory_without_changing_it(monk
             with pytest.raises(ValueError):store._cache([document])
             assert store.io.read(name)==b'synthetic'
         finally:store.close()
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-ed32-vic-scan-',dir=parent) as temporary:
+        replay=Path(temporary)/'VIC-replay';replay.mkdir(mode=0o700)
+        assert routine_storage.replay_may_have_caches(replay) is False
+        cache=replay/'cache-000000001.json';cache.write_bytes(b'synthetic')
+        assert routine_storage.replay_may_have_caches(replay) is True
+        alias=Path(temporary)/'replay-alias';alias.symlink_to(replay,target_is_directory=True)
+        with pytest.raises((OSError,ValueError)):
+            routine_storage.replay_may_have_caches(alias)
+        assert cache.read_bytes()==b'synthetic'

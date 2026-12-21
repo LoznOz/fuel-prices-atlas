@@ -25,12 +25,20 @@ LEGACY_EVENT_BATCH_LIMIT=32
 
 
 def replay_may_have_caches(path):
-    """Return None when the bounded scan cannot establish absence."""
-    with os.scandir(path) as entries:
-        for index,entry in enumerate(entries):
-            if index>=REPLAY_SCAN_LIMIT:return None
-            if entry.name.startswith('cache-') and entry.name.endswith('.json'):return True
-    return False
+    """Scan only the verified private replay directory, or retain evidence."""
+    directory=PrivateDirectory(path)
+    try:
+        pinned=directory.directory;pinned.check()
+        target=pinned.fd if os.name=='posix' else pinned.path
+        result=False
+        with os.scandir(target) as entries:
+            for index,entry in enumerate(entries):
+                if index>=REPLAY_SCAN_LIMIT:result=None;break
+                if entry.name.startswith('cache-') and entry.name.endswith('.json'):
+                    result=True;break
+        pinned.check()
+        return result
+    finally:directory.close()
 
 class BudgetHold(ValueError):pass
 
