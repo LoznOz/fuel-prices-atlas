@@ -377,7 +377,11 @@ class Issues:
                 decision=self.decisions.get(key,{})
                 if (decision.get('action')=='remind' and decision.get('until') is not None
                         and datetime.fromisoformat(decision['until'])<=datetime.now(UTC)):
-                    self.notify(self.active[key])
+                    current=self.issue_current.get(key)
+                    try:
+                        if current is None or current():self.notify(self.active[key])
+                    except Exception:
+                        _LOGGER.warning('FPA issue reminder could not be displayed')
             return self.public()
 
 

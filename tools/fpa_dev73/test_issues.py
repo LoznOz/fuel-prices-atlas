@@ -155,6 +155,7 @@ async def test_reminder_timer_never_publishes_for_a_stale_owner(instance,monkeyp
     await manager.update('QLD',{'fetch_status':'invalid_auth'},current=lambda:owner['active'])
     await manager.action({'id':'QLD:credential_review_required','action':'remind'})
     owner['active']=False;Clock.current+=timedelta(hours=1);await scheduled[-1](Clock.current)
+    await manager.action({'preferences':{'notifications':True,'reminder_minutes':1440}})
     assert len(created)==1
 
 async def test_reminder_scheduler_failure_keeps_issue_and_saved_decision(instance,monkeypatch,caplog):
