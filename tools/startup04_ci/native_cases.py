@@ -19,6 +19,7 @@ from tools.fpa_startup_02.test_ed32_native import (
     test_native_storage_statistics_use_pinned_directory_without_changing_it,
     test_native_nt_retirement_preserves_current_pending_and_legacy,
     test_native_legacy_event_batch_comparison,
+    test_native_one_time_legacy_events_preserve_accounting_on_head_failure,
 )
 from tools.fpa_dev73.test_issues import instance, test_home_assistant_timer_delivers_explicit_reminder
 

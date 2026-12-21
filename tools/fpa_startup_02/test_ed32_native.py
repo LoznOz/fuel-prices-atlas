@@ -406,6 +406,36 @@ def test_native_large_protected_queue_reports_whole_pass(record_property):
         finally:store.close()
 
 
+def test_native_one_time_legacy_events_preserve_accounting_on_head_failure(monkeypatch):
+    from custom_components.fuel_prices_atlas.routine_journal import Journal,RETIREMENT
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-ed32-once-',dir=parent) as temporary:
+        store=routine_storage.Store(Path(temporary)/'NSW','NSW','fixture-account','fixture-connection',1000,create=True)
+        try:
+            for index in range(9):
+                at=NOW+timedelta(minutes=index)
+                request=store.reserve('full',at,timedelta(0));store.handoff(request,at);store.response(request,200,at)
+                store.complete([request],'full','success',at,at)
+            store.activate_checkpoint()
+            review=store.legacy_event_retirement_preview()
+            assert (review['remaining_slots'],review['batch_slots'])==(36,32)
+            original=Journal._save_head
+            with monkeypatch.context() as failed:
+                failed.setattr(Journal,'_save_head',lambda *args:(_ for _ in ()).throw(OSError('synthetic head failure')))
+                with pytest.raises(OSError,match='synthetic head failure'):
+                    store.retire_legacy_events_once(review_token=review['review_token'])
+            assert Journal._save_head is original
+            assert len(list(store.path.rglob('e-*.json')))==4 and len(store.charges())==9
+            assert store.retire_legacy_events_once(review_token=review['review_token'])['processed_slots']==32
+            assert not (store._journal_path()/RETIREMENT).exists()
+            store.close()
+            store=routine_storage.Store(Path(temporary)/'NSW','NSW','fixture-account','fixture-connection',1000)
+            review=store.legacy_event_retirement_preview()
+            assert (review['remaining_slots'],review['batch_slots'])==(4,4) and len(store.charges())==9
+            assert store.retire_legacy_events_once(review_token=review['review_token'])['processed_slots']==4
+            assert not list(store.path.rglob('e-*.json')) and len(store.charges())==9
+            assert not (store._journal_path()/RETIREMENT).exists()
+        finally:store.close()
+
 def test_native_storage_statistics_use_pinned_directory_without_changing_it(monkeypatch):
     from custom_components.fuel_prices_atlas.storage_statistics import measure
     from types import SimpleNamespace

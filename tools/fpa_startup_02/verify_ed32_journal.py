@@ -91,6 +91,92 @@ class RuntimeJournalTests(unittest.TestCase):
     def open(self, provider, **kwargs):
         return storage.Store(self.root / provider, provider, 'account', 'connection', 1000, **kwargs)
 
+    def test_one_time_legacy_event_pass_is_bounded_retryable_and_never_creates_marker(self):
+        store=self.open('NSW',create=True)
+        body='body-'+'d'*64+'.bin';store.io.write_once(body,b'protected-synthetic')
+        for i in range(9):
+            at=NOW+timedelta(minutes=i)
+            request=store.reserve('full',at,timedelta(0));store.handoff(request,at);store.response(request,200,at)
+            store.complete([request],'full','success',at,at)
+        store.activate_checkpoint()
+        store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
+        paths=sorted(str(path.relative_to(self.root)) for path in self.root.rglob('*'))
+        before=store.legacy_event_retirement_preview()
+        self.assertEqual(paths,sorted(str(path.relative_to(self.root)) for path in self.root.rglob('*')))
+        self.assertEqual((before['remaining_slots'],before['batch_slots']),(36,32))
+        self.assertFalse(before['legacy_retirement_marker'])
+        Disk.fail_head=True
+        try:
+            with self.assertRaises(OSError):store.retire_legacy_events_once(review_token=before['review_token'])
+        finally:Disk.fail_head=False
+        self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
+        self.assertEqual(len(store.charges()),9)
+        self.assertEqual(store.legacy_event_retirement_preview()['review_token'],before['review_token'])
+        self.assertEqual(store.retire_legacy_events_once(review_token=before['review_token'])['processed_slots'],32)
+        self.assertEqual(len(store.charges()),9)
+        self.assertFalse((store._journal_path()/journal.RETIREMENT).exists())
+        with self.assertRaisesRegex(ValueError,'routine_legacy_once_review_changed'):
+            store.retire_legacy_events_once(review_token=before['review_token'])
+        store.close();store=self.open('NSW')
+        store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
+        review=store.legacy_event_retirement_preview()
+        self.assertEqual((review['remaining_slots'],review['batch_slots']),(4,4))
+        self.assertEqual(store.retire_legacy_events_once(review_token=review['review_token'])['processed_slots'],4)
+        self.assertFalse(list(store.path.rglob('e-*.json')))
+        self.assertEqual(len(store.charges()),9)
+        self.assertEqual(store.io.read(body),b'protected-synthetic')
+        self.assertIsNone(store.legacy_event_retirement_preview()['review_token'])
+        self.assertFalse((store._journal_path()/journal.RETIREMENT).exists())
+        store.authorise_retirement()
+        with self.assertRaisesRegex(ValueError,'routine_legacy_once_broad_marker_present'):
+            store.legacy_event_retirement_preview()
+
+    def test_one_time_legacy_event_pass_refuses_pending_and_changed_head(self):
+        store=self.open('NSW',create=True)
+        request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
+        store.complete([request],'full','success',NOW,NOW);store.activate_checkpoint()
+        token=store.legacy_event_retirement_preview()['review_token']
+        store.reserve('full',NOW+timedelta(minutes=1),timedelta(0))
+        with self.assertRaisesRegex(ValueError,'routine_legacy_once_held'):
+            store.retire_legacy_events_once(review_token=token)
+        self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
+        self.assertEqual(len(store.charges()),2)
+
+    def test_one_time_legacy_event_review_rejects_stale_head_and_invalid_token(self):
+        store=self.open('NSW',create=True)
+        request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
+        store.complete([request],'full','success',NOW,NOW);store.activate_checkpoint()
+        review=store.legacy_event_retirement_preview()
+        with self.assertRaisesRegex(ValueError,'routine_legacy_once_review_invalid'):
+            store.retire_legacy_events_once(review_token='invalid')
+        store._append('resume',NOW+timedelta(minutes=1))
+        with self.assertRaisesRegex(ValueError,'routine_legacy_once_review_changed'):
+            store.retire_legacy_events_once(review_token=review['review_token'])
+        self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
+        self.assertEqual(len(store.charges()),1)
+        self.assertFalse((store._journal_path()/journal.RETIREMENT).exists())
+
+    def test_one_time_legacy_events_require_committed_activation(self):
+        store=self.open('NSW',create=True)
+        with self.assertRaisesRegex(ValueError,'routine_legacy_once_inactive'):
+            store.legacy_event_retirement_preview()
+        store.activate_checkpoint()
+        active=store._journal_path()/journal.ACTIVE;raw=active.read_bytes();active.unlink()
+        with self.assertRaisesRegex(ValueError,'routine_legacy_once_inactive'):
+            store.legacy_event_retirement_preview()
+        active.write_bytes(raw)
+
+    def test_one_time_legacy_event_batch_stops_at_day_boundary(self):
+        store=self.open('NSW',create=True)
+        for at in (NOW,NOW+timedelta(days=1)):
+            request=store.reserve('full',at,timedelta(0));store.handoff(request,at);store.response(request,200,at)
+            store.complete([request],'full','success',at,at)
+        store.activate_checkpoint();store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
+        review=store.legacy_event_retirement_preview()
+        self.assertEqual((review['remaining_slots'],review['batch_slots']),(8,4))
+        self.assertEqual(store.retire_legacy_events_once(review_token=review['review_token'])['processed_slots'],4)
+        self.assertEqual(store.legacy_event_retirement_preview()['remaining_slots'],4)
+
     def test_legacy_root_validation_preserves_strict_sorted_unique_hex(self):
         store=self.open('NSW',create=True)
         try:

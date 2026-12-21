@@ -147,7 +147,9 @@ class Issues:
 
     def _cancel_reminder(self,key):
         scheduled=self.reminder_timers.pop(key,None)
-        if scheduled is not None:scheduled[1]()
+        if scheduled is not None:
+            try:scheduled[1]()
+            except Exception:_LOGGER.warning('FPA issue reminder could not be cancelled')
 
     def _schedule_reminder(self,key):
         self._cancel_reminder(key)

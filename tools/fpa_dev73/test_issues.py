@@ -173,6 +173,30 @@ async def test_reminder_scheduler_failure_keeps_issue_and_saved_decision(instanc
     await manager.update('QLD',fault)
     assert key in manager.active and len(created)==1
 
+async def test_failed_reminder_cancellation_cannot_publish_stale_notification(instance,monkeypatch,caplog):
+    from datetime import UTC,datetime,timedelta
+    from homeassistant.helpers import event
+    class Clock(datetime):
+        current=datetime(2026,12,18,tzinfo=UTC)
+        @classmethod
+        def now(cls,tz=None):return cls.current
+    monkeypatch.setattr(issues,'datetime',Clock);callbacks=[]
+    def track(hass,callback,deadline):
+        callbacks.append(callback)
+        def fail():raise RuntimeError('synthetic cancellation failure')
+        return fail
+    monkeypatch.setattr(event,'async_track_point_in_utc_time',track)
+    hass,_=instance;created=[]
+    monkeypatch.setattr(pn,'async_create',lambda *a,**k:created.append(k['notification_id']))
+    monkeypatch.setattr(pn,'async_dismiss',lambda *a,**k:None)
+    manager=issues.Issues(hass);key='QLD:credential_review_required'
+    await manager.update('QLD',{'fetch_status':'invalid_auth'})
+    await manager.action({'id':key,'action':'remind'});old=callbacks[-1]
+    await manager.action({'id':key,'action':'dismiss'})
+    Clock.current+=timedelta(hours=1);await old(Clock.current)
+    assert len(created)==1 and manager.public()['issues'][0]['dismissed']
+    assert 'could not be cancelled' in caplog.text
+
 async def test_home_assistant_timer_delivers_explicit_reminder(instance,monkeypatch):
     import asyncio
     from datetime import UTC,datetime,timedelta

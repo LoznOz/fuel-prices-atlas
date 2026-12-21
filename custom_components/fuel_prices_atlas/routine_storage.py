@@ -222,6 +222,63 @@ class Store:
         try:return journal.retirement_enabled(),journal.body_retirement_enabled()
         finally:journal.close()
 
+    def _legacy_event_review(self,journal):
+        """Build one bounded review while the provider writer lock is held."""
+        if not journal.has_record(ACTIVE) or decode(journal.io.read(ACTIVE))!=self._fence():
+            raise StorageError('routine_legacy_once_inactive')
+        if journal.retirement_enabled():
+            raise StorageError('routine_legacy_once_broad_marker_present')
+        recurring=journal.body_retirement_enabled()
+        anchor,projection,tail,_,head=journal.load()
+        state=self._state(tail,base=self._restore_projection(anchor,projection))
+        if state['pending'] or state['hold']:
+            raise StorageError('routine_legacy_once_held')
+        ranges=state.get('legacy_retirement')
+        if type(ranges) is not dict or any(type(day) is not str for day in ranges):
+            raise StorageError('routine_legacy_once_classification_missing')
+        previous=0;remaining=0
+        for day,bounds in sorted(ranges.items()):
+            if (type(day) is not str or re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}',day) is None
+                    or type(bounds) is not list or len(bounds)!=2
+                    or any(type(value) is not int for value in bounds)
+                    or not previous<bounds[0]<=bounds[1]<=head['tip']):
+                raise StorageError('routine_legacy_once_classification_invalid')
+            previous=bounds[1];remaining+=bounds[1]-bounds[0]+1
+        token=digest(encode(dict(schema='fpa.routine.legacy-event-review.v1',
+            origin=journal.binding,head=head,ranges=ranges,recurring_body_marker=recurring))) if remaining else None
+        first_range=ranges[min(ranges)] if remaining else None
+        batch=min(LEGACY_EVENT_BATCH_LIMIT,first_range[1]-first_range[0]+1) if first_range else 0
+        return state,head,dict(provider=self.provider,category='legacy_journal_events',
+            remaining_slots=remaining,batch_slots=batch,
+            legacy_retirement_marker=False,recurring_body_marker=recurring,review_token=token)
+
+    def legacy_event_retirement_preview(self):
+        """Read-only review; slots can include files already absent after a crash."""
+        with self.io.locked():
+            journal=self._open_journal()
+            if journal is None:raise StorageError('routine_legacy_once_inactive')
+            try:return self._legacy_event_review(journal)[2]
+            finally:journal.close()
+
+    def retire_legacy_events_once(self,*,review_token):
+        """Execute one freshly reviewed event batch, without a durable grant."""
+        if type(review_token) is not str or re.fullmatch(r'[0-9a-f]{64}',review_token) is None:
+            raise StorageError('routine_legacy_once_review_invalid')
+        with self.io.locked():
+            journal=self._open_journal()
+            if journal is None:raise StorageError('routine_legacy_once_inactive')
+            try:
+                state,head,review=self._legacy_event_review(journal)
+                if review['review_token']!=review_token or not review['batch_slots']:
+                    raise StorageError('routine_legacy_once_review_changed')
+                state,changed=self._retire_legacy_events(state)
+                if not changed:raise StorageError('routine_legacy_once_review_changed')
+                journal.checkpoint(CheckpointAnchor(head['tip'],head['digest']),
+                                   self._checkpoint_projection(state),previous=head)
+                return {'provider':self.provider,'category':'legacy_journal_events',
+                        'processed_slots':review['batch_slots']}
+            finally:journal.close()
+
     def _migration_review_token(self,sequence,tip,bodies):
         return digest(encode(dict(schema='fpa.routine.migration-review.v1',
                                   origin=digest(encode(self.origin)),sequence=sequence,tip=tip,
