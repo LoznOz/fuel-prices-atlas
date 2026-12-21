@@ -429,13 +429,12 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     await page.goto(origin+'/fuel-prices-atlas');
     const panel=page.locator('fuel-prices-atlas');
     await panel.waitFor();
-    // HA can retain its phone navigation drawer across a direct route change.
-    // Dismiss the modal backdrop as a user would before using the panel; do not
-    // force clicks through it. Desktop's expanded non-modal sidebar stays open.
-    const drawer=page.locator('home-assistant-main[modal][expanded]');
-    if(await drawer.count()){
+    // The shell's expanded attribute means docked preference, not drawer
+    // visibility. If the actual modal drawer is open, dismiss its backdrop.
+    const shell=page.locator('home-assistant-main');
+    if(await shell.evaluate(node=>node.shadowRoot?.querySelector('ha-drawer')?.open===true&&node.hasAttribute('modal'))){
      await page.mouse.click(width-8,height-8);
-     await waitFor(async()=>!await drawer.count(),'HA phone navigation drawer closed');
+     await waitFor(()=>shell.evaluate(node=>node.shadowRoot?.querySelector('ha-drawer')?.open!==true),'HA phone navigation drawer closed');
     }
     await panel.locator('a[href="#fpa-stats"]').click();
     await waitFor(()=>panel.evaluate(element=>element.monitorData?.favourites?.some(item=>item.name==='Synthetic station')
@@ -455,8 +454,14 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
      while((top=root.elementFromPoint(x,y))){hit.push({tag:top.tagName.toLowerCase(),modal:top.hasAttribute('modal'),expanded:top.hasAttribute('expanded')});if(!top.shadowRoot)break;root=top.shadowRoot;}
      return {viewport:[innerWidth,innerHeight],target:[r.left,r.top,r.width,r.height],hit};
     });
-    console.log('Synthetic HA shell hit test',JSON.stringify({device,...hit}));
-    await monitorSummary.click();
+    const drawerOpen=await shell.evaluate(node=>node.shadowRoot?.querySelector('ha-drawer')?.open===true);
+    console.log('Synthetic HA shell hit test',JSON.stringify({device,drawerOpen,...hit}));
+    // Real pointer input and the resulting open state witness actual behaviour;
+    // this also distinguishes a Chromium shadow hit-test mismatch from an
+    // overlay that genuinely blocks the user.
+    const box=await monitorSummary.boundingBox();assert(box);
+    await page.mouse.click(box.x+box.width-20,box.y+box.height/2);
+    await waitFor(()=>monitorSummary.evaluate(node=>node.parentElement?.open===true),'area monitor category opened by pointer');
     await panel.getByRole('button',{name:'Edit monitor Home',exact:true}).click();
     const editor=panel.locator('dialog[open]');
     await editor.getByLabel('Radius (km)').fill('37');
@@ -563,6 +568,11 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
    const entries=await waitFor(async()=>{const value=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});return value.length===2&&value.every(e=>e.state==='loaded')?value:false;},'genuine saved entries loaded after native reconfiguration');
    const owner=entries.find(e=>e.title==='FPA — Fuel Search');assert(owner);const places=await readNative({type:'config_entries/subentries/list',entry_id:owner.entry_id});if(includes('saved-place'))assert(places.some(p=>p.title==='SYNTHETIC '+device+' place'));
    await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-complete.png')});fs.writeFileSync(path.join(out,'native-'+engine+'-'+device+'-steps.json'),JSON.stringify(observed,null,2));const deviceResults=results.filter(r=>r.device===device);console.log(JSON.stringify({native_ui:deviceResults.every(r=>r.outcome==='PASS')?'PASS':'INCOMPLETE',engine,device,source_commit:revision,journeys:deviceResults,entries:entries.length,saved_places:places.length}));await context.close();page=null;
+  }
+  if(includes('onboarding')){
+   const coreLog=fs.readFileSync(logPath,'utf8');
+   assert(!/Task exception was never retrieved[\s\S]{0,1500}status_inputs_changed/.test(coreLog),
+    'Status projection churn must not escape from a background sensor task');
   }
   const incomplete=results.filter(result=>result.outcome!=='PASS');
   if(incomplete.length){

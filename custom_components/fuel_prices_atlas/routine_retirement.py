@@ -1,4 +1,4 @@
-"""Read-only retirement preview for routine NSW and QLD cache generations."""
+"""Retirement planning for supported routine cache generations."""
 
 import re
 
@@ -33,7 +33,7 @@ def cache_roots(cache):
 
 def retirement_preview(provider, state, *, protected=()):
     """Return counts only. Historical station catalogues require identity review."""
-    if provider not in ('NSW','QLD'):
+    if provider not in ('NSW','QLD','NT'):
         raise ValueError('routine_retirement_provider_unsupported')
     roots = cache_roots(state['cache'])
     closed = set()

@@ -217,7 +217,7 @@ class FuelCheckDomainStatus(SensorEntity):
     def __init__(self,hass,selector):
         self._host=hass;self.selector=selector
         self._details={};self._source_available=False;self._profile_enabled=False
-        self._refresh_task=None;self._removed=False
+        self._refresh_task=None;self._refresh_pending=False;self._removed=False
         self._attr_name='FPA '+selector+' status'
         self._attr_suggested_object_id='fpa_'+selector.lower()+'_status'
         self._attr_unique_id='fpa-fuelcheck-family:'+selector+':cache:v1'
@@ -228,17 +228,29 @@ class FuelCheckDomainStatus(SensorEntity):
         from homeassistant.core import callback
         @callback
         def update(*args):
-            if self._removed or self._refresh_task is not None and not self._refresh_task.done():return
+            if self._removed:return
+            if self._refresh_task is not None and not self._refresh_task.done():
+                self._refresh_pending=True
+                return
             self._refresh_task=self._host.async_create_task(self._async_refresh())
+            def finished(task):
+                if self._refresh_task is not task:return
+                self._refresh_task=None
+                if self._removed:return
+                if self._refresh_pending:
+                    self._refresh_pending=False
+                    update()
+            self._refresh_task.add_done_callback(finished)
         def remove():
             self._removed=True
             if self._refresh_task is not None:self._refresh_task.cancel()
         self.async_on_remove(remove)
         # Entity properties are read synchronously by HA. Precompute their
         # shared domain projection outside the event loop, including at setup.
-        await self._async_refresh()
+        initial=await self._async_refresh()
         self.async_on_remove(async_dispatcher_connect(self.hass,'fpa_fuelcheck_family_updated',update))
         self.async_on_remove(async_track_time_interval(self.hass,update,timedelta(minutes=1)))
+        if initial is False:update()
     async def _async_refresh(self):
         from datetime import UTC,datetime
         from .fuelcheck_consumer import DATA
@@ -248,7 +260,13 @@ class FuelCheckDomainStatus(SensorEntity):
         from .monitoring import KEY
         owner=self._host.data.get(KEY)
         viewer=getattr(owner,'owner_id',None)
-        domains=await async_status(self._host,cache,viewer,include_counts=True) if cache is not None else {}
+        try:
+            domains=await async_status(self._host,cache,viewer,include_counts=True) if cache is not None else {}
+        except ValueError as error:
+            if str(error)!='status_inputs_changed':raise
+            # A newer source event or the normal timer will request another
+            # projection. Never publish a mixed revision or erase the last good one.
+            return False
         if self._removed:return
         if self._host.data.get(DATA) is not cache:return
         if cache is not None and signature(cache)!=revision:return
