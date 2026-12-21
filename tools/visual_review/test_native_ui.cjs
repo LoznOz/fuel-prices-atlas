@@ -59,6 +59,7 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
  assert(['desktop','phone'].includes(deviceOnly));
  const selected=selection(journey);
  const includes=name=>selected.includes(name);
+ const noScreenshots=!!process.env.FPA_NO_SCREENSHOTS||(process.env.GITHUB_ACTIONS==='true'&&journey==='onboarding');
  assert(['chromium','webkit','firefox'].includes(engine),'Supported isolated browser engine required');
  assert(out,'Native UI evidence destination required');fs.mkdirSync(out,{recursive:true});
  assert(process.env.FPA_UI_TEMP,'FPA_UI_TEMP must identify an owned disposable parent outside Git');
@@ -441,6 +442,14 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
      && element.monitorData?.monitors?.some(item=>item.id==='home-default' && item.radius===36)
      && element.monitorData?.statistics?.jurisdiction==='QLD' && element.monitorData.statistics.sensors===true),
      'dedicated interface reads native monitor changes');
+    stage=device+' native FPA storage summary';
+    const storage=panel.locator('#stats details.stats-section').filter({hasText:'FPA storage'});
+    await storage.locator('summary').first().click();
+    await storage.getByRole('button',{name:'Measure storage'}).click();
+    await storage.getByText(/^(Complete scan of known FPA storage locations|Partial measurement, not a total):/).waitFor();
+    await storage.getByText(/^Measurement finished /).waitFor();
+    assert.match(await storage.innerText(),/Recorder, backups/);
+    results.push({device,journey:'native FPA storage measurement and exclusions',outcome:'PASS'});
     await panel.locator('.header-back').click();
     await panel.locator('a[href="#fpa-settings"]').click();
     await panel.locator('.location-management > summary').click();
@@ -552,11 +561,11 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     results.push({device,journey:'provider pause persists across reload and Core restart and can resume',outcome:'PASS'});
    }
    if(includes('saved-place')){
-    stage=device+' saved map place';row=await entryRow('FPA — Fuel Search');await row.getByRole('button',{name:'Menu',exact:true}).click();await row.locator('ha-dropdown-item[value="subentry_saved_location"]').click();await step('user');await dialog().getByText('Choose a point and radius on the map',{exact:true}).click();await step('map');await nativeInput('name').fill('SYNTHETIC '+device+' place');const map=dialog().getByRole('region',{name:'Map',exact:true});const point=dialog().locator('ha-selector-location input[type=number]');const previousPoint=await point.evaluateAll(nodes=>nodes.map(n=>n.value));await map.click({position:{x:120,y:100}});await waitFor(async()=>JSON.stringify(await point.evaluateAll(nodes=>nodes.map(n=>n.value)))!==JSON.stringify(previousPoint),'native map click updated selected point');await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-location.png')});await submit();await waitFor(()=>last?.type==='create_entry','actual saved place');await finish();results.push({device,journey:'native map selector and saved place',outcome:'PASS'});
+    stage=device+' saved map place';row=await entryRow('FPA — Fuel Search');await row.getByRole('button',{name:'Menu',exact:true}).click();await row.locator('ha-dropdown-item[value="subentry_saved_location"]').click();await step('user');await dialog().getByText('Choose a point and radius on the map',{exact:true}).click();await step('map');await nativeInput('name').fill('SYNTHETIC '+device+' place');const map=dialog().getByRole('region',{name:'Map',exact:true});const point=dialog().locator('ha-selector-location input[type=number]');const previousPoint=await point.evaluateAll(nodes=>nodes.map(n=>n.value));await map.click({position:{x:120,y:100}});await waitFor(async()=>JSON.stringify(await point.evaluateAll(nodes=>nodes.map(n=>n.value)))!==JSON.stringify(previousPoint),'native map click updated selected point');if(!noScreenshots)await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-location.png')});await submit();await waitFor(()=>last?.type==='create_entry','actual saved place');await finish();results.push({device,journey:'native map selector and saved place',outcome:'PASS'});
    }
    if(includes('cancellation')){
     const savedBeforeCancel=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});
-    stage=device+' cancellation and reopening';await add();await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-cancel.png')});await cancel();await add();await step('consumer_country');await cancel();
+    stage=device+' cancellation and reopening';await add();if(!noScreenshots)await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-cancel.png')});await cancel();await add();await step('consumer_country');await cancel();
     // Real browser navigation is an additional exit route, with no synthetic
     // flow response or replacement of Core's saved-state APIs.
     await page.goto(origin+'/config/integrations/integration/fuel_prices_atlas');await page.goto(origin+'/config/integrations/dashboard');await page.goBack();await page.locator('ha-config-entry-row').first().waitFor();
@@ -567,7 +576,7 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
    }
    const entries=await waitFor(async()=>{const value=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});return value.length===2&&value.every(e=>e.state==='loaded')?value:false;},'genuine saved entries loaded after native reconfiguration');
    const owner=entries.find(e=>e.title==='FPA — Fuel Search');assert(owner);const places=await readNative({type:'config_entries/subentries/list',entry_id:owner.entry_id});if(includes('saved-place'))assert(places.some(p=>p.title==='SYNTHETIC '+device+' place'));
-   await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-complete.png')});fs.writeFileSync(path.join(out,'native-'+engine+'-'+device+'-steps.json'),JSON.stringify(observed,null,2));const deviceResults=results.filter(r=>r.device===device);console.log(JSON.stringify({native_ui:deviceResults.every(r=>r.outcome==='PASS')?'PASS':'INCOMPLETE',engine,device,source_commit:revision,journeys:deviceResults,entries:entries.length,saved_places:places.length}));await context.close();page=null;
+   if(!noScreenshots)await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-complete.png')});fs.writeFileSync(path.join(out,'native-'+engine+'-'+device+'-steps.json'),JSON.stringify(observed,null,2));const deviceResults=results.filter(r=>r.device===device);console.log(JSON.stringify({native_ui:deviceResults.every(r=>r.outcome==='PASS')?'PASS':'INCOMPLETE',engine,device,source_commit:revision,journeys:deviceResults,entries:entries.length,saved_places:places.length}));await context.close();page=null;
   }
   if(includes('onboarding')){
    const coreLog=fs.readFileSync(logPath,'utf8');
@@ -580,7 +589,7 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
    throw Error(incomplete.map(result=>result.journey+': '+result.reason).join('; '));
   }
   return results;
- }catch(error){let aria='<page unavailable>',location=null,controls=[];if(page){await page.screenshot({path:path.join(out,'native-'+engine+'-failure.png')}).catch(()=>{});aria=safeText(await page.locator('body').ariaSnapshot().catch(()=>'<unavailable>')).split('\n').filter(line=>!/password|subscriber.token|client.secret|access.token/i.test(line)).join('\n').slice(0,5000);controls=await page.locator('input').evaluateAll(nodes=>nodes.slice(0,30).map(n=>({name:n.name.slice(0,80),type:n.type,id:n.id.slice(0,80),required:n.required}))).catch(()=>[]);const url=new URL(page.url());location=url.origin+url.pathname;fs.writeFileSync(path.join(out,'native-'+engine+'-failure.txt'),'Stage: '+stage+'\n'+aria);}const backendTail=safeText(fs.readFileSync(logPath,'utf8')).split('\n').filter(line=>!line.includes('aiohttp.access')).slice(-80).join('\n').slice(-16000);console.error(JSON.stringify({native_ui:'FAIL',engine,source_commit:revision,stage,url:location,last_flow:lastObserved,worker_exit_code:worker.exitCode,worker_exit_signal:worker.signalCode,last_transport_error:lastTransportError,controls,aria,backend_tail:backendTail}));
+ }catch(error){let aria='<page unavailable>',location=null,controls=[];if(page){if(!noScreenshots)await page.screenshot({path:path.join(out,'native-'+engine+'-failure.png')}).catch(()=>{});aria=safeText(await page.locator('body').ariaSnapshot().catch(()=>'<unavailable>')).split('\n').filter(line=>!/password|subscriber.token|client.secret|access.token/i.test(line)).join('\n').slice(0,5000);controls=await page.locator('input').evaluateAll(nodes=>nodes.slice(0,30).map(n=>({name:n.name.slice(0,80),type:n.type,id:n.id.slice(0,80),required:n.required}))).catch(()=>[]);const url=new URL(page.url());location=url.origin+url.pathname;fs.writeFileSync(path.join(out,'native-'+engine+'-failure.txt'),'Stage: '+stage+'\n'+aria);}const backendTail=safeText(fs.readFileSync(logPath,'utf8')).split('\n').filter(line=>!line.includes('aiohttp.access')).slice(-80).join('\n').slice(-16000);console.error(JSON.stringify({native_ui:'FAIL',engine,source_commit:revision,stage,url:location,last_flow:lastObserved,worker_exit_code:worker.exitCode,worker_exit_signal:worker.signalCode,last_transport_error:lastTransportError,controls,aria,backend_tail:backendTail}));
   if(process.platform==='linux'&&(stage==='Core availability'||stage==='genuine frontend bootstrap'||/_acl|private.*acl/i.test(backendTail))){
    const probe=spawnSync(python,['-c',`import os,sys,json,stat
 from pathlib import Path

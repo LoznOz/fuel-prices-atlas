@@ -1,7 +1,8 @@
 """Incremental, read-only inventory of known FPA-owned HA storage locations.
 
-Directory descriptors are pinned, links and mount boundaries are not followed,
-and file contents are never read. The result is an observation, not a snapshot.
+Directory descriptors are pinned, links and other-device boundaries are not
+followed, and file contents are never read. Same-device bind mounts cannot be
+identified by device number alone. The result is not a snapshot.
 """
 from datetime import UTC, datetime
 import os
