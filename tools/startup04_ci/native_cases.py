@@ -18,6 +18,7 @@ from tools.fpa_startup_02.test_ed32_native import (
     test_native_large_protected_queue_reports_whole_pass,
     test_native_storage_statistics_use_pinned_directory_without_changing_it,
     test_native_nt_retirement_preserves_current_pending_and_legacy,
+    test_native_legacy_event_batch_comparison,
 )
 
 @pytest.fixture

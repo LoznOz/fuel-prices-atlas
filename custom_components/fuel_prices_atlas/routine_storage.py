@@ -20,6 +20,7 @@ _LOGGER = logging.getLogger(__name__)
 REPLAY_SCAN_LIMIT=256
 RETIRE_SCAN_LIMIT=64
 RETIRE_BATCH_LIMIT=32
+LEGACY_EVENT_BATCH_LIMIT=8
 
 
 def replay_may_have_caches(path):
@@ -415,7 +416,7 @@ class Store:
         first,last=ranges[day]
         if re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}',day) is None or not 0<first<=last:
             raise StorageError('routine_legacy_retirement_range_invalid')
-        end=min(first+7,last)
+        end=min(first+LEGACY_EVENT_BATCH_LIMIT-1,last)
         directory=PrivateDirectory(self.path/day)
         try:
             for sequence in range(first,end+1):

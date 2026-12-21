@@ -88,6 +88,9 @@ def export(source,destination,commit):
             if 'storage_batch_measurements' in row:
                 assert 'storage_batch_measurements' not in result
                 result['storage_batch_measurements']=storage_batches(row['storage_batch_measurements'])
+            if 'storage_legacy_event_batch_measurements' in row:
+                assert 'storage_legacy_event_batch_measurements' not in result
+                result['storage_legacy_event_batch_measurements']=storage_batches(row['storage_legacy_event_batch_measurements'])
             if 'storage_large_queue_measurement' in row:
                 assert 'storage_large_queue_measurement' not in result
                 result['storage_large_queue_measurement']=storage_large_queue(row['storage_large_queue_measurement'])

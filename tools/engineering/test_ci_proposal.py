@@ -198,6 +198,34 @@ def test_storage_batch_receipt_exports_only_validated_synthetic_numbers(tmp_path
     ET.ElementTree(suite).write(xml,encoding='utf-8')
     with pytest.raises(AssertionError):coordinator.storage_batch_facts(xml)
 
+def test_legacy_event_batch_receipt_allows_only_fixed_synthetic_measurements(tmp_path):
+    import xml.etree.ElementTree as ET
+    rows=[dict(batch=b,passes=3,unlinked=3*b,median_ms=10.0,max_ms=12.0,max_loop_delay_ms=2.0)
+          for b in (8,16,32,64)]
+    suite=ET.Element('testsuite')
+    case=ET.SubElement(suite,'testcase',name='test_native_legacy_event_batch_comparison')
+    properties=ET.SubElement(case,'properties')
+    ET.SubElement(properties,'property',name='fpa_legacy_event_batch_v1',value=json.dumps(rows))
+    xml=tmp_path/'native.xml';ET.ElementTree(suite).write(xml,encoding='utf-8')
+    coordinator=module('run_linux');assert coordinator.storage_legacy_event_batch_facts(xml)==rows
+    source=tmp_path/'raw-events';source.mkdir()
+    report={'status':'PASS','role':'atlas','python':'3.14.10','kernel':'synthetic','machine':'synthetic',
+            'network':'loopback','limitations':[],
+            'facts':[{'storage_legacy_event_batch_measurements':rows,'private':'SECRET'}]}
+    (source/'native-review.json').write_text(json.dumps(report))
+    exported=module('export_evidence').export(source,tmp_path/'safe-events','a'*40)
+    assert exported['storage_legacy_event_batch_measurements']==rows
+    assert 'SECRET' not in (tmp_path/'safe-events'/'review.json').read_text()
+    bad=[dict(row) for row in rows];bad[0]['private']='SECRET'
+    report['facts'][0]['storage_legacy_event_batch_measurements']=bad
+    (source/'native-review.json').write_text(json.dumps(report))
+    with pytest.raises(AssertionError):module('export_evidence').export(source,tmp_path/'bad-events','a'*40)
+    properties.clear();ET.ElementTree(suite).write(xml,encoding='utf-8')
+    with pytest.raises(AssertionError):coordinator.storage_legacy_event_batch_facts(xml)
+    for _ in range(2):ET.SubElement(properties,'property',name='fpa_legacy_event_batch_v1',value=json.dumps(rows))
+    ET.ElementTree(suite).write(xml,encoding='utf-8')
+    with pytest.raises(AssertionError):coordinator.storage_legacy_event_batch_facts(xml)
+
 def test_large_queue_receipt_allows_only_fixed_synthetic_measurements(tmp_path):
     import xml.etree.ElementTree as ET
     row=dict(protected_roots=245000,checkpoint_bytes=32830468,unlinked=32,elapsed_ms=123.0,

@@ -245,6 +245,58 @@ def test_native_batch_comparison_uses_real_private_locks_and_fsync(monkeypatch,r
         finally:store.close()
 
 
+def test_native_legacy_event_batch_comparison(monkeypatch,record_property):
+    """Measure whole synthetic passes, including private locks and fsync."""
+    import json,statistics,time
+    from homeassistant.core import HomeAssistant
+    from custom_components.fuel_prices_atlas.routine_runtime import Host,lock_wait
+    from custom_components.fuel_prices_atlas.fuelcheck_storage import PrivateDirectory
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-ed32-events-',dir=parent) as temporary:
+        store=routine_storage.Store(Path(temporary)/'NSW','NSW','fixture-account','fixture-connection',1000,create=True)
+        try:
+            store.activate_checkpoint();store.authorise_retirement()
+            day='2026-12-12';count=3*sum((8,16,32,64))
+            directory=PrivateDirectory(store.path/day,create=True)
+            try:
+                for index in range(1,count+1):directory.write_once('e-%09d.json'%index,b'{}')
+            finally:directory.close()
+            handle=store._open_journal()
+            try:
+                anchor,projection,tail,_,head=handle.load()
+                state=store._state(tail,base=store._restore_projection(anchor,projection))
+                state['legacy_retirement']={day:[1,count]}
+                handle.checkpoint(anchor,store._checkpoint_projection(state),previous=head)
+            finally:handle.close()
+            async def compare():
+                hass=HomeAssistant(temporary);host=Host(hass);entry=object()
+                host.stores['NSW']=store;host.owner=entry;host.running=True;host.clock=lambda:NOW
+                measurements=[];removed=0
+                try:
+                    for batch in (8,16,32,64):
+                        monkeypatch.setattr(routine_storage,'LEGACY_EVENT_BATCH_LIMIT',batch)
+                        durations=[];lags=[]
+                        for _ in range(3):
+                            host._maintenance_last={};started=time.perf_counter()
+                            async def run_pass():
+                                async with lock_wait(hass,'routine_async_lock',host.lock):
+                                    await host.drained_io(host.maintain_storage,entry)
+                            task=asyncio.create_task(run_pass())
+                            while not task.done():
+                                probe=time.perf_counter();await asyncio.sleep(.01)
+                                lags.append(max(0,(time.perf_counter()-probe-.01)*1000))
+                            await task;durations.append((time.perf_counter()-started)*1000)
+                        removed+=3*batch
+                        assert all(not (store.path/day/('e-%09d.json'%i)).exists() for i in range(1,removed+1))
+                        measurements.append(dict(batch=batch,passes=3,unlinked=3*batch,
+                            median_ms=statistics.median(durations),max_ms=max(durations),max_loop_delay_ms=max(lags,default=0)))
+                    assert (await host.drained_io(store.state))['legacy_retirement']=={}
+                    return measurements
+                finally:await hass.async_stop(force=True)
+            measurements=asyncio.run(compare())
+            record_property('fpa_legacy_event_batch_v1',json.dumps(measurements,allow_nan=False,separators=(',',':')))
+        finally:store.close()
+
+
 def test_native_large_protected_queue_reports_whole_pass(record_property):
     """Exercise a large synthetic queue; timings are observations, not limits."""
     import json, time, tracemalloc
