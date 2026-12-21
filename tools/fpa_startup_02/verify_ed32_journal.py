@@ -93,7 +93,6 @@ class RuntimeJournalTests(unittest.TestCase):
 
     def test_one_time_legacy_event_pass_is_bounded_retryable_and_never_creates_marker(self):
         store=self.open('NSW',create=True)
-        body='body-'+'d'*64+'.bin';store.io.write_once(body,b'protected-synthetic')
         for i in range(9):
             at=NOW+timedelta(minutes=i)
             request=store.reserve('full',at,timedelta(0));store.handoff(request,at);store.response(request,200,at)
@@ -124,7 +123,6 @@ class RuntimeJournalTests(unittest.TestCase):
         self.assertEqual(store.retire_legacy_events_once(review_token=review['review_token'])['processed_slots'],4)
         self.assertFalse(list(store.path.rglob('e-*.json')))
         self.assertEqual(len(store.charges()),9)
-        self.assertEqual(store.io.read(body),b'protected-synthetic')
         self.assertIsNone(store.legacy_event_retirement_preview()['review_token'])
         self.assertFalse((store._journal_path()/journal.RETIREMENT).exists())
         store.authorise_retirement()
@@ -166,6 +164,16 @@ class RuntimeJournalTests(unittest.TestCase):
             store.legacy_event_retirement_preview()
         active.write_bytes(raw)
 
+    def test_one_time_legacy_events_preserve_unclassified_body_evidence(self):
+        store=self.open('NSW',create=True)
+        body='body-'+'d'*64+'.bin';store.io.write_once(body,b'protected-synthetic')
+        request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
+        store.complete([request],'full','success',NOW,NOW);store.activate_checkpoint()
+        with self.assertRaisesRegex(ValueError,'routine_legacy_once_body_classification_required'):
+            store.legacy_event_retirement_preview()
+        self.assertEqual(store.io.read(body),b'protected-synthetic')
+        self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
+
     def test_one_time_legacy_event_batch_stops_at_day_boundary(self):
         store=self.open('NSW',create=True)
         for at in (NOW,NOW+timedelta(days=1)):
@@ -176,6 +184,25 @@ class RuntimeJournalTests(unittest.TestCase):
         self.assertEqual((review['remaining_slots'],review['batch_slots']),(8,4))
         self.assertEqual(store.retire_legacy_events_once(review_token=review['review_token'])['processed_slots'],4)
         self.assertEqual(store.legacy_event_retirement_preview()['remaining_slots'],4)
+
+    def test_one_time_legacy_event_review_rejects_invalid_or_overlapping_ranges(self):
+        store=self.open('NSW',create=True)
+        request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
+        store.complete([request],'full','success',NOW,NOW);store.activate_checkpoint()
+        invalid=[{'not-a-day':[1,4]},{'2026-12-12':[4,1]},
+                 {'2026-12-12':[1,5]},{'2026-12-12':[True,4]},
+                 {'2026-12-12':[1,3],'2026-12-13':[3,4]}]
+        for ranges in invalid:
+            with self.subTest(ranges=ranges):
+                handle=store._open_journal()
+                try:
+                    anchor,projection,tail,_,head=handle.load();self.assertFalse(tail)
+                    projection['legacy_retirement']=ranges
+                    handle.checkpoint(anchor,projection,previous=head)
+                finally:handle.close()
+                with self.assertRaisesRegex(ValueError,'routine_legacy_once_classification_invalid'):
+                    store.legacy_event_retirement_preview()
+        self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
 
     def test_legacy_root_validation_preserves_strict_sorted_unique_hex(self):
         store=self.open('NSW',create=True)

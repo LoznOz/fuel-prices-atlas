@@ -435,6 +435,16 @@ def test_native_one_time_legacy_events_preserve_accounting_on_head_failure(monke
             assert not list(store.path.rglob('e-*.json')) and len(store.charges())==9
             assert not (store._journal_path()/RETIREMENT).exists()
         finally:store.close()
+        blocked=routine_storage.Store(Path(temporary)/'QLD','QLD','fixture-account','fixture-connection',1000,create=True)
+        try:
+            name='body-'+'d'*64+'.bin';blocked.io.write_once(name,b'protected-synthetic')
+            request=blocked.reserve('prices',NOW,timedelta(0));blocked.handoff(request,NOW);blocked.response(request,200,NOW)
+            blocked.complete([request],'prices','success',NOW,NOW);blocked.activate_checkpoint()
+            with pytest.raises(ValueError,match='routine_legacy_once_body_classification_required'):
+                blocked.legacy_event_retirement_preview()
+            assert blocked.io.read(name)==b'protected-synthetic'
+            assert len(list(blocked.path.rglob('e-*.json')))==4
+        finally:blocked.close()
 
 def test_native_storage_statistics_use_pinned_directory_without_changing_it(monkeypatch):
     from custom_components.fuel_prices_atlas.storage_statistics import measure

@@ -233,6 +233,12 @@ class Store:
         state=self._state(tail,base=self._restore_projection(anchor,projection))
         if state['pending'] or state['hold']:
             raise StorageError('routine_legacy_once_held')
+        # Legacy events may be the only remaining evidence of which original
+        # bodies were prices versus other protected source material. Until a
+        # durable body-classification workflow exists, never remove those
+        # events when pre-cutover bodies were present.
+        if 'legacy_body_roots' not in state or state['legacy_body_roots']:
+            raise StorageError('routine_legacy_once_body_classification_required')
         ranges=state.get('legacy_retirement')
         if type(ranges) is not dict or any(type(day) is not str for day in ranges):
             raise StorageError('routine_legacy_once_classification_missing')
