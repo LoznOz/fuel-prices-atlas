@@ -247,6 +247,28 @@ def test_combined_retirement_receipt_is_fixed_and_private(tmp_path):
     properties.clear();ET.ElementTree(suite).write(xml,encoding='utf-8')
     with pytest.raises(AssertionError):coordinator.storage_combined_facts(xml)
 
+def test_untraced_large_queue_receipt_is_fixed_and_private(tmp_path):
+    import xml.etree.ElementTree as ET
+    row=dict(protected_roots=245000,checkpoint_bytes=32830468,unlinked=32,elapsed_ms=100.0,
+             max_loop_delay_ms=4.0,lock_wait_ms=90.0)
+    suite=ET.Element('testsuite');case=ET.SubElement(suite,'testcase',name='test_native_large_protected_queue_reports_whole_pass')
+    properties=ET.SubElement(case,'properties')
+    ET.SubElement(properties,'property',name='fpa_storage_large_queue_untraced_v1',value=json.dumps(row))
+    xml=tmp_path/'native.xml';ET.ElementTree(suite).write(xml,encoding='utf-8')
+    coordinator=module('run_linux');assert coordinator.storage_large_queue_untraced_facts(xml)==row
+    source=tmp_path/'raw-untraced';source.mkdir()
+    report={'status':'PASS','role':'atlas','python':'3.14.10','kernel':'synthetic','machine':'synthetic',
+            'network':'loopback','limitations':[],
+            'facts':[{'storage_large_queue_untraced_measurement':row,'private':'SECRET'}]}
+    (source/'native-review.json').write_text(json.dumps(report))
+    exported=module('export_evidence').export(source,tmp_path/'safe-untraced','a'*40)
+    assert exported['storage_large_queue_untraced_measurement']==row
+    assert 'SECRET' not in (tmp_path/'safe-untraced'/'review.json').read_text()
+    for bad in (dict(row,private='SECRET'),dict(row,python_peak_bytes=0),dict(row,elapsed_ms=float('nan'))):
+        with pytest.raises(AssertionError):module('export_evidence').storage_large_queue_untraced(bad)
+    properties.clear();ET.ElementTree(suite).write(xml,encoding='utf-8')
+    with pytest.raises(AssertionError):coordinator.storage_large_queue_untraced_facts(xml)
+
 def test_large_queue_receipt_allows_only_fixed_synthetic_measurements(tmp_path):
     import xml.etree.ElementTree as ET
     row=dict(protected_roots=245000,checkpoint_bytes=32830468,unlinked=32,elapsed_ms=123.0,

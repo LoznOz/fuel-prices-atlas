@@ -42,6 +42,12 @@ def storage_large_queue(value):
         assert type(value[key]) in (int,float) and math.isfinite(value[key]) and 0<=value[key]<=86400000
     return dict(value)
 
+def storage_large_queue_untraced(value):
+    assert type(value) is dict and 'python_peak_bytes' not in value
+    checked=storage_large_queue(dict(value,python_peak_bytes=0))
+    del checked['python_peak_bytes']
+    return checked
+
 def storage_sustained(value):
     """Allow only the fixed disposable sustained-backlog fixture and timings."""
     assert type(value) is dict and set(value)=={'batch','passes','unlinked','total_ms','max_ms','max_loop_delay_ms'}
@@ -106,6 +112,9 @@ def export(source,destination,commit):
             if 'storage_large_queue_measurement' in row:
                 assert 'storage_large_queue_measurement' not in result
                 result['storage_large_queue_measurement']=storage_large_queue(row['storage_large_queue_measurement'])
+            if 'storage_large_queue_untraced_measurement' in row:
+                assert 'storage_large_queue_untraced_measurement' not in result
+                result['storage_large_queue_untraced_measurement']=storage_large_queue_untraced(row['storage_large_queue_untraced_measurement'])
             if 'storage_sustained_measurement' in row:
                 assert 'storage_sustained_measurement' not in result
                 result['storage_sustained_measurement']=storage_sustained(row['storage_sustained_measurement'])

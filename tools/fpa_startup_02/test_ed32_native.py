@@ -348,7 +348,7 @@ def test_native_large_protected_queue_reports_whole_pass(record_property):
         store=routine_storage.Store(Path(temporary)/'NSW','NSW','fixture-account','fixture-connection',1000,create=True)
         try:
             store.activate_checkpoint();store.authorise_body_retirement()
-            count=routine_storage.RETIRE_BATCH_LIMIT
+            count=2*routine_storage.RETIRE_BATCH_LIMIT
             roots=[f'{i:064x}' for i in range(245000+count)]
             for root in roots[:count]:store.io.write_once('body-'+root+'.bin',b'x'*1024)
             handle=store._open_journal()
@@ -375,29 +375,34 @@ def test_native_large_protected_queue_reports_whole_pass(record_property):
                     async with lock_wait(hass,'routine_async_lock',host.lock):
                         return (time.perf_counter()-started)*1000
                 try:
-                    tracemalloc.start()
-                    started=time.perf_counter();task=asyncio.create_task(scheduled_pass());lags=[]
-                    await acquired.wait()
-                    competitor=asyncio.create_task(competing_lock_user())
-                    while not task.done():
-                        probe=time.perf_counter();await asyncio.sleep(.01)
-                        lags.append(max(0,(time.perf_counter()-probe-.01)*1000))
-                    await task
-                    elapsed=(time.perf_counter()-started)*1000
-                    lock_wait_ms=await competitor
-                    _,peak=tracemalloc.get_traced_memory()
-                    return dict(protected_roots=245000,checkpoint_bytes=checkpoint_bytes,unlinked=count,elapsed_ms=elapsed,
-                                max_loop_delay_ms=max(lags,default=0),lock_wait_ms=lock_wait_ms,
-                                python_peak_bytes=peak)
+                    results=[]
+                    for traced in (True,False):
+                        host._maintenance_last={};acquired.clear()
+                        if traced:tracemalloc.start()
+                        started=time.perf_counter();task=asyncio.create_task(scheduled_pass());lags=[]
+                        await acquired.wait()
+                        competitor=asyncio.create_task(competing_lock_user())
+                        while not task.done():
+                            probe=time.perf_counter();await asyncio.sleep(.01)
+                            lags.append(max(0,(time.perf_counter()-probe-.01)*1000))
+                        await task
+                        elapsed=(time.perf_counter()-started)*1000;lock_wait_ms=await competitor
+                        result=dict(protected_roots=245000,checkpoint_bytes=checkpoint_bytes,unlinked=32,elapsed_ms=elapsed,
+                                    max_loop_delay_ms=max(lags,default=0),lock_wait_ms=lock_wait_ms)
+                        if traced:
+                            _,peak=tracemalloc.get_traced_memory();result['python_peak_bytes']=peak;tracemalloc.stop()
+                        results.append(result)
+                    return results
                 finally:
                     tracemalloc.stop()
                     await hass.async_stop(force=True)
-            result=asyncio.run(measure())
+            result,untraced=asyncio.run(measure())
             assert all(not (store.path/('body-'+root+'.bin')).exists() for root in roots[:count])
             state=store.state()
             assert state['legacy_body_roots']==roots[count:]
             assert state['retirement']['queue']==roots[count:]
             record_property('fpa_storage_large_queue_v2',json.dumps(result,allow_nan=False,separators=(',',':')))
+            record_property('fpa_storage_large_queue_untraced_v1',json.dumps(untraced,allow_nan=False,separators=(',',':')))
         finally:store.close()
 
 

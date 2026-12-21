@@ -61,6 +61,16 @@ def storage_large_queue_facts(path):
     assert len(matches)==1
     return storage_large_queue(json.loads(matches[0]))
 
+def storage_large_queue_untraced_facts(path):
+    from tools.startup04_ci.export_evidence import storage_large_queue_untraced
+    matches=[]
+    for case in ET.parse(path).getroot().iter('testcase'):
+        if case.get('name')=='test_native_large_protected_queue_reports_whole_pass':
+            matches.extend(p.get('value') for p in case.findall('./properties/property')
+                           if p.get('name')=='fpa_storage_large_queue_untraced_v1')
+    assert len(matches)==1
+    return storage_large_queue_untraced(json.loads(matches[0]))
+
 def storage_sustained_facts(path):
     from tools.startup04_ci.export_evidence import storage_sustained
     matches=[]
@@ -189,6 +199,8 @@ def main():
                       'storage_combined_measurement':storage_combined_facts(out/'native.xml')})
         facts.append({'scope':'synthetic large protected storage queue',
                       'storage_large_queue_measurement':storage_large_queue_facts(out/'native.xml')})
+        facts.append({'scope':'synthetic large protected storage queue without allocation tracing',
+                      'storage_large_queue_untraced_measurement':storage_large_queue_untraced_facts(out/'native.xml')})
         facts.append({'scope':'synthetic sustained storage backlog',
                       'storage_sustained_measurement':storage_sustained_facts(out/'native.xml')})
         facts.append({'scope':'synthetic storage inventory workload',
