@@ -142,6 +142,43 @@ class Issues:
         self.notified={}
         self.notified_content={}
         self.cleaned=set()
+        self.reminder_timers={}
+        self.issue_current={}
+
+    def _cancel_reminder(self,key):
+        scheduled=self.reminder_timers.pop(key,None)
+        if scheduled is not None:scheduled[1]()
+
+    def _schedule_reminder(self,key):
+        self._cancel_reminder(key)
+        decision=self.decisions.get(key,{})
+        until=decision.get('until')
+        if key not in self.active or decision.get('action')!='remind' or until is None:return
+        deadline=datetime.fromisoformat(until)
+        if deadline<=datetime.now(UTC):return
+        from homeassistant.helpers.event import async_track_point_in_utc_time
+        token=object()
+        async def fire(_):
+            async with self.lock:
+                scheduled=self.reminder_timers.get(key)
+                if scheduled is None or scheduled[0] is not token:return
+                self.reminder_timers.pop(key,None)
+                current=self.issue_current.get(key)
+                try:
+                    if current is not None and not current():return
+                except Exception:
+                    _LOGGER.warning('FPA issue reminder owner could not be checked')
+                    return
+                issue=self.active.get(key)
+                decision=self.decisions.get(key,{})
+                if issue is not None and decision.get('action')=='remind' and decision.get('until')==until:
+                    try:self.notify(issue)
+                    except Exception:_LOGGER.warning('FPA issue reminder could not be displayed')
+        try:cancel=async_track_point_in_utc_time(self.hass,fire,deadline)
+        except Exception:
+            _LOGGER.warning('FPA issue reminder could not be scheduled')
+            return
+        self.reminder_timers[key]=(token,cancel)
 
     async def load(self):
         if self.loaded:return
@@ -223,6 +260,7 @@ class Issues:
             from homeassistant.components import persistent_notification
             for key in resolved:
                 self.active.pop(key,None);self.notified.pop(key,None);self.notified_content.pop(key,None)
+                self._cancel_reminder(key);self.issue_current.pop(key,None)
                 persistent_notification.async_dismiss(self.hass,'fpa_issue_'+key)
             self.cleaned.add(provider)
         if issue:
@@ -235,6 +273,8 @@ class Issues:
                 view=definition.presentation
                 issue['service']=(view.options_title or view.provider_title) if view else definition.title
             self.active[issue['id']]=issue
+            self.issue_current[issue['id']]=current
+            self._schedule_reminder(issue['id'])
             self.notify(issue)
 
     async def _recovery_outcome(self,provider,details,current):
@@ -294,9 +334,14 @@ class Issues:
             return
         reminder=self.preferences['reminder_minutes']
         last=self.notified.get(key)
+        # An explicit reminder is independent of the recurring preference.
+        # Once its deadline is reached it must notify once even when the user
+        # chose "Only new faults" or changed the recurring interval meanwhile.
+        explicit_due=(decision.get('action')=='remind' and until is not None
+                      and (last is None or last<datetime.fromisoformat(until)))
         content=issue['cause']+' '+issue['impact']+' '+issue['remedy']
         content+=' [Review FPA issues](/fuel-prices-atlas?fpa_issue='+key+')'
-        if last is not None and self.notified_content.get(key)==content and (not reminder or now<last+timedelta(minutes=reminder)):return
+        if not explicit_due and last is not None and self.notified_content.get(key)==content and (not reminder or now<last+timedelta(minutes=reminder)):return
         persistent_notification.async_create(self.hass,content,title='FPA '+issue.get('service',issue['provider'])+' — '+issue['title'],notification_id='fpa_issue_'+key)
         self.notified[key]=now
         self.notified_content[key]=content
@@ -328,6 +373,11 @@ class Issues:
             from homeassistant.components import persistent_notification
             for key in self.active:
                 persistent_notification.async_dismiss(self.hass,'fpa_issue_'+key)
+                self._schedule_reminder(key)
+                decision=self.decisions.get(key,{})
+                if (decision.get('action')=='remind' and decision.get('until') is not None
+                        and datetime.fromisoformat(decision['until'])<=datetime.now(UTC)):
+                    self.notify(self.active[key])
             return self.public()
 
 

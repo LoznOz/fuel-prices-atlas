@@ -64,6 +64,138 @@ async def test_preferences_and_reminder_are_persisted_without_resolving_fault(in
     assert restarted.decisions==manager.decisions
     with pytest.raises(ValueError):await manager.action({'preferences':{'notifications':True,'reminder_minutes':-1}})
 
+async def test_explicit_reminder_fires_when_only_new_faults_selected(instance,monkeypatch):
+    from datetime import UTC,datetime,timedelta
+    class Clock(datetime):
+        current=datetime(2026,12,18,tzinfo=UTC)
+        @classmethod
+        def now(cls,tz=None):return cls.current
+    monkeypatch.setattr(issues,'datetime',Clock)
+    hass,_=instance;created=[]
+    monkeypatch.setattr(pn,'async_create',lambda *a,**k:created.append(k['notification_id']))
+    monkeypatch.setattr(pn,'async_dismiss',lambda *a,**k:None)
+    manager=issues.Issues(hass);fault={'fetch_status':'invalid_auth'}
+    await manager.update('QLD',fault)
+    await manager.action({'id':'QLD:credential_review_required','action':'remind'})
+    Clock.current+=timedelta(minutes=59);await manager.update('QLD',fault)
+    assert len(created)==1 and len(manager.active)==1
+    Clock.current+=timedelta(minutes=1);await manager.update('QLD',fault)
+    assert len(created)==2 and len(manager.active)==1
+    await manager.update('QLD',fault)
+    assert len(created)==2
+
+@pytest.mark.parametrize('restart',[False,True])
+async def test_explicit_reminder_respects_disabled_notifications_and_survives_restart(instance,monkeypatch,restart):
+    from datetime import UTC,datetime,timedelta
+    class Clock(datetime):
+        current=datetime(2026,12,18,tzinfo=UTC)
+        @classmethod
+        def now(cls,tz=None):return cls.current
+    monkeypatch.setattr(issues,'datetime',Clock)
+    hass,_=instance;created=[]
+    monkeypatch.setattr(pn,'async_create',lambda *a,**k:created.append(k['notification_id']))
+    monkeypatch.setattr(pn,'async_dismiss',lambda *a,**k:None)
+    manager=issues.Issues(hass);fault={'fetch_status':'invalid_auth'}
+    await manager.update('QLD',fault)
+    await manager.action({'id':'QLD:credential_review_required','action':'remind'})
+    await manager.action({'preferences':{'notifications':False,'reminder_minutes':1440}})
+    if restart:manager=issues.Issues(hass)
+    Clock.current+=timedelta(hours=1);await manager.update('QLD',fault)
+    assert len(created)==1 and len(manager.active)==1
+    await manager.action({'preferences':{'notifications':True,'reminder_minutes':1440}})
+    await manager.update('QLD',fault)
+    assert len(created)==2 and len(manager.active)==1
+    await manager.update('QLD',fault)
+    assert len(created)==2
+
+async def test_reminder_timer_fires_without_a_status_update_and_cancels_when_resolved(instance,monkeypatch):
+    from datetime import UTC,datetime,timedelta
+    from homeassistant.helpers import event
+    class Clock(datetime):
+        current=datetime(2026,12,18,tzinfo=UTC)
+        @classmethod
+        def now(cls,tz=None):return cls.current
+    monkeypatch.setattr(issues,'datetime',Clock)
+    scheduled=[]
+    def track(hass,callback,deadline):
+        row={'callback':callback,'deadline':deadline,'cancelled':False};scheduled.append(row)
+        return lambda:row.update(cancelled=True)
+    monkeypatch.setattr(event,'async_track_point_in_utc_time',track)
+    hass,_=instance;created=[]
+    monkeypatch.setattr(pn,'async_create',lambda *a,**k:created.append(k['notification_id']))
+    monkeypatch.setattr(pn,'async_dismiss',lambda *a,**k:None)
+    manager=issues.Issues(hass);fault={'fetch_status':'invalid_auth'};key='QLD:credential_review_required'
+    await manager.update('QLD',fault)
+    await manager.action({'id':key,'action':'remind'})
+    first=scheduled[-1];assert first['deadline']==Clock.current+timedelta(hours=1)
+    Clock.current+=timedelta(hours=1);await first['callback'](Clock.current)
+    assert len(created)==2 and key in manager.active
+    await first['callback'](Clock.current)
+    assert len(created)==2
+    await manager.action({'id':key,'action':'remind'})
+    second=scheduled[-1]
+    await manager.update('QLD',{'cache_state':'acquired_cache'})
+    assert second['cancelled'] and key not in manager.active
+    Clock.current+=timedelta(hours=1);await second['callback'](Clock.current)
+    assert len(created)==2
+
+async def test_reminder_timer_never_publishes_for_a_stale_owner(instance,monkeypatch):
+    from datetime import UTC,datetime,timedelta
+    from homeassistant.helpers import event
+    class Clock(datetime):
+        current=datetime(2026,12,18,tzinfo=UTC)
+        @classmethod
+        def now(cls,tz=None):return cls.current
+    monkeypatch.setattr(issues,'datetime',Clock);scheduled=[]
+    monkeypatch.setattr(event,'async_track_point_in_utc_time',lambda hass,callback,deadline:(scheduled.append(callback) or (lambda:None)))
+    hass,_=instance;created=[];owner={'active':True}
+    monkeypatch.setattr(pn,'async_create',lambda *a,**k:created.append(k['notification_id']))
+    monkeypatch.setattr(pn,'async_dismiss',lambda *a,**k:None)
+    manager=issues.Issues(hass)
+    await manager.update('QLD',{'fetch_status':'invalid_auth'},current=lambda:owner['active'])
+    await manager.action({'id':'QLD:credential_review_required','action':'remind'})
+    owner['active']=False;Clock.current+=timedelta(hours=1);await scheduled[-1](Clock.current)
+    assert len(created)==1
+
+async def test_reminder_scheduler_failure_keeps_issue_and_saved_decision(instance,monkeypatch,caplog):
+    from homeassistant.helpers import event
+    hass,_=instance;created=[]
+    monkeypatch.setattr(pn,'async_create',lambda *a,**k:created.append(k['notification_id']))
+    monkeypatch.setattr(pn,'async_dismiss',lambda *a,**k:None)
+    def fail(*args):raise RuntimeError('synthetic scheduler failure')
+    monkeypatch.setattr(event,'async_track_point_in_utc_time',fail)
+    manager=issues.Issues(hass);fault={'fetch_status':'invalid_auth'};key='QLD:credential_review_required'
+    await manager.update('QLD',fault)
+    await manager.action({'id':key,'action':'remind'})
+    assert key in manager.active and manager.decisions[key]['action']=='remind'
+    assert len(created)==1 and 'could not be scheduled' in caplog.text
+    await manager.update('QLD',fault)
+    assert key in manager.active and len(created)==1
+
+async def test_home_assistant_timer_delivers_explicit_reminder(instance,monkeypatch):
+    import asyncio
+    from datetime import UTC,datetime,timedelta
+    from homeassistant.helpers import event
+    class Clock(datetime):
+        current=datetime.now(UTC)
+        @classmethod
+        def now(cls,tz=None):return cls.current
+    monkeypatch.setattr(issues,'datetime',Clock)
+    real_track=event.async_track_point_in_utc_time
+    def accelerated(hass,callback,deadline):
+        assert deadline==Clock.current+timedelta(hours=1)
+        return real_track(hass,callback,datetime.now(UTC)+timedelta(milliseconds=50))
+    monkeypatch.setattr(event,'async_track_point_in_utc_time',accelerated)
+    hass,_=instance;created=[]
+    monkeypatch.setattr(pn,'async_create',lambda *a,**k:created.append(k['notification_id']))
+    monkeypatch.setattr(pn,'async_dismiss',lambda *a,**k:None)
+    manager=issues.Issues(hass);key='QLD:credential_review_required'
+    await manager.update('QLD',{'fetch_status':'invalid_auth'})
+    await manager.action({'id':key,'action':'remind'})
+    Clock.current+=timedelta(hours=1)
+    await asyncio.sleep(.15);await hass.async_block_till_done()
+    assert len(created)==2 and key in manager.active
+
 
 async def test_unloaded_status_owner_cannot_publish_late_issue(instance,monkeypatch):
     import asyncio
