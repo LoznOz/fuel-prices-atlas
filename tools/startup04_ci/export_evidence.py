@@ -22,6 +22,15 @@ def storage_batches(value):
         result.append(dict(row))
     return result
 
+def storage_combined(value):
+    """Allow only the fixed combined synthetic fixture and timing numbers."""
+    assert type(value) is dict and set(value)=={'body_files','event_files','elapsed_ms','max_loop_delay_ms','lock_wait_ms'}
+    assert type(value['body_files']) is int and value['body_files']==32
+    assert type(value['event_files']) is int and value['event_files']==32
+    for key in ('elapsed_ms','max_loop_delay_ms','lock_wait_ms'):
+        assert type(value[key]) in (int,float) and math.isfinite(value[key]) and 0<=value[key]<=86400000
+    return dict(value)
+
 def storage_large_queue(value):
     """Export only the fixed synthetic fixture and its bounded numeric facts."""
     assert type(value) is dict and set(value)=={'protected_roots','checkpoint_bytes','unlinked','elapsed_ms','max_loop_delay_ms','lock_wait_ms','python_peak_bytes'}
@@ -91,6 +100,9 @@ def export(source,destination,commit):
             if 'storage_legacy_event_batch_measurements' in row:
                 assert 'storage_legacy_event_batch_measurements' not in result
                 result['storage_legacy_event_batch_measurements']=storage_batches(row['storage_legacy_event_batch_measurements'])
+            if 'storage_combined_measurement' in row:
+                assert 'storage_combined_measurement' not in result
+                result['storage_combined_measurement']=storage_combined(row['storage_combined_measurement'])
             if 'storage_large_queue_measurement' in row:
                 assert 'storage_large_queue_measurement' not in result
                 result['storage_large_queue_measurement']=storage_large_queue(row['storage_large_queue_measurement'])

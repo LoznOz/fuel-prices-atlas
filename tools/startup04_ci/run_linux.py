@@ -41,6 +41,16 @@ def storage_legacy_event_batch_facts(path):
     assert len(matches)==1
     return storage_batches(json.loads(matches[0]))
 
+def storage_combined_facts(path):
+    from tools.startup04_ci.export_evidence import storage_combined
+    matches=[]
+    for case in ET.parse(path).getroot().iter('testcase'):
+        if case.get('name')=='test_native_legacy_event_batch_comparison':
+            matches.extend(p.get('value') for p in case.findall('./properties/property')
+                           if p.get('name')=='fpa_storage_combined_v1')
+    assert len(matches)==1
+    return storage_combined(json.loads(matches[0]))
+
 def storage_large_queue_facts(path):
     from tools.startup04_ci.export_evidence import storage_large_queue
     matches=[]
@@ -175,6 +185,8 @@ def main():
                       'storage_batch_measurements':storage_batch_facts(out/'native.xml')})
         facts.append({'scope':'synthetic private-filesystem legacy event batches',
                       'storage_legacy_event_batch_measurements':storage_legacy_event_batch_facts(out/'native.xml')})
+        facts.append({'scope':'synthetic combined body and legacy event retirement',
+                      'storage_combined_measurement':storage_combined_facts(out/'native.xml')})
         facts.append({'scope':'synthetic large protected storage queue',
                       'storage_large_queue_measurement':storage_large_queue_facts(out/'native.xml')})
         facts.append({'scope':'synthetic sustained storage backlog',

@@ -91,6 +91,52 @@ class RuntimeJournalTests(unittest.TestCase):
     def open(self, provider, **kwargs):
         return storage.Store(self.root / provider, provider, 'account', 'connection', 1000, **kwargs)
 
+    def test_nt_recurring_retirement_keeps_legacy_and_current_cohorts_after_restart(self):
+        roots=[f'{number:064x}' for number in range(4)]
+        def cache(accepted,pending=()):
+            return {'type':'NT.Current.v1','accepted':[{'body_sha256':roots[i]} for i in accepted],
+                    'pending':[{'body_sha256':roots[i]} for i in pending]}
+        store=self.open('NT',create=True)
+        store.io.write_once('body-'+roots[0]+'.bin',b'legacy-synthetic')
+        def publish(value,at):
+            request=store.reserve('prices',at,timedelta(0))
+            store.handoff(request,at);store.response(request,200,at)
+            store._append('finish',at,requests=[request],operation='prices',outcome='success',
+                          next_due=at.isoformat(),hold=None,cache=value)
+        publish(cache([0]),NOW)
+        store.activate_checkpoint()
+        # Simulate an earlier classified NT checkpoint which lacked a queue.
+        handle=store._open_journal()
+        try:
+            anchor,projection,tail,_,head=handle.load()
+            self.assertFalse(tail);projection.pop('retirement')
+            handle.checkpoint(anchor,projection,previous=head)
+        finally:handle.close()
+        self.assertEqual(store.state()['retirement']['queue'],[])
+        store.authorise_body_retirement()
+        publish(cache([0],[1]),NOW+timedelta(minutes=1))
+        publish(cache([1],[2]),NOW+timedelta(minutes=2))
+        publish(cache([2],[3]),NOW+timedelta(minutes=3))
+        removed=[];store._remove_superseded_body=removed.append
+        Disk.fail_head=True
+        try:
+            with self.assertRaisesRegex(OSError,'injected head switch failure'):
+                store.maintain_checkpoint(NOW+timedelta(minutes=4),return_state=True)
+        finally:Disk.fail_head=False
+        self.assertEqual(removed,[roots[1]])
+        self.assertEqual(store.state()['retirement']['queue'],[roots[0],roots[1]])
+        self.assertEqual(len(store.charges()),4)
+        state=store.maintain_checkpoint(NOW+timedelta(minutes=4),return_state=True)
+        self.assertEqual(removed,[roots[1],roots[1]])
+        self.assertEqual(state['legacy_body_roots'],[roots[0]])
+        self.assertEqual(state['retirement']['queue'],[roots[0]])
+        self.assertEqual(len(store.charges()),4)
+        store.close();store=self.open('NT')
+        restored=store.state()
+        self.assertEqual(restored['retirement']['queue'],[roots[0]])
+        self.assertEqual(restored['cache'],cache([2],[3]))
+        self.assertEqual(len(store.charges()),4)
+
     def test_v2_preserves_request_and_charge_on_restart_for_every_provider(self):
         for provider in ('NSW','QLD','VIC','NT','WA'):
             with self.subTest(provider=provider):
@@ -392,8 +438,9 @@ class RuntimeJournalTests(unittest.TestCase):
             document={'body_sha256':roots[index],'operation':'stations' if index%3==0 else 'prices'}
             if provider=='NSW':return {'type':'NSW','reference':document}
             if provider=='VIC':return {'type':'VIC.Coherent.v1','accepted':[document],'pending':[]}
+            if provider=='NT':return {'type':'NT.Current.v1','accepted':[document],'pending':[]}
             return {'type':'QLD','documents':[document]}
-        for provider in ('NSW','QLD','VIC'):
+        for provider in ('NSW','QLD','VIC','NT'):
             for initial in (None,cache(provider,0)):
                 with self.subTest(provider=provider,initial=initial is not None):
                     plan={'queue':roots[:5],'protected':[roots[1]],'identity':[roots[2]],'released_identity':[roots[8]]}
@@ -571,7 +618,6 @@ class RuntimeJournalTests(unittest.TestCase):
         self.assertTrue(store.maintain_checkpoint(NOW))
         self.assertFalse(any((store.path/('body-'+value+'.bin')).exists() for value in names[:2]))
         self.assertTrue((store.path/('body-'+names[-1]+'.bin')).exists())
-        self.assertTrue(store.maintain_checkpoint(NOW))
         self.assertFalse(store.maintain_checkpoint(NOW))
         self.assertFalse(list(store.path.rglob('e-*.json')))
         self.assertEqual(store.retirement_preview()['candidate'],0)
@@ -582,7 +628,9 @@ class RuntimeJournalTests(unittest.TestCase):
         digest='d'*64
         cache=dict(type='OneGovCombined.v1',references=[],catalogues={},
                    evidence={'full':{'body_sha256':digest}})
-        for i in range(3):
+        # Keep a remainder after the current 32-event batch so the failed head
+        # switch and idempotent retry exercise more than one retirement pass.
+        for i in range(9):
             at=NOW+timedelta(minutes=i)
             request=store.reserve('full',at,timedelta(0))
             store.handoff(request,at)
@@ -594,17 +642,17 @@ class RuntimeJournalTests(unittest.TestCase):
         store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
         Disk.fail_head=True
         with self.assertRaises(OSError):
-            store.maintain_checkpoint(NOW+timedelta(minutes=4))
+            store.maintain_checkpoint(NOW+timedelta(minutes=10))
         Disk.fail_head=False
         self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
-        self.assertEqual(len(store.charges()),3)
+        self.assertEqual(len(store.charges()),9)
         store.close()
         store=self.open('NSW')
         store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
-        self.assertTrue(store.maintain_checkpoint(NOW+timedelta(minutes=4)))
+        self.assertTrue(store.maintain_checkpoint(NOW+timedelta(minutes=10)))
         self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
-        self.assertTrue(store.maintain_checkpoint(NOW+timedelta(minutes=4)))
-        self.assertEqual(len(store.charges()),3)
+        self.assertTrue(store.maintain_checkpoint(NOW+timedelta(minutes=10)))
+        self.assertEqual(len(store.charges()),9)
         self.assertEqual(store.state()['cache'],cache)
 
     def test_interrupted_cutover_stays_legacy_and_retry_captures_later_charge(self):

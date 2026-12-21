@@ -226,6 +226,27 @@ def test_legacy_event_batch_receipt_allows_only_fixed_synthetic_measurements(tmp
     ET.ElementTree(suite).write(xml,encoding='utf-8')
     with pytest.raises(AssertionError):coordinator.storage_legacy_event_batch_facts(xml)
 
+def test_combined_retirement_receipt_is_fixed_and_private(tmp_path):
+    import xml.etree.ElementTree as ET
+    row=dict(body_files=32,event_files=32,elapsed_ms=80.0,max_loop_delay_ms=2.0,lock_wait_ms=79.0)
+    suite=ET.Element('testsuite');case=ET.SubElement(suite,'testcase',name='test_native_legacy_event_batch_comparison')
+    properties=ET.SubElement(case,'properties')
+    ET.SubElement(properties,'property',name='fpa_storage_combined_v1',value=json.dumps(row))
+    xml=tmp_path/'native.xml';ET.ElementTree(suite).write(xml,encoding='utf-8')
+    coordinator=module('run_linux');assert coordinator.storage_combined_facts(xml)==row
+    source=tmp_path/'raw-combined';source.mkdir()
+    report={'status':'PASS','role':'atlas','python':'3.14.10','kernel':'synthetic','machine':'synthetic',
+            'network':'loopback','limitations':[],
+            'facts':[{'storage_combined_measurement':row,'private':'SECRET'}]}
+    (source/'native-review.json').write_text(json.dumps(report))
+    exported=module('export_evidence').export(source,tmp_path/'safe-combined','a'*40)
+    assert exported['storage_combined_measurement']==row
+    assert 'SECRET' not in (tmp_path/'safe-combined'/'review.json').read_text()
+    for bad in (dict(row,private='SECRET'),dict(row,event_files=31),dict(row,elapsed_ms=float('nan'))):
+        with pytest.raises(AssertionError):module('export_evidence').storage_combined(bad)
+    properties.clear();ET.ElementTree(suite).write(xml,encoding='utf-8')
+    with pytest.raises(AssertionError):coordinator.storage_combined_facts(xml)
+
 def test_large_queue_receipt_allows_only_fixed_synthetic_measurements(tmp_path):
     import xml.etree.ElementTree as ET
     row=dict(protected_roots=245000,checkpoint_bytes=32830468,unlinked=32,elapsed_ms=123.0,
