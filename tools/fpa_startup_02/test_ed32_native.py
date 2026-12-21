@@ -309,8 +309,9 @@ def test_native_large_protected_queue_reports_whole_pass(record_property):
         finally:store.close()
 
 
-def test_native_storage_statistics_use_pinned_directory_without_changing_it():
+def test_native_storage_statistics_use_pinned_directory_without_changing_it(monkeypatch):
     from custom_components.fuel_prices_atlas.storage_statistics import measure
+    from types import SimpleNamespace
     with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-ed32-stats-',dir=parent) as temporary:
         store=routine_storage.Store(Path(temporary)/'NSW','NSW','fixture-account','fixture-connection',1000,create=True)
         try:
@@ -323,4 +324,23 @@ def test_native_storage_statistics_use_pinned_directory_without_changing_it():
             assert first['coverage']=='complete' and first['files']==1 and first['logical_bytes']==9
             assert isinstance(first['allocated_bytes'],int) and first['allocated_bytes']>=0
             assert set(store.io.names())==before and store.io.read(name)==b'synthetic'
+        finally:store.close()
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-ed32-leaf-',dir=parent) as temporary:
+        store=routine_storage.Store(Path(temporary)/'QLD','QLD','fixture-account','fixture-connection',1000,create=True)
+        try:
+            root='a'*64;name='body-'+root+'.bin'
+            envelope=SimpleNamespace(body_sha256=root,public=lambda:{'body_sha256':root})
+            document=SimpleNamespace(body=b'synthetic',envelope=envelope)
+            monkeypatch.setattr(routine_storage.compliance,'receipt',lambda *args:{})
+            monkeypatch.setattr(store.io,'names',lambda:(_ for _ in ()).throw(AssertionError('unexpected directory scan')))
+            store._cache([document]);store._cache([document])
+            assert store.io.read(name)==b'synthetic'
+            document.body=b'changed'
+            with pytest.raises(ValueError,match='routine_original_body_conflict'):store._cache([document])
+            assert store.io.read(name)==b'synthetic'
+            other='b'*64
+            (store.path/('body-'+other+'.bin')).symlink_to(store.path/name)
+            document.envelope=SimpleNamespace(body_sha256=other,public=lambda:{'body_sha256':other})
+            with pytest.raises(ValueError):store._cache([document])
+            assert store.io.read(name)==b'synthetic'
         finally:store.close()

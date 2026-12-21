@@ -856,7 +856,12 @@ class Store:
                 compliance=compliance.receipt('QLD',self.compliance_controls,value))
         for raw,sha in docs:
             name='body-'+sha+'.bin'
-            if name in self.io.names():
+            # Production private directories can check one fixed leaf without
+            # enumerating an increasingly large provider directory. The
+            # fallback is for isolated legacy test directory adapters only.
+            exists=getattr(self.io,'exists',None)
+            present=exists(name) if exists is not None else name in self.io.names()
+            if present:
                 if self.io.read(name)!=raw:raise StorageError('routine_original_body_conflict')
             else:self.io.write_once(name,raw)
         return meta

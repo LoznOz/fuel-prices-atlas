@@ -84,7 +84,12 @@ async def async_get_config_entry_diagnostics(hass,entry):
                 operational[code]={k:v[k] for k in ('credentials_configured','credentials_validated','credential_status',
                     'acquisition_enabled','requires_review','remaining_scope','compliance_status') if k in v}
             except Exception:operational[code]={'requires_review':True,'status':'unavailable'}
-    statuses=await async_status(hass,cache) if cache is not None else {}
+    projection_status='Available' if cache is not None else 'Unavailable: no source cache is loaded.'
+    try:
+        statuses=await async_status(hass,cache) if cache is not None else {}
+    except ValueError as error:
+        if str(error)!='status_inputs_changed':raise
+        statuses={};projection_status='Temporarily unavailable while source data changes; try again shortly.'
     domains={}
     for code,policy in SOURCE_POLICIES.items():
         domain=SOURCE_DOMAINS[code];state=statuses.get(domain,{})
@@ -130,6 +135,7 @@ async def async_get_config_entry_diagnostics(hass,entry):
         'credentials':'**REDACTED**','oauth_tokens':'runtime_only','account_identity':'**REDACTED**',
         'client_search_context':'excluded','acquisition_enabled':any(v.get('enabled',False) for v in routine_status.values()) or (any(v.get('acquisition_enabled',False) for v in operational.values()) if installation else bool(host and host.authorization) or any(v.get('acquisition_enabled',False) for v in getattr(providers,'options',{}).values())),
         'operational':operational,'accounting':accounting,'independent_providers':independent,'domains':domains,
+        'source_status_projection':projection_status,
         'status_scopes':{'routine_updates':'Routine acquisition and recovery; configured does not mean a request is currently permitted.',
             'independent_providers':'Original finite-grant storage and state only; routine storage is reported separately.',
             'operational':'Connection configuration and legacy local-installation status; see field scopes and routine_updates for routine operation.'},

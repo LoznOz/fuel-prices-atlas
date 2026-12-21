@@ -460,7 +460,7 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     // this also distinguishes a Chromium shadow hit-test mismatch from an
     // overlay that genuinely blocks the user.
     const box=await monitorSummary.boundingBox();assert(box);
-    await page.mouse.click(box.x+box.width-20,box.y+box.height/2);
+    await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
     await waitFor(()=>monitorSummary.evaluate(node=>node.parentElement?.open===true),'area monitor category opened by pointer');
     await panel.getByRole('button',{name:'Edit monitor Home',exact:true}).click();
     const editor=panel.locator('dialog[open]');

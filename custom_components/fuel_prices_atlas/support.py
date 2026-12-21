@@ -386,7 +386,12 @@ async def snapshot(hass,viewer_id,*,profile=False):
     from .fuelcheck_view import installed_version
     from homeassistant.const import __version__ as ha_version
     cache=hass.data.get(DATA)
-    domains=await async_status(hass,cache,viewer_id) if cache else {}
+    projection_status='Available' if cache else 'Unavailable: no source cache is loaded.'
+    try:
+        domains=await async_status(hass,cache,viewer_id) if cache else {}
+    except ValueError as error:
+        if str(error)!='status_inputs_changed':raise
+        domains={};projection_status='Temporarily unavailable while source data changes; try again shortly.'
     routine=hass.data.get(ROUTINE)
     failures=list(dict(hass.data.get(OPTION_FAILURES,{})).values())
     coordinator=hass.data.get(MONITORS)
@@ -407,6 +412,7 @@ async def snapshot(hass,viewer_id,*,profile=False):
         timings=timings,worker_timings=hass.data.get(WORKER_TIMINGS),activity=activity,recovery=recovery,shared_process=shared,profile=elapsed,
         monitor={'identity_registry':coordinator.identity_registry.summary() if getattr(coordinator,'identity_registry',None) else None,'storage':coordinator.storage_state,'monitors':len(coordinator.config['monitors']),
                  'favourites':len(coordinator.config['favourites'])} if coordinator else {})
+    result['health_performance']['source_status_projection']=projection_status
     if hass.data.get('_fpa_issue_diagnostic_status')=='preferences_require_review':
         result['health_performance']['issue_preferences_status']='Saved issue preferences require review. Existing provider operations continue.'
     return result
