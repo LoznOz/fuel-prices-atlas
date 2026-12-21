@@ -17,6 +17,7 @@ from .routine_retirement import PublicationBatch,publication,seed_retirement,cac
 from .routine_policy import POLICIES,WINDOW,utc
 
 _LOGGER = logging.getLogger(__name__)
+_BODY_ROOT = re.compile(r'[0-9a-f]{64}')
 REPLAY_SCAN_LIMIT=256
 RETIRE_SCAN_LIMIT=64
 RETIRE_BATCH_LIMIT=32
@@ -529,7 +530,7 @@ class Store:
                 if type(roots) is not list:raise StorageError('routine_legacy_body_classification_invalid')
                 previous=None
                 for root in roots:
-                    if (type(root) is not str or re.fullmatch(r'[0-9a-f]{64}',root) is None
+                    if (type(root) is not str or _BODY_ROOT.fullmatch(root) is None
                             or previous is not None and root<=previous):
                         raise StorageError('routine_legacy_body_classification_invalid')
                     previous=root

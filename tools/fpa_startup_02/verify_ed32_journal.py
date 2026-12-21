@@ -91,6 +91,19 @@ class RuntimeJournalTests(unittest.TestCase):
     def open(self, provider, **kwargs):
         return storage.Store(self.root / provider, provider, 'account', 'connection', 1000, **kwargs)
 
+    def test_legacy_root_validation_preserves_strict_sorted_unique_hex(self):
+        store=self.open('NSW',create=True)
+        try:
+            store.activate_checkpoint();handle=store._open_journal()
+            try:anchor,projection,_,_,_=handle.load()
+            finally:handle.close()
+            a,b='a'*64,'b'*64
+            self.assertEqual(store._restore_projection(anchor,dict(projection,legacy_body_roots=[a,b]))['legacy_body_roots'],[a,b])
+            for roots in ([a,a],[b,a],['A'*64],['g'*64],['a'*63],['a'*64+'\n'],[None],'not-a-list'):
+                with self.subTest(roots=roots),self.assertRaises(ValueError):
+                    store._restore_projection(anchor,dict(projection,legacy_body_roots=roots))
+        finally:store.close()
+
     def test_nt_recurring_retirement_keeps_legacy_and_current_cohorts_after_restart(self):
         roots=[f'{number:064x}' for number in range(4)]
         def cache(accepted,pending=()):
