@@ -484,6 +484,17 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     assert.equal(await dialog().locator('ha-selector-number input[type=number]').inputValue(),'37');
     await cancel();
     results.push({device,journey:'native and dedicated monitor, favourite and statistics consistency',outcome:'PASS'});
+    stage=device+' native update settings Help';
+    row=await entryRow('QLD — Fuel Price Reporting');last=null;
+    await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
+    await dialog().getByText('Update settings Help',{exact:true}).click();await step('routine_help');
+    await dialog().getByText('FPA request limit',{exact:true}).waitFor();
+    await dialog().getByText(/Disabling updates pauses price collection/).waitFor();
+    const further=dialog().getByRole('link',{name:'Fuel Prices Atlas — Help and documentation'});
+    assert.equal(await further.getAttribute('href'),'https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/CONFIGURATION.md');
+    assert(await dialog().locator('li').count()>=3);
+    await cancel();
+    results.push({device,journey:'native update Help and public documentation link',outcome:'PASS'});
     stage=device+' provider pause and resume';
     async function updateProvider(enabled){
      row=await entryRow('QLD — Fuel Price Reporting');last=null;
