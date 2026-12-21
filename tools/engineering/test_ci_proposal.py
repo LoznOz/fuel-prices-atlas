@@ -230,10 +230,10 @@ def test_large_queue_receipt_allows_only_fixed_synthetic_measurements(tmp_path):
 
 def test_storage_inventory_receipt_is_fixed_and_privacy_filtered(tmp_path):
     import xml.etree.ElementTree as ET
-    row=dict(files=14000,slices=56,elapsed_ms=200.0,max_slice_ms=10.0,max_loop_delay_ms=2.0,python_peak_bytes=100000)
+    row=dict(files=14000,slices=56,elapsed_ms=200.0,max_slice_ms=10.0,max_loop_delay_ms=2.0,max_io_wait_ms=8.0,python_peak_bytes=100000)
     suite=ET.Element('testsuite');case=ET.SubElement(suite,'testcase',name='test_native_storage_inventory_covers_known_roots_and_excludes_links')
     properties=ET.SubElement(case,'properties')
-    ET.SubElement(properties,'property',name='fpa_inventory_workload_v1',value=json.dumps(row))
+    ET.SubElement(properties,'property',name='fpa_inventory_workload_v2',value=json.dumps(row))
     xml=tmp_path/'native.xml';ET.ElementTree(suite).write(xml,encoding='utf-8')
     assert module('run_linux').storage_inventory_facts(xml)==row
     exporter=module('export_evidence');source=tmp_path/'raw';source.mkdir()

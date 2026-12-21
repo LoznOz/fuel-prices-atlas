@@ -46,11 +46,11 @@ def storage_sustained(value):
 
 def storage_inventory_workload(value):
     """Export only finite metrics for the fixed synthetic metadata fixture."""
-    assert type(value) is dict and set(value)=={'files','slices','elapsed_ms','max_slice_ms','max_loop_delay_ms','python_peak_bytes'}
+    assert type(value) is dict and set(value)=={'files','slices','elapsed_ms','max_slice_ms','max_loop_delay_ms','max_io_wait_ms','python_peak_bytes'}
     assert type(value['files']) is int and value['files']==14000
     assert type(value['slices']) is int and 55<=value['slices']<=14010
     assert type(value['python_peak_bytes']) is int and 0<=value['python_peak_bytes']<=16*1024**3
-    for key in ('elapsed_ms','max_slice_ms','max_loop_delay_ms'):
+    for key in ('elapsed_ms','max_slice_ms','max_loop_delay_ms','max_io_wait_ms'):
         assert type(value[key]) in (int,float) and math.isfinite(value[key]) and 0<=value[key]<=86400000
     assert value['max_slice_ms']<=value['elapsed_ms']
     return dict(value)

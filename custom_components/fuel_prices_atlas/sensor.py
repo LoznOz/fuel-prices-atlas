@@ -217,6 +217,7 @@ class FuelCheckDomainStatus(SensorEntity):
     def __init__(self,hass,selector):
         self._host=hass;self.selector=selector
         self._details={};self._source_available=False;self._profile_enabled=False;self._projection_unavailable=False
+        self._projection_viewer=None
         self._refresh_task=None;self._refresh_pending=False;self._removed=False
         self._attr_name='FPA '+selector+' status'
         self._attr_suggested_object_id='fpa_'+selector.lower()+'_status'
@@ -260,18 +261,24 @@ class FuelCheckDomainStatus(SensorEntity):
         from .monitoring import KEY
         owner=self._host.data.get(KEY)
         viewer=getattr(owner,'owner_id',None)
+        if self._source_available and self._projection_viewer!=viewer:
+            self._details={};self._source_available=False;self._projection_unavailable=True
+            if not self._removed and self.hass is not None and self.entity_id is not None:self.async_write_ha_state()
         try:
             domains=await async_status(self._host,cache,viewer,include_counts=True) if cache is not None else {}
         except ValueError as error:
             if str(error)!='status_inputs_changed':raise
+            if self._removed or self._host.data.get(DATA) is not cache:return False
+            if not self._owner_is_current(KEY,viewer):return False
             # Retain the last details, but don't present them as current while
             # the source is changing. A later event or timer requests a retry.
+            changed=not self._projection_unavailable
             self._projection_unavailable=True
-            if self.hass is not None and self.entity_id is not None:self.async_write_ha_state()
+            if changed and self.hass is not None and self.entity_id is not None:self.async_write_ha_state()
             return False
         if self._removed:return
         if self._host.data.get(DATA) is not cache:return
-        if getattr(self._host.data.get(KEY),'owner_id',None)!=viewer:return
+        if not self._owner_is_current(KEY,viewer):return False
         if cache is not None and signature(cache)!=revision:return
         profile_enabled=bool(cache is not None and cache.enabled)
         try:
@@ -287,13 +294,21 @@ class FuelCheckDomainStatus(SensorEntity):
             self._host.data['_fpa_issue_diagnostic_status']='preferences_require_review'
         if self._removed:return
         if self._host.data.get(DATA) is not cache:return
-        if getattr(self._host.data.get(KEY),'owner_id',None)!=viewer:return
+        if not self._owner_is_current(KEY,viewer):return False
         if cache is not None and signature(cache)!=revision:return
         self._source_available=cache is not None
         self._profile_enabled=profile_enabled
         self._details=domains.get(self.selector,{})
+        self._projection_viewer=viewer
         self._projection_unavailable=False
         self.async_write_ha_state()
+    def _owner_is_current(self,key,viewer):
+        if getattr(self._host.data.get(key),'owner_id',None)==viewer:return True
+        # Never retain another owner's viewer-specific projection as current.
+        self._details={};self._source_available=False;self._projection_unavailable=True
+        if self._refresh_task is not None:self._refresh_pending=True
+        if not self._removed and self.hass is not None and self.entity_id is not None:self.async_write_ha_state()
+        return False
     @property
     def native_value(self):
         if self._projection_unavailable:return 'unknown'

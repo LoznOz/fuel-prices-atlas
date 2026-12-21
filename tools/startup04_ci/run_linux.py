@@ -57,7 +57,7 @@ def storage_inventory_facts(path):
     for case in ET.parse(path).getroot().iter('testcase'):
         if case.get('name')=='test_native_storage_inventory_covers_known_roots_and_excludes_links':
             matches.extend(p.get('value') for p in case.findall('./properties/property')
-                           if p.get('name')=='fpa_inventory_workload_v1')
+                           if p.get('name')=='fpa_inventory_workload_v2')
     assert len(matches)==1
     return storage_inventory_workload(json.loads(matches[0]))
 
