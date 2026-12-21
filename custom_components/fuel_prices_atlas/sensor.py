@@ -216,7 +216,7 @@ class FuelCheckDomainStatus(SensorEntity):
     _attr_translation_key='provider_cache'
     def __init__(self,hass,selector):
         self._host=hass;self.selector=selector
-        self._details={};self._source_available=False;self._profile_enabled=False
+        self._details={};self._source_available=False;self._profile_enabled=False;self._projection_unavailable=False
         self._refresh_task=None;self._refresh_pending=False;self._removed=False
         self._attr_name='FPA '+selector+' status'
         self._attr_suggested_object_id='fpa_'+selector.lower()+'_status'
@@ -264,11 +264,14 @@ class FuelCheckDomainStatus(SensorEntity):
             domains=await async_status(self._host,cache,viewer,include_counts=True) if cache is not None else {}
         except ValueError as error:
             if str(error)!='status_inputs_changed':raise
-            # A newer source event or the normal timer will request another
-            # projection. Never publish a mixed revision or erase the last good one.
+            # Retain the last details, but don't present them as current while
+            # the source is changing. A later event or timer requests a retry.
+            self._projection_unavailable=True
+            if self.hass is not None and self.entity_id is not None:self.async_write_ha_state()
             return False
         if self._removed:return
         if self._host.data.get(DATA) is not cache:return
+        if getattr(self._host.data.get(KEY),'owner_id',None)!=viewer:return
         if cache is not None and signature(cache)!=revision:return
         profile_enabled=bool(cache is not None and cache.enabled)
         try:
@@ -277,25 +280,31 @@ class FuelCheckDomainStatus(SensorEntity):
             source=connection(self.selector)
             await manager(self._host).update(source,domains.get(source,{}),profile_enabled,
                 current=lambda:not self._removed and self._host.data.get(DATA) is cache
+                    and getattr(self._host.data.get(KEY),'owner_id',None)==viewer
                     and (cache is None or signature(cache)==revision))
         except Exception:
             # Diagnostic preferences must not interrupt provider status or prices.
             self._host.data['_fpa_issue_diagnostic_status']='preferences_require_review'
         if self._removed:return
         if self._host.data.get(DATA) is not cache:return
+        if getattr(self._host.data.get(KEY),'owner_id',None)!=viewer:return
         if cache is not None and signature(cache)!=revision:return
         self._source_available=cache is not None
         self._profile_enabled=profile_enabled
         self._details=domains.get(self.selector,{})
+        self._projection_unavailable=False
         self.async_write_ha_state()
     @property
     def native_value(self):
+        if self._projection_unavailable:return 'unknown'
         return cache_status(self._details,self._profile_enabled,self._source_available)
     @property
     def extra_state_attributes(self):
         from .operational_issues import connection
         details=self._details
         return {'source_selector':self.selector,
+            'projection_status':('temporarily_unavailable_source_changed' if self._projection_unavailable else
+                                 'available' if self._source_available else 'unavailable'),
             'source_domain':'nsw-side-including-act' if self.selector=='NSW' else 'tas-side' if self.selector=='TAS' else self.selector,
             'coverage_complete':details.get('coverage_complete',False),
             'source_timezone':details.get('source_timezone','unknown'),
@@ -328,4 +337,6 @@ class ProviderAcquiredTimestamp(FuelCheckDomainStatus):
         return utc(datetime.fromisoformat(value))
     @property
     def extra_state_attributes(self):
-        return {'provider':self.selector,'meaning':'original response acquisition; not station update or freshness guarantee'}
+        return {'provider':self.selector,'meaning':'original response acquisition; not station update or freshness guarantee',
+                'projection_status':('temporarily_unavailable_source_changed' if self._projection_unavailable else
+                                     'available' if self._source_available else 'unavailable')}
