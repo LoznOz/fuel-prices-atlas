@@ -14,6 +14,118 @@ from custom_components.fuel_prices_atlas import routine_storage
 from test_settings_backup import Request
 
 
+def test_nt_retirement_preserves_current_pending_and_held_cohorts():
+    from custom_components.fuel_prices_atlas.routine_retirement import PublicationBatch,publication,seed_retirement,retirement_preview
+    roots=[f'{number:064x}' for number in range(6)]
+    def cache(accepted,pending):
+        return {'type':'NT.Current.v1','accepted':[{'body_sha256':roots[i]} for i in accepted],
+                'pending':[{'body_sha256':roots[i]} for i in pending]}
+    previous=cache([0,1],[2]);current=cache([1,2],[3])
+    plan=seed_retirement('NT',{'cycles':[]})
+    assert plan=={'queue':[],'protected':[],'identity':[]}
+    event={'cache':current,'hold':None,'outcome':'success'}
+    updated=publication('NT',plan,previous,event)
+    assert updated['queue']==[roots[0]]
+    assert not set(updated['queue'])&{roots[1],roots[2],roots[3]}
+    batch=PublicationBatch('NT',plan);batch.apply(previous,event)
+    assert batch.result()==updated
+    preview=retirement_preview('NT',{'cache':current,'cycles':[{'cache':previous,'outcome':'success','hold':None}],
+                                    'pending':{},'hold':None})
+    assert preview=={'current':3,'candidate':1,'held':0}
+    held={'cache':cache([3],[4]),'hold':'review','outcome':'validation_failed'}
+    held_plan=publication('NT',updated,current,held)
+    assert set(held_plan['protected'])=={roots[1],roots[2],roots[3],roots[4]}
+    assert not set(held_plan['queue'])&set(held_plan['protected'])
+    batch.apply(current,held);assert batch.result()==held_plan
+    with pytest.raises(ValueError,match='routine_retirement_reference_invalid'):
+        publication('NT',plan,previous,{'cache':{'type':'NT.Current.v1',
+            'accepted':[{'body_sha256':'invalid'}],'pending':[]},'hold':None,'outcome':'success'})
+
+@pytest.mark.parametrize('provider',['NSW','QLD'])
+def test_legacy_price_classifier_excludes_active_shared_and_held_roles(provider):
+    from custom_components.fuel_prices_atlas.routine_retirement import classify_legacy_prices
+    old,shared,held,current,unknown=[f'{i:064x}' for i in range(1,6)]
+    def cache(root,other=False):
+        if provider=='QLD':
+            docs=[{'body_sha256':root,'operation':'prices'}]
+            if other:docs.append({'body_sha256':root,'operation':'stations'})
+            return {'type':'QLD','documents':docs,'compliance':{'documents':[dict(doc) for doc in docs]}}
+        return {'type':'OneGovCombined.v1','references':[{'selector':'NSW','body_sha256':root}],
+                'evidence':{'full':{'body_sha256':root}} if other else {},'catalogues':{}}
+    events=[{'kind':'finish','outcome':'success','hold':None,'cache':cache(old)},
+            {'kind':'finish','outcome':'success','hold':None,'cache':cache(shared,True)},
+            {'kind':'finish','outcome':'failure','hold':'review','cache':cache(held)},
+            {'kind':'finish','outcome':'success','hold':None,'cache':cache(current)}]
+    state={'events':events,'cache':cache(current),'pending':{},'hold':None}
+    assert classify_legacy_prices(provider,state,sorted((old,shared,held,current,unknown))) is None
+    assert classify_legacy_prices(provider,state,sorted((old,shared,held,current,unknown)),protected_sources=set()) is None
+    assert classify_legacy_prices(provider,state,sorted((old,shared,held,current,unknown)),expected_tip=4,protected_sources=set())==[old]
+    assert classify_legacy_prices(provider,state,sorted((old,shared,held,current,unknown)),expected_tip=4,protected_sources={old})==[]
+    assert classify_legacy_prices(provider,{**state,'events':events+[
+        {'kind':'finish','outcome':'failure','cache':None,
+         'processing_diagnostic':{'response_envelope':{'body_sha256':old}}}]},
+        sorted((old,shared,held,current,unknown)),expected_tip=5,protected_sources=set())==[]
+    assert classify_legacy_prices(provider,{**state,'events':events+[
+        {'kind':'resume','identity_namespace':'qld_fpps.sites.v1.'+old}]},
+        sorted((old,shared,held,current,unknown)),expected_tip=5,protected_sources=set())==[]
+    assert classify_legacy_prices(provider,{**state,'pending':{1:{}}},[old],expected_tip=4,protected_sources=set()) is None
+    assert classify_legacy_prices(provider,{**state,'hold':'review'},[old],expected_tip=4,protected_sources=set()) is None
+    assert classify_legacy_prices('VIC',state,[old],expected_tip=4,protected_sources=set()) is None
+
+def test_legacy_price_classifier_refuses_unknown_receipts_and_work_limit(monkeypatch):
+    from custom_components.fuel_prices_atlas import routine_retirement
+    from custom_components.fuel_prices_atlas.routine_sequence import EventView
+    root='a'*64
+    cache={'type':'QLD','documents':[{'body_sha256':root,'operation':'prices'}],
+           'compliance':{'documents':[{'body_sha256':root,'operation':'stations'}]}}
+    state={'events':[{'kind':'finish','outcome':'success','hold':None,'cache':cache}],
+           'cache':None,'pending':{},'hold':None}
+    assert routine_retirement.classify_legacy_prices('QLD',state,[root],expected_tip=1,protected_sources=set()) is None
+    cache['compliance']['documents'][0]['operation']='prices'
+    compacted={**state,'events':EventView(2,((2,state['events'][0]),))}
+    assert routine_retirement.classify_legacy_prices('QLD',compacted,[root],expected_tip=2,protected_sources=set()) is None
+    monkeypatch.setattr(routine_retirement,'LEGACY_CLASSIFICATION_NODE_LIMIT',1)
+    assert routine_retirement.classify_legacy_prices('QLD',state,[root],expected_tip=1,protected_sources=set()) is None
+
+
+def test_legacy_price_classifier_protects_embedded_hashes_and_bounds_text(monkeypatch):
+    from custom_components.fuel_prices_atlas import routine_retirement
+    root='a'*64
+    cache={'type':'QLD','documents':[{'body_sha256':root,'operation':'prices'}]}
+    event={'kind':'finish','outcome':'success','hold':None,'cache':cache}
+    state={'events':[event,{'kind':'resume','diagnostic':'saved body='+root.upper()+'; inspect'}],
+           'cache':None,'pending':{},'hold':None}
+    assert routine_retirement.classify_legacy_prices('QLD',state,[root],expected_tip=2,protected_sources=set())==[]
+    state['events'][1]['diagnostic']={'reference:'+root:'retained'}
+    assert routine_retirement.classify_legacy_prices('QLD',state,[root],expected_tip=2,protected_sources=set())==[]
+    state['events'][1]['diagnostic']='ambiguous='+root+'a'
+    assert routine_retirement.classify_legacy_prices('QLD',state,[root],expected_tip=2,protected_sources=set()) is None
+    state['events'][1]['diagnostic']='short explanatory text'
+    monkeypatch.setattr(routine_retirement,'LEGACY_CLASSIFICATION_TEXT_LIMIT',8)
+    assert routine_retirement.classify_legacy_prices('QLD',state,[root],expected_tip=2,protected_sources=set()) is None
+
+
+def test_routine_body_write_checks_only_its_leaf_and_preserves_conflicts(monkeypatch):
+    root='a'*64;name='body-'+root+'.bin';files={};checks=[]
+    class IO:
+        def names(self):raise AssertionError('unexpected directory enumeration')
+        def exists(self,value):checks.append(value);return value in files
+        def write_once(self,value,body):
+            assert value not in files;files[value]=body
+        def read(self,value):return files[value]
+    store=object.__new__(routine_storage.Store)
+    store.provider='QLD';store.compliance_controls={};store.io=IO()
+    envelope=NS(body_sha256=root,public=lambda:{'body_sha256':root})
+    document=NS(body=b'synthetic',envelope=envelope)
+    monkeypatch.setattr(routine_storage.compliance,'receipt',lambda *args:{})
+    store._cache([document]);store._cache([document])
+    assert checks==[name,name] and files=={name:b'synthetic'}
+    files[name]=b'different'
+    with pytest.raises(ValueError,match='routine_original_body_conflict'):
+        store._cache([document])
+    assert files[name]==b'different'
+
+
 def test_qld_identity_maintenance_bound_holds_catalogues_without_mutating_claims(monkeypatch,caplog):
     from copy import deepcopy
     from custom_components.fuel_prices_atlas import identity_registry as registry_module, station_identity as identity
@@ -172,6 +284,14 @@ def test_private_fixed_leaf_check_rejects_paths_without_enumeration(tmp_path):
 
 
 def test_vic_replay_scan_is_bounded_and_holds_when_incomplete(tmp_path,monkeypatch):
+    import os
+    class SyntheticDirectory:
+        def __init__(self,path):
+            self.fd=os.open(path,os.O_RDONLY) if os.name=='posix' else None
+            self.directory=NS(path=path,fd=self.fd,check=lambda:None)
+        def close(self):
+            if self.fd is not None:os.close(self.fd)
+    monkeypatch.setattr(routine_storage,'PrivateDirectory',SyntheticDirectory)
     monkeypatch.setattr(routine_storage,'REPLAY_SCAN_LIMIT',2)
     (tmp_path/'one').touch();(tmp_path/'two').touch()
     assert routine_storage.replay_may_have_caches(tmp_path) is False
@@ -180,6 +300,30 @@ def test_vic_replay_scan_is_bounded_and_holds_when_incomplete(tmp_path,monkeypat
     (tmp_path/'one').unlink();(tmp_path/'two').unlink();(tmp_path/'three').unlink()
     (tmp_path/'cache-000000001.json').touch()
     assert routine_storage.replay_may_have_caches(tmp_path) is True
+
+def test_vic_replay_scan_refuses_an_untrusted_private_directory(tmp_path,monkeypatch):
+    def refuse(*args,**kwargs):raise ValueError('synthetic private-directory refusal')
+    monkeypatch.setattr(routine_storage,'PrivateDirectory',refuse)
+    with pytest.raises(ValueError,match='synthetic private-directory refusal'):
+        routine_storage.replay_may_have_caches(tmp_path)
+
+def test_vic_replay_scan_does_not_accept_a_replaced_directory(tmp_path,monkeypatch):
+    import os
+    closed=[];checks=[]
+    class ReplacedDirectory:
+        def __init__(self,path):
+            self.fd=os.open(path,os.O_RDONLY) if os.name=='posix' else None
+            self.directory=NS(path=path,fd=self.fd,check=self.check)
+        def check(self):
+            checks.append(True)
+            if len(checks)==2:raise ValueError('synthetic directory replacement')
+        def close(self):
+            if self.fd is not None:os.close(self.fd)
+            closed.append(True)
+    monkeypatch.setattr(routine_storage,'PrivateDirectory',ReplacedDirectory)
+    with pytest.raises(ValueError,match='synthetic directory replacement'):
+        routine_storage.replay_may_have_caches(tmp_path)
+    assert closed==[True]
 
 
 def test_vic_replay_validates_reference_count_before_any_body_read(monkeypatch):
@@ -202,7 +346,7 @@ async def test_statistics_endpoint_requires_admin_and_rechecks_lifecycle(monkeyp
     async def drained(fn,*args):
         calls.append('measure');return fn(*args)
     host=NS(lock=asyncio.Lock(),running=True,stores={},drained_io=drained)
-    hass=NS(data={KEY:host})
+    hass=NS(data={KEY:host},config=NS(path=lambda *_:'synthetic'))
     body={'operation':'storage_statistics'}
     with pytest.raises(web.HTTPForbidden):await RequestSafety().post(Request(hass,body,admin=False))
     assert calls==[]
@@ -219,7 +363,7 @@ async def test_stats_shows_only_same_store_last_marker_review():
     async def drained(fn,*args):return fn(*args)
     store=NS(checkpoint_activation_preview=lambda:{'legacy_retirement_marker':True,'recurring_body_marker':False})
     host=NS(lock=asyncio.Lock(),running=True,stores={'NSW':store},drained_io=drained)
-    hass=NS(data={KEY:host})
+    hass=NS(data={KEY:host},config=NS(path=lambda *_:'synthetic'))
     await RequestSafety().post(Request(hass,{'operation':'storage_preview','provider':'NSW'}))
     body={'operation':'storage_statistics'}
     row=json.loads((await RequestSafety().post(Request(hass,body))).text)['storage_statistics']['providers'][0]
@@ -252,6 +396,33 @@ async def test_cancelled_measurement_drains_before_releasing_host_lock(monkeypat
     release.set()
     with pytest.raises(asyncio.CancelledError):await task
     assert not host.lock.locked()
+
+
+@pytest.mark.asyncio
+async def test_cancelled_incremental_inventory_drains_and_closes(monkeypatch):
+    import threading
+    from types import MethodType
+    from custom_components.fuel_prices_atlas import routine_runtime, storage_inventory
+    entered=threading.Event();release=threading.Event();closed=[]
+    class Scanner:
+        def __init__(self,path):pass
+        def step(self):
+            entered.set();assert release.wait(5)
+            return False
+        def close(self):closed.append(True)
+    monkeypatch.setattr(storage_inventory,'Inventory',Scanner)
+    async def io(fn,*args):return await asyncio.to_thread(fn,*args)
+    host=NS(lock=asyncio.Lock(),running=True,stores={},io=io)
+    host.drained_io=MethodType(routine_runtime.Host.drained_io,host)
+    hass=NS(data={KEY:host},config=NS(path=lambda *_:'synthetic'))
+    task=asyncio.create_task(RequestSafety().post(Request(hass,{'operation':'storage_statistics'})))
+    assert await asyncio.to_thread(entered.wait,2)
+    assert not host.lock.locked() and host._storage_inventory_active
+    task.cancel();await asyncio.sleep(0)
+    assert not task.done() and not closed
+    release.set()
+    with pytest.raises(asyncio.CancelledError):await task
+    assert closed==[True] and not host._storage_inventory_active
 
 
 @pytest.mark.asyncio

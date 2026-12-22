@@ -3,7 +3,9 @@
 import re
 
 _ROOT=re.compile(r'[0-9a-f]{64}')
+_EMBEDDED_ROOT=re.compile(r'[0-9a-fA-F]{64,}')
 LEGACY_CLASSIFICATION_NODE_LIMIT=1_000_000
+LEGACY_CLASSIFICATION_TEXT_LIMIT=32*1024*1024
 
 def classify_legacy_prices(provider,state,legacy_roots,*,expected_tip=None,protected_sources=None):
     """Classify only proven price-only roots from the complete cutover journal.
@@ -27,12 +29,24 @@ def classify_legacy_prices(provider,state,legacy_roots,*,expected_tip=None,prote
     if (type(legacy_roots) is not list or len(legacy_roots)>LEGACY_CLASSIFICATION_NODE_LIMIT
             or any(type(root) is not str or _ROOT.fullmatch(root) is None for root in legacy_roots)):
         return None
-    prices=set();other=set();visited=0
+    prices=set();other=set();visited=0;text_seen=0
+    def protect_text(value):
+        nonlocal text_seen
+        text_seen+=len(value)
+        if text_seen>LEGACY_CLASSIFICATION_TEXT_LIMIT:raise ValueError('classification_text_limit')
+        for match in _EMBEDDED_ROOT.finditer(value):
+            # Longer unstructured hexadecimal runs are ambiguous: do not
+            # guess which overlapping root may be referenced.
+            if len(match.group())!=64:raise ValueError('classification_ambiguous_hash')
+            other.add(match.group().lower())
     try:
         for _,event in numbered_events(state):
             visited+=1
             if (type(event) is not dict or visited>LEGACY_CLASSIFICATION_NODE_LIMIT
                     or len(event)+visited>LEGACY_CLASSIFICATION_NODE_LIMIT):return None
+            for key in event:
+                if type(key) is not str:return None
+                protect_text(key)
             # Failure and recovery diagnostics can retain body references that
             # never entered a cache. Any such role wins over price-only status.
             stack=[value for key,value in event.items() if key!='cache']
@@ -41,10 +55,12 @@ def classify_legacy_prices(provider,state,legacy_roots,*,expected_tip=None,prote
                 if visited>LEGACY_CLASSIFICATION_NODE_LIMIT:return None
                 if type(value) in (dict,list,tuple):
                     if len(value)+len(stack)+visited>LEGACY_CLASSIFICATION_NODE_LIMIT:return None
+                    if type(value) is dict:
+                        for key in value:
+                            if type(key) is not str:return None
+                            protect_text(key)
                     stack.extend(value.values() if type(value) is dict else value)
-                elif type(value) is str and _ROOT.fullmatch(value):other.add(value)
-                elif type(value) is str and '.' in value and _ROOT.fullmatch(value.rsplit('.',1)[-1]):
-                    other.add(value.rsplit('.',1)[-1])
+                elif type(value) is str:protect_text(value)
             cache=event.get('cache')
             if cache is None:continue
             if type(cache) is not dict:return None
@@ -88,14 +104,17 @@ def classify_legacy_prices(provider,state,legacy_roots,*,expected_tip=None,prote
                 if visited>LEGACY_CLASSIFICATION_NODE_LIMIT:return None
                 if type(value) is dict:
                     if len(value)+len(stack)+visited>LEGACY_CLASSIFICATION_NODE_LIMIT:return None
+                    for name in value:
+                        if type(name) is not str:return None
+                        protect_text(name)
                     stack.extend((item,value,name) for name,item in value.items())
                 elif type(value) in (list,tuple):
                     if len(value)+len(stack)+visited>LEGACY_CLASSIFICATION_NODE_LIMIT:return None
                     stack.extend((item,None,None) for item in value)
-                elif type(value) is str and _ROOT.fullmatch(value):
-                    (prices if key=='body_sha256' and parent is not None and id(parent) in allowed else other).add(value)
-                elif type(value) is str and '.' in value and _ROOT.fullmatch(value.rsplit('.',1)[-1]):
-                    other.add(value.rsplit('.',1)[-1])
+                elif type(value) is str:
+                    if _ROOT.fullmatch(value) and key=='body_sha256' and parent is not None and id(parent) in allowed:
+                        prices.add(value)
+                    else:protect_text(value)
         plan=state.get('retirement') or {}
         protected=set(protected_sources)|set(plan.get('protected',()))|set(plan.get('identity',()))|set(plan.get('released_identity',()))
         protected.update(cache_roots(state.get('cache')))

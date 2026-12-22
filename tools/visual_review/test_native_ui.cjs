@@ -484,6 +484,30 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     assert.equal(await dialog().locator('ha-selector-number input[type=number]').inputValue(),'37');
     await cancel();
     results.push({device,journey:'native and dedicated monitor, favourite and statistics consistency',outcome:'PASS'});
+    stage=device+' dedicated favourite edit and persistence';
+    await page.goto(origin+'/fuel-prices-atlas');await panel.waitFor();
+    await panel.locator('a[href="#fpa-stats"]').click();
+    const favouriteBefore=await waitFor(()=>panel.evaluate(element=>{
+     const item=element.monitorData?.favourites?.find(value=>value.name==='Synthetic station');
+     return item?{id:item.id,identity:item.identity}:false;
+    }),'synthetic favourite loaded before edit');
+    await panel.locator('.header-back').click();
+    await panel.locator('a[href="#fpa-locations"]').click();
+    await panel.locator('#locations').getByRole('button',{name:'Edit Locations',exact:true}).click();
+    await panel.locator('.location-management').getByText('Favourite stations',{exact:true}).click();
+    await panel.getByRole('button',{name:'Edit favourite Synthetic station',exact:true}).click();
+    const favouriteEditor=panel.locator('dialog[open]');
+    await favouriteEditor.getByLabel('Name',{exact:true}).fill('Synthetic station renamed');
+    await favouriteEditor.getByRole('button',{name:'Save favourite'}).click();
+    await favouriteEditor.getByText('Favourite saved.',{exact:true}).waitFor();
+    await favouriteEditor.getByRole('button',{name:'Cancel',exact:true}).click();
+    await page.reload();await panel.waitFor();await panel.locator('a[href="#fpa-stats"]').click();
+    const favouriteAfter=await waitFor(()=>panel.evaluate(element=>{
+     const item=element.monitorData?.favourites?.find(value=>value.name==='Synthetic station renamed');
+     return item?{id:item.id,identity:item.identity}:false;
+    }),'renamed favourite loaded after reload');
+    assert.deepEqual(favouriteAfter,favouriteBefore,'Favourite identity must survive an actual edit and reload');
+    results.push({device,journey:'dedicated favourite edit preserves identity across reload',outcome:'PASS'});
     stage=device+' native update settings Help';
     row=await entryRow('QLD — Fuel Price Reporting');last=null;
     await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
