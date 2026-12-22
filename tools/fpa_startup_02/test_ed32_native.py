@@ -408,6 +408,8 @@ def test_native_large_protected_queue_reports_whole_pass(record_property):
 
 def test_native_one_time_legacy_events_preserve_accounting_on_head_failure(monkeypatch):
     from custom_components.fuel_prices_atlas.routine_journal import Journal,RETIREMENT
+    # Enable the incomplete path only inside this disposable POSIX fixture.
+    monkeypatch.setattr(routine_storage,'_LEGACY_EVENT_PROOF_IMPLEMENTED',True)
     with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-ed32-once-',dir=parent) as temporary:
         store=routine_storage.Store(Path(temporary)/'NSW','NSW','fixture-account','fixture-connection',1000,create=True)
         try:
@@ -418,14 +420,20 @@ def test_native_one_time_legacy_events_preserve_accounting_on_head_failure(monke
             store.activate_checkpoint()
             review=store.legacy_event_retirement_preview()
             assert (review['remaining_slots'],review['batch_slots'])==(36,32)
-            original=Journal._save_head
+            original=Journal._save_head;calls=[]
+            def fail_second(handle,record):
+                calls.append(True)
+                if len(calls)==2:raise OSError('synthetic head failure')
+                return original(handle,record)
             with monkeypatch.context() as failed:
-                failed.setattr(Journal,'_save_head',lambda *args:(_ for _ in ()).throw(OSError('synthetic head failure')))
+                failed.setattr(Journal,'_save_head',fail_second)
                 with pytest.raises(OSError,match='synthetic head failure'):
                     store.retire_legacy_events_once(review_token=review['review_token'])
             assert Journal._save_head is original
             assert len(list(store.path.rglob('e-*.json')))==4 and len(store.charges())==9
-            assert store.retire_legacy_events_once(review_token=review['review_token'])['processed_slots']==32
+            retry=store.legacy_event_retirement_preview();assert retry['retry_intent']
+            assert retry['review_token']!=review['review_token']
+            assert store.retire_legacy_events_once(review_token=retry['review_token'])['processed_slots']==32
             assert not (store._journal_path()/RETIREMENT).exists()
             store.close()
             store=routine_storage.Store(Path(temporary)/'NSW','NSW','fixture-account','fixture-connection',1000)

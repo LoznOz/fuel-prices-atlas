@@ -2,6 +2,107 @@
 
 import re
 
+_ROOT=re.compile(r'[0-9a-f]{64}')
+LEGACY_CLASSIFICATION_NODE_LIMIT=1_000_000
+
+def classify_legacy_prices(provider,state,legacy_roots,*,expected_tip=None,protected_sources=None):
+    """Classify only proven price-only roots from the complete cutover journal.
+
+    Unknown shapes, active work and the work limit fail closed. Other-role
+    hashes always win, including hashes repeated in otherwise price metadata.
+    This is classification only; it neither grants nor performs deletion.
+    """
+    if provider not in ('NSW','QLD') or state.get('pending') or state.get('hold') or protected_sources is None:
+        return None
+    if (type(protected_sources) not in (set,frozenset) or
+            len(protected_sources)>LEGACY_CLASSIFICATION_NODE_LIMIT or
+            any(type(root) is not str or _ROOT.fullmatch(root) is None for root in protected_sources)):
+        return None
+    from .routine_sequence import EventView,numbered_events
+    events=state.get('events')
+    if type(expected_tip) is not int or not 0<=expected_tip<=LEGACY_CLASSIFICATION_NODE_LIMIT:return None
+    if isinstance(events,EventView):
+        if events.tip!=expected_tip or len(events)!=expected_tip:return None
+    elif type(events) not in (list,tuple) or len(events)!=expected_tip:return None
+    if (type(legacy_roots) is not list or len(legacy_roots)>LEGACY_CLASSIFICATION_NODE_LIMIT
+            or any(type(root) is not str or _ROOT.fullmatch(root) is None for root in legacy_roots)):
+        return None
+    prices=set();other=set();visited=0
+    try:
+        for _,event in numbered_events(state):
+            visited+=1
+            if (type(event) is not dict or visited>LEGACY_CLASSIFICATION_NODE_LIMIT
+                    or len(event)+visited>LEGACY_CLASSIFICATION_NODE_LIMIT):return None
+            # Failure and recovery diagnostics can retain body references that
+            # never entered a cache. Any such role wins over price-only status.
+            stack=[value for key,value in event.items() if key!='cache']
+            while stack:
+                value=stack.pop();visited+=1
+                if visited>LEGACY_CLASSIFICATION_NODE_LIMIT:return None
+                if type(value) in (dict,list,tuple):
+                    if len(value)+len(stack)+visited>LEGACY_CLASSIFICATION_NODE_LIMIT:return None
+                    stack.extend(value.values() if type(value) is dict else value)
+                elif type(value) is str and _ROOT.fullmatch(value):other.add(value)
+                elif type(value) is str and '.' in value and _ROOT.fullmatch(value.rsplit('.',1)[-1]):
+                    other.add(value.rsplit('.',1)[-1])
+            cache=event.get('cache')
+            if cache is None:continue
+            if type(cache) is not dict:return None
+            eligible=event.get('kind')=='seed_cache' or (event.get('kind')=='finish'
+                and event.get('outcome') in ('success','partial_jurisdiction_retained') and not event.get('hold'))
+            allowed=set()
+            if provider=='QLD':
+                if cache.get('type')!='QLD' or type(cache.get('documents')) is not list:return None
+                docs=cache['documents']
+                if len(docs)>LEGACY_CLASSIFICATION_NODE_LIMIT:return None
+                for doc in docs:
+                    if type(doc) is not dict or type(doc.get('body_sha256')) is not str or _ROOT.fullmatch(doc['body_sha256']) is None:return None
+                    if eligible and doc.get('operation')=='prices':allowed.add(id(doc))
+                receipt=cache.get('compliance')
+                if receipt is not None:
+                    if type(receipt) is not dict or type(receipt.get('documents')) is not list:return None
+                    if len(receipt['documents'])>LEGACY_CLASSIFICATION_NODE_LIMIT:return None
+                    pairs={(doc.get('operation'),doc['body_sha256']) for doc in docs}
+                    for doc in receipt['documents']:
+                        if (type(doc) is not dict or type(doc.get('body_sha256')) is not str
+                                or _ROOT.fullmatch(doc['body_sha256']) is None
+                                or (doc.get('operation'),doc['body_sha256']) not in pairs):return None
+                        if eligible and doc.get('operation')=='prices':allowed.add(id(doc))
+            else:
+                kind=cache.get('type')
+                if kind=='NSW':refs=[cache.get('reference')]
+                elif kind=='OneGovCombined.v1':
+                    refs=cache.get('references')
+                    if type(refs) is not list or type(cache.get('evidence')) is not dict:return None
+                else:return None
+                if len(refs)>LEGACY_CLASSIFICATION_NODE_LIMIT:return None
+                for ref in refs:
+                    if type(ref) is not dict or type(ref.get('body_sha256')) is not str or _ROOT.fullmatch(ref['body_sha256']) is None:return None
+                    if eligible and ref.get('selector') in ('NSW','TAS'):allowed.add(id(ref))
+                reference=cache.get('reference') if kind=='OneGovCombined.v1' else None
+                if reference is not None and eligible and any(reference==ref and id(ref) in allowed for ref in refs):
+                    allowed.add(id(reference))
+            stack=[(cache,None,None)]
+            while stack:
+                value,parent,key=stack.pop();visited+=1
+                if visited>LEGACY_CLASSIFICATION_NODE_LIMIT:return None
+                if type(value) is dict:
+                    if len(value)+len(stack)+visited>LEGACY_CLASSIFICATION_NODE_LIMIT:return None
+                    stack.extend((item,value,name) for name,item in value.items())
+                elif type(value) in (list,tuple):
+                    if len(value)+len(stack)+visited>LEGACY_CLASSIFICATION_NODE_LIMIT:return None
+                    stack.extend((item,None,None) for item in value)
+                elif type(value) is str and _ROOT.fullmatch(value):
+                    (prices if key=='body_sha256' and parent is not None and id(parent) in allowed else other).add(value)
+                elif type(value) is str and '.' in value and _ROOT.fullmatch(value.rsplit('.',1)[-1]):
+                    other.add(value.rsplit('.',1)[-1])
+        plan=state.get('retirement') or {}
+        protected=set(protected_sources)|set(plan.get('protected',()))|set(plan.get('identity',()))|set(plan.get('released_identity',()))
+        protected.update(cache_roots(state.get('cache')))
+        return sorted((prices & set(legacy_roots))-other-protected)
+    except (KeyError,TypeError,ValueError):
+        return None
+
 
 def cache_roots(cache):
     """Extract body references from known cache metadata or reject its shape."""

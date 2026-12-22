@@ -7,12 +7,13 @@ from pathlib import Path
 from bisect import bisect_left
 from datetime import datetime,timedelta
 import logging
+import hashlib
 import os
 import re
 from .fuelcheck_storage import PrivateDirectory,encode,decode,digest,StorageError
 from . import provider_snapshots as sources,provider_compliance as compliance
 from .routine_sequence import CheckpointAnchor,EventView,checkpoint_bytes,numbered_events,read_checkpoint,sequence_tip
-from .routine_journal import ACTIVE,BODY_RETIREMENT,FENCE,HEAD,RETIREMENT,TAIL_LIMIT,Journal
+from .routine_journal import ACTIVE,BODY_RETIREMENT,FENCE,HEAD,RETIREMENT,TAIL_LIMIT,MAX_BYTES,Journal
 from .routine_retirement import PublicationBatch,publication,seed_retirement,cache_roots,release_identity_roots
 from .routine_policy import POLICIES,WINDOW,utc
 
@@ -22,6 +23,9 @@ REPLAY_SCAN_LIMIT=256
 RETIRE_SCAN_LIMIT=64
 RETIRE_BATCH_LIMIT=32
 LEGACY_EVENT_BATCH_LIMIT=32
+_LEGACY_EVENT_PROOF_IMPLEMENTED=False
+MAX_LEGACY_EVENT_PROOFS=20_000
+MAX_LEGACY_EVENT_BYTES=1024*1024
 
 
 def replay_may_have_caches(path):
@@ -88,8 +92,8 @@ class Store:
 
     def close(self):self.io.close()
 
-    def scan(self):
-        events=[];previous=None
+    def scan(self,*,include_proofs=False):
+        events=[];previous=None;proofs=[] if include_proofs else None
         for name in sorted(self.io.names()):
             if name in ('origin.json','.family.lock','.fpa-checkpoint.lock','preflight.json'):continue
             if re.fullmatch('body-[0-9a-f]{64}\\.bin',name):continue
@@ -108,8 +112,11 @@ class Store:
                     if event['kind'] not in ('reserve','handoff','response','finish','resume','seed_cache'):
                         raise StorageError('routine_event_invalid')
                     events.append(event);previous=digest(raw)
+                    if proofs is not None:
+                        if len(proofs)<MAX_LEGACY_EVENT_PROOFS:proofs.append(previous)
+                        else:proofs=None
             finally:day.close()
-        return events,previous
+        return (events,previous,proofs) if include_proofs else (events,previous)
 
     def _append(self,kind,at,*,verify_write=False,**fields):
         at=utc(at)
@@ -222,6 +229,38 @@ class Store:
         try:return journal.retirement_enabled(),journal.body_retirement_enabled()
         finally:journal.close()
 
+    @staticmethod
+    def _checked_legacy_event(io,name,expected,*,remove,missing_ok):
+        """Verify one bounded pinned file, optionally unlinking the same leaf."""
+        if os.name!='posix':raise StorageError('routine_legacy_once_unsupported')
+        directory=io.directory
+        if not directory.exists(name):
+            if missing_ok:return False
+            raise StorageError('routine_legacy_once_event_missing')
+        fd=directory._open_read(name)
+        try:
+            before=directory._regular(fd,name)
+            if before.st_size>MAX_LEGACY_EVENT_BYTES:
+                raise StorageError('routine_legacy_once_event_too_large')
+            checksum=hashlib.sha256();total=0
+            while True:
+                raw=os.read(fd,min(65536,MAX_LEGACY_EVENT_BYTES+1-total))
+                if not raw:break
+                total+=len(raw)
+                if total>MAX_LEGACY_EVENT_BYTES:raise StorageError('routine_legacy_once_event_too_large')
+                checksum.update(raw)
+            after=directory._regular(fd,name)
+            fields=('st_dev','st_ino','st_mode','st_uid','st_nlink','st_size','st_mtime_ns','st_ctime_ns')
+            if (any(getattr(before,key)!=getattr(after,key) for key in fields)
+                    or total!=before.st_size or checksum.hexdigest()!=expected):
+                raise StorageError('routine_legacy_once_event_changed')
+            directory.check()
+            if remove:
+                directory._regular(fd,name)
+                os.unlink(name,dir_fd=directory.fd);os.fsync(directory.fd);directory.check()
+            return True
+        finally:os.close(fd)
+
     def _legacy_event_review(self,journal):
         """Build one bounded review while the provider writer lock is held."""
         if not journal.has_record(ACTIVE) or decode(journal.io.read(ACTIVE))!=self._fence():
@@ -242,21 +281,46 @@ class Store:
         ranges=state.get('legacy_retirement')
         if type(ranges) is not dict or any(type(day) is not str for day in ranges):
             raise StorageError('routine_legacy_once_classification_missing')
+        proofs=state.get('legacy_event_proofs')
+        if (type(proofs) is not list or len(proofs)>MAX_LEGACY_EVENT_PROOFS
+                or any(type(proof) is not str or _BODY_ROOT.fullmatch(proof) is None for proof in proofs)):
+            raise StorageError('routine_legacy_once_event_proof_required')
         previous=0;remaining=0
         for day,bounds in sorted(ranges.items()):
             if (type(day) is not str or re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}',day) is None
                     or type(bounds) is not list or len(bounds)!=2
                     or any(type(value) is not int for value in bounds)
-                    or not previous<bounds[0]<=bounds[1]<=head['tip']):
+                    or not previous<bounds[0]<=bounds[1]<=min(head['tip'],len(proofs))):
                 raise StorageError('routine_legacy_once_classification_invalid')
             previous=bounds[1];remaining+=bounds[1]-bounds[0]+1
+        intent=state.get('legacy_event_intent')
+        if intent is not None:
+            if (type(intent) is not dict or set(intent)!={'schema','day','first','last'}
+                    or intent.get('schema')!='fpa.routine.legacy-event-intent.v1'
+                    or type(intent.get('day')) is not str or intent['day'] not in ranges
+                    or intent['day']!=min(ranges) or type(intent.get('first')) is not int
+                    or type(intent.get('last')) is not int or intent['first']!=ranges[intent['day']][0]
+                    or not intent['first']<=intent['last']<=ranges[intent['day']][1]
+                    or intent['last']-intent['first']+1>LEGACY_EVENT_BATCH_LIMIT):
+                raise StorageError('routine_legacy_once_intent_invalid')
         token=digest(encode(dict(schema='fpa.routine.legacy-event-review.v1',
             origin=journal.binding,head=head,ranges=ranges,recurring_body_marker=recurring))) if remaining else None
         first_range=ranges[min(ranges)] if remaining else None
-        batch=min(LEGACY_EVENT_BATCH_LIMIT,first_range[1]-first_range[0]+1) if first_range else 0
+        batch=(intent['last']-intent['first']+1 if intent is not None else
+               min(LEGACY_EVENT_BATCH_LIMIT,first_range[1]-first_range[0]+1) if first_range else 0)
+        if batch:
+            day=intent['day'] if intent is not None else min(ranges)
+            first=intent['first'] if intent is not None else first_range[0]
+            directory=PrivateDirectory(self.path/day)
+            try:
+                for sequence in range(first,first+batch):
+                    self._checked_legacy_event(directory,'e-%09d.json'%sequence,proofs[sequence-1],
+                                               remove=False,missing_ok=intent is not None)
+            finally:directory.close()
         return state,head,dict(provider=self.provider,category='legacy_journal_events',
             remaining_slots=remaining,batch_slots=batch,
-            legacy_retirement_marker=False,recurring_body_marker=recurring,review_token=token)
+            legacy_retirement_marker=False,recurring_body_marker=recurring,review_token=token,
+            retry_intent=intent is not None)
 
     def legacy_event_retirement_preview(self):
         """Read-only review; slots can include files already absent after a crash."""
@@ -270,6 +334,10 @@ class Store:
         """Execute one freshly reviewed event batch, without a durable grant."""
         if type(review_token) is not str or re.fullmatch(r'[0-9a-f]{64}',review_token) is None:
             raise StorageError('routine_legacy_once_review_invalid')
+        # Keep this prototype inoperable until exact event-content proof and a
+        # crash-consistent bounded intent have both been implemented.
+        if not _LEGACY_EVENT_PROOF_IMPLEMENTED:
+            raise StorageError('routine_legacy_once_proof_required')
         with self.io.locked():
             journal=self._open_journal()
             if journal is None:raise StorageError('routine_legacy_once_inactive')
@@ -277,12 +345,31 @@ class Store:
                 state,head,review=self._legacy_event_review(journal)
                 if review['review_token']!=review_token or not review['batch_slots']:
                     raise StorageError('routine_legacy_once_review_changed')
-                state,changed=self._retire_legacy_events(state)
-                if not changed:raise StorageError('routine_legacy_once_review_changed')
+                intent=state.get('legacy_event_intent');fresh=intent is None
+                if fresh:
+                    day=min(state['legacy_retirement']);first=state['legacy_retirement'][day][0]
+                    intent=dict(schema='fpa.routine.legacy-event-intent.v1',day=day,first=first,
+                                last=first+review['batch_slots']-1)
+                    state=dict(state,legacy_event_intent=intent)
+                    journal.checkpoint(CheckpointAnchor(head['tip'],head['digest']),
+                                       self._checkpoint_projection(state),previous=head)
+                    state,head,review=self._legacy_event_review(journal)
+                    if state.get('legacy_event_intent')!=intent:
+                        raise StorageError('routine_legacy_once_intent_invalid')
+                directory=PrivateDirectory(self.path/intent['day']);removed=0
+                try:
+                    for sequence in range(intent['first'],intent['last']+1):
+                        removed+=self._checked_legacy_event(directory,'e-%09d.json'%sequence,
+                            state['legacy_event_proofs'][sequence-1],remove=True,missing_ok=not fresh)
+                finally:directory.close()
+                ranges=state['legacy_retirement'].copy();last=ranges[intent['day']][1]
+                if intent['last']==last:del ranges[intent['day']]
+                else:ranges[intent['day']]=[intent['last']+1,last]
+                state=dict(state,legacy_retirement=ranges);state.pop('legacy_event_intent',None)
                 journal.checkpoint(CheckpointAnchor(head['tip'],head['digest']),
                                    self._checkpoint_projection(state),previous=head)
                 return {'provider':self.provider,'category':'legacy_journal_events',
-                        'processed_slots':review['batch_slots']}
+                        'processed_slots':review['batch_slots'],'removed_files_this_call':removed}
             finally:journal.close()
 
     def _migration_review_token(self,sequence,tip,bodies):
@@ -318,7 +405,7 @@ class Store:
                     return anchor
                 finally:
                     active.close()
-            events,tip=self.scan()
+            events,tip,proofs=self.scan(include_proofs=True)
             state=self._state(events)
             bodies=self._legacy_body_names()
             if review_token is not None:
@@ -340,10 +427,15 @@ class Store:
                 bounds=ranges.setdefault(stamp,[sequence,sequence])
                 bounds[1]=sequence
             state['legacy_retirement']={day:bounds for day,bounds in ranges.items()}
+            if proofs is not None:state['legacy_event_proofs']=proofs
             plan=seed_retirement(self.provider,state)
             if plan is not None:
                 state['retirement']=plan
             projection=self._checkpoint_projection(state)
+            if (proofs is not None and len(checkpoint_bytes(self.origin,anchor,projection,encode=encode,canonical=True))>MAX_BYTES):
+                # Migration stays possible, but one-time event deletion cannot
+                # proceed without separately reconstructed, verified proofs.
+                del projection['legacy_event_proofs']
             path=self._journal_path()
             journal=Journal(path,self.origin,create=not path.exists())
             try:
@@ -531,6 +623,10 @@ class Store:
             if journal is None:
                 raise StorageError('routine_v2_authority_missing')
             try:
+                anchor,projection,tail,_,_=journal.load()
+                state=self._state(tail,base=self._restore_projection(anchor,projection))
+                if state.get('legacy_event_intent') is not None:
+                    raise StorageError('routine_legacy_once_intent_pending')
                 if not journal.retirement_enabled():
                     journal.io.write_once(RETIREMENT,encode(journal.retirement_authority()))
                 if not journal.retirement_enabled():
@@ -583,7 +679,7 @@ class Store:
         projection['handoffs']=sorted(state['handoffs'])
         for key in ('last','last_success','next_due'):
             projection[key]={op:at.isoformat() for op,at in state[key].items()}
-        for key in ('archived_usage','retirement','identity_documents','legacy_retirement','legacy_body_roots','closed_vic_validation'):
+        for key in ('archived_usage','retirement','identity_documents','legacy_retirement','legacy_body_roots','closed_vic_validation','legacy_event_proofs','legacy_event_intent'):
             if key in state:
                 projection[key]=state[key]
         return projection
@@ -591,7 +687,7 @@ class Store:
     def _restore_projection(self,anchor,projection):
         required={'cache','hold','cycles','events','last_at','pending','responses',
                   'handoffs','last','last_success','next_due'}
-        optional={'archived_usage','retirement','identity_documents','legacy_retirement','legacy_body_roots','closed_vic_validation'}
+        optional={'archived_usage','retirement','identity_documents','legacy_retirement','legacy_body_roots','closed_vic_validation','legacy_event_proofs','legacy_event_intent'}
         if not required<=projection.keys() or projection.keys()-required-optional:
             raise StorageError('routine_v2_projection_invalid')
         try:
@@ -697,7 +793,7 @@ class Store:
         if retirement is not None:
             state['retirement']=retirement_batch.result() if retirement_batch is not None else retirement
         if base is not None:
-            for key in ('archived_usage','identity_documents','legacy_retirement','legacy_body_roots','closed_vic_validation'):
+            for key in ('archived_usage','identity_documents','legacy_retirement','legacy_body_roots','closed_vic_validation','legacy_event_proofs','legacy_event_intent'):
                 if key in base:
                     state[key]=base[key]
         return state
