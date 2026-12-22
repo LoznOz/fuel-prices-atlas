@@ -486,6 +486,10 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     results.push({device,journey:'native and dedicated monitor, favourite and statistics consistency',outcome:'PASS'});
     stage=device+' dedicated favourite edit and persistence';
     await page.goto(origin+'/fuel-prices-atlas');await panel.waitFor();
+    if(await shell.evaluate(node=>node.shadowRoot?.querySelector('ha-drawer')?.open===true&&node.hasAttribute('modal'))){
+     await page.mouse.click(width-8,height-8);
+     await waitFor(()=>shell.evaluate(node=>node.shadowRoot?.querySelector('ha-drawer')?.open!==true),'HA phone navigation drawer closed after return');
+    }
     await panel.locator('a[href="#fpa-stats"]').click();
     const favouriteBefore=await waitFor(()=>panel.evaluate(element=>{
      const item=element.monitorData?.favourites?.find(value=>value.name==='Synthetic station');

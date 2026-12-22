@@ -16,6 +16,16 @@ const engine=process.argv[2]||'chromium';
      external.push(route.request().url());return route.abort();
     });
     const page=await context.newPage(),root=await mount(page);
+    await page.evaluate(()=>{window.syntheticFallback=panel.homeAssistantExit(panel.shadowRoot);});
+    const fallback=root.locator('a.ha-exit').last();
+    assert.equal(await fallback.evaluate(el=>getComputedStyle(el).position),'relative','Fallback exit must contain its navigation-icon background');
+    assert(await fallback.evaluate(el=>{
+     const box=el.getBoundingClientRect(),background=getComputedStyle(el,'::before');
+     return parseFloat(background.width)<=box.width&&parseFloat(background.height)<=box.height;
+    }),'Fallback navigation background exceeds its control');
+    const navigation=await root.locator('.nav-icon:visible').evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).position));
+    assert(navigation.length>=2&&navigation.every(position=>position==='relative'),'Visible navigation backgrounds must stay within their own controls');
+    await page.evaluate(()=>syntheticFallback.remove());
     for(const [id,doc] of Object.entries({home:'FIND_FUEL.md',find:'FIND_FUEL.md',locations:'CONFIGURATION.md',settings:'CONFIGURATION.md',stats:'ENTITIES.md',sources:'PROVIDERS.md'})){
      await page.evaluate(section=>panel.showSection(section),id);
      const view=root.locator(id==='home'?'#overview':id==='sources'?'#settings':'#'+id);
@@ -29,6 +39,23 @@ const engine=process.argv[2]||'chromium';
      assert(await help.evaluate(el=>el.scrollWidth<=el.clientWidth+1),`${id}: Help content overflows horizontally`);
      await button.click();await help.waitFor({state:'hidden'});
     }
+    await page.evaluate(()=>panel.openIssues());
+    const issues=root.locator('dialog.issue-dialog');await issues.waitFor({state:'visible'});
+    const back=issues.locator('.location-dialog-actions > .nav-icon');
+    assert.equal(await back.evaluate(el=>getComputedStyle(el).position),'relative','Issues back icon must contain its background');
+    assert(await back.evaluate(el=>{
+     const box=el.getBoundingClientRect(),background=getComputedStyle(el,'::before');
+     return parseFloat(background.width)<=box.width&&parseFloat(background.height)<=box.height;
+    }),'Issues navigation background exceeds its control');
+    assert.match(await issues.locator('.category-help-text a').getAttribute('href'),/DIAGNOSTICS_AND_SUPPORT\.md$/);
+    await issues.getByRole('button',{name:'Back',exact:true}).click();await issues.waitFor({state:'detached'});
+    await page.evaluate(()=>{panel.showSection('settings');panel.closeSettingsCategory();});
+    const support=root.locator('#settings > .settings-category').filter({hasText:'Diagnostics & support'});
+    await support.locator(':scope > summary').click();
+    await support.locator('.notification-preferences > summary').click();
+    const checkbox=support.getByRole('checkbox',{name:'Native HA notifications'});
+    const dimensions=await checkbox.boundingBox();
+    assert(dimensions&&dimensions.width<=24&&dimensions.height<=24,'Notification checkbox is oversized');
     assert.deepEqual(external,[]);
     console.log(JSON.stringify({engine,profile:profile.name,global_help:'PASS'}));
    }finally{await context.close();}

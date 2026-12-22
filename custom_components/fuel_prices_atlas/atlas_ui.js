@@ -2369,6 +2369,7 @@ header .nav-icon,dialog>.nav-icon,.location-dialog-actions>.nav-icon,.provider-d
  padding:0;border:0;border-radius:8px;background:transparent;color:white;box-shadow:none
 }
 header .nav-icon:hover,dialog>.nav-icon:hover,.location-dialog-actions>.nav-icon:hover,.provider-dialog-heading>.nav-icon:hover,.station-heading-row .nav-icon:hover{background:transparent;color:white}
+.nav-icon{position:relative;isolation:isolate}
 .nav-icon::before{content:'';position:absolute;inset:7px;z-index:-1;border-radius:50%;background:#000}
 .nav-icon .fpa-icon{display:block;width:20px;height:20px;stroke-width:2.4}
 .nav-icon:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
