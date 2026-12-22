@@ -495,6 +495,17 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     assert(await dialog().locator('li').count()>=3);
     await cancel();
     results.push({device,journey:'native update Help and public documentation link',outcome:'PASS'});
+    stage=device+' native FPA setup Help';
+    row=await entryRow('FPA — Fuel Search');last=null;
+    await row.getByRole('button',{name:'Configure',exact:true}).click();await step('init');
+    await dialog().getByText('FPA setup help',{exact:true}).click();await step('help');
+    await dialog().getByText('Provider setup',{exact:true}).waitFor();
+    await dialog().getByText('Search locations',{exact:true}).waitFor();
+    const setupHelp=dialog().getByRole('link',{name:'Fuel Prices Atlas — Help and documentation'});
+    assert.equal(await setupHelp.getAttribute('href'),'https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/PROVIDERS.md');
+    assert(await dialog().locator('li').count()>=3);
+    await cancel();
+    results.push({device,journey:'native FPA setup Help and public documentation link',outcome:'PASS'});
     stage=device+' provider pause and resume';
     async function updateProvider(enabled){
      row=await entryRow('QLD — Fuel Price Reporting');last=null;
