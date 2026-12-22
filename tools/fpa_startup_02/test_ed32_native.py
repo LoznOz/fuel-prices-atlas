@@ -437,6 +437,9 @@ def test_native_one_time_legacy_events_preserve_accounting_on_head_failure(monke
                     store.retire_legacy_events_once(review_token=review['review_token'])
             assert Journal._save_head is original
             assert len(list(store.path.rglob('e-*.json')))==4 and len(store.charges())==9
+            with pytest.raises(ValueError,match='routine_legacy_once_intent_pending'):
+                store.authorise_retirement()
+            assert not (store._journal_path()/RETIREMENT).exists()
             retry=store.legacy_event_retirement_preview();assert retry['retry_intent']
             assert retry['review_token']!=review['review_token']
             assert store.retire_legacy_events_once(review_token=retry['review_token'])['processed_slots']==32

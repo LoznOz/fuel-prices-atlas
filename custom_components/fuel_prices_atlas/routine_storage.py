@@ -334,8 +334,8 @@ class Store:
         """Execute one freshly reviewed event batch, without a durable grant."""
         if type(review_token) is not str or re.fullmatch(r'[0-9a-f]{64}',review_token) is None:
             raise StorageError('routine_legacy_once_review_invalid')
-        # Keep this prototype inoperable until exact event-content proof and a
-        # crash-consistent bounded intent have both been implemented.
+        # Keep this prototype inoperable until the proof/intent design, body
+        # classification and separately authorised operational caller are ready.
         if not _LEGACY_EVENT_PROOF_IMPLEMENTED:
             raise StorageError('routine_legacy_once_proof_required')
         with self.io.locked():
