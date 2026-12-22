@@ -418,6 +418,12 @@ def test_native_one_time_legacy_events_preserve_accounting_on_head_failure(monke
                 request=store.reserve('full',at,timedelta(0));store.handoff(request,at);store.response(request,200,at)
                 store.complete([request],'full','success',at,at)
             store.activate_checkpoint()
+            first=sorted(store.path.rglob('e-*.json'))[0];raw=first.read_bytes()
+            first.write_bytes(raw+b'changed')
+            with pytest.raises(ValueError,match='routine_legacy_once_event_changed'):
+                store.legacy_event_retirement_preview()
+            assert len(list(store.path.rglob('e-*.json')))==36
+            first.write_bytes(raw)
             review=store.legacy_event_retirement_preview()
             assert (review['remaining_slots'],review['batch_slots'])==(36,32)
             original=Journal._save_head;calls=[]
