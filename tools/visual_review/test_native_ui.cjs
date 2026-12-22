@@ -498,7 +498,7 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     stage=device+' native FPA setup Help';
     row=await entryRow('FPA — Fuel Search');last=null;
     await row.getByRole('button',{name:'Configure',exact:true}).click();await step('init');
-    await dialog().getByText('FPA setup help',{exact:true}).click();await step('help');
+    await dialog().getByText('Help and setup guidance',{exact:true}).click();await step('help');
     await dialog().getByText('Provider setup',{exact:true}).waitFor();
     await dialog().getByText('Search locations',{exact:true}).waitFor();
     const setupHelp=dialog().getByRole('link',{name:'Fuel Prices Atlas — Help and documentation'});
