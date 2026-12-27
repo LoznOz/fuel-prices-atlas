@@ -7,6 +7,10 @@ acceptance and the reviewed one-off reset remain open. No migration, provider
 request or deletion is authorised by the candidate; an existing broad retirement
 marker retains its original scope and must be reviewed before operational use.
 
+Reviewer-only follow-up: use the invoking Python for fixture generation unless
+explicitly overridden, and fail capture on renderer failure or incomplete output.
+The sealed Dev6 integration ZIP is unchanged.
+
 - Correct the isolated native evidence export to bind its actual native test
   collection, while retaining the independent full Atlas contribution checks.
 - Enrol local verification collections and fixture profiles only after both full

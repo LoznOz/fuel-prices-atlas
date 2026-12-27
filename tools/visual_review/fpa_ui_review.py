@@ -459,6 +459,8 @@ def capture(node, source, destination, engine, browser_path, published=False):
     assets = component(source, destination / 'package', published=published)
     manifest = load(assets / 'manifest.json')
     env = {**os.environ, 'FPA_COMPONENT': str(assets), 'FPA_UI_TEMP': os.environ.get('FPA_UI_TEMP', str(destination / 'browser-temp')), 'FPA_UI_ORIGIN':'http://fpa-review.local:8123', 'PYTHONUTF8':'1'}
+    if not env.get('FPA_PYTHON'):
+        env['FPA_PYTHON'] = sys.executable
     if browser_path:
         env['PLAYWRIGHT_BROWSERS_PATH'] = str(browser_path)
     summary = destination / 'captures.json'
@@ -467,14 +469,22 @@ def capture(node, source, destination, engine, browser_path, published=False):
             completed = subprocess.run([node, str(HERE / 'capture.cjs'), str(destination), engine],
                                        cwd=REPO, env=env, stdout=log, stderr=subprocess.STDOUT,
                                        check=False, timeout=600)
-            failure = f'Renderer exited {completed.returncode}.'
-        except subprocess.TimeoutExpired:
-            failure = 'Renderer timed out after 600 seconds.'
-    if summary.is_file():
-        evidence = load(summary)
-    else:
-        evidence = dict(version=manifest['version'], engine=engine, items={}, captured_at=now(),
-                        errors=[f'{failure} See {destination.name}/renderer.log.'])
+        except subprocess.TimeoutExpired as error:
+            raise ValueError(f'Renderer timed out after 600 seconds. See {destination.name}/renderer.log.') from error
+    if completed.returncode != 0:
+        raise ValueError(f'Renderer exited {completed.returncode}. See {destination.name}/renderer.log.')
+    if not summary.is_file():
+        raise ValueError(f'Renderer produced no capture summary. See {destination.name}/renderer.log.')
+    evidence = load(summary)
+    expected = {f'{device}.{screen}' for device in DEVICES for screen, *_ in SCREENS}
+    if (evidence.get('version') != manifest.get('version') or evidence.get('engine') != engine
+            or evidence.get('errors') or set(evidence.get('items', {})) != expected):
+        raise ValueError(f'Renderer produced incomplete or failing captures. See {destination.name}/renderer.log.')
+    for record in evidence['items'].values():
+        path = (destination / record.get('path', '')).resolve()
+        if (not path.is_relative_to(destination.resolve()) or not path.is_file()
+                or digest(path.read_bytes()) != record.get('sha256')):
+            raise ValueError(f'Renderer capture file missing or changed. See {destination.name}/renderer.log.')
     evidence['assets'] = {p.relative_to(assets).as_posix(): digest(p.read_bytes()) for p in assets.rglob('*') if p.is_file()}
     fixture_path = destination / 'preview-fixture.js'
     if fixture_path.is_file():

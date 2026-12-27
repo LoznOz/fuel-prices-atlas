@@ -84,6 +84,74 @@ class ReviewTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'outside'):
             review.component(package, self.path / 'component')
 
+    def test_capture_rejects_failed_timed_out_and_missing_renderer_output(self):
+        assets = self.path / 'assets'
+        assets.mkdir()
+        (assets / 'manifest.json').write_text('{"version":"test"}')
+        source = self.path / 'source.zip'
+        source.write_bytes(b'synthetic')
+        cases = [
+            (subprocess.CompletedProcess([], 9), 'Renderer exited 9'),
+            (subprocess.TimeoutExpired('synthetic', 600), 'Renderer timed out'),
+            (subprocess.CompletedProcess([], 0), 'no capture summary'),
+        ]
+        with patch.object(review, 'component', return_value=assets):
+            for index, (outcome, message) in enumerate(cases):
+                with self.subTest(message=message):
+                    with patch.object(review.subprocess, 'run', side_effect=outcome if isinstance(outcome, Exception) else None,
+                                      return_value=None if isinstance(outcome, Exception) else outcome):
+                        with self.assertRaisesRegex(ValueError, message):
+                            review.capture('node', source, self.path / ('attempt-' + str(index)), 'webkit', None)
+                    self.assertTrue((self.path / ('attempt-' + str(index)) / 'renderer.log').exists())
+
+    def test_capture_rejects_renderer_summary_with_errors_or_missing_screens(self):
+        assets = self.path / 'assets'
+        assets.mkdir()
+        (assets / 'manifest.json').write_text('{"version":"test"}')
+        source = self.path / 'source.zip'
+        source.write_bytes(b'synthetic')
+        def renderer(command, **kwargs):
+            destination = Path(command[2])
+            (destination / 'captures.json').write_text(json.dumps({
+                'version': 'test', 'engine': 'webkit', 'items': {}, 'errors': ['fixture failed']}))
+            return subprocess.CompletedProcess(command, 0)
+        with patch.object(review, 'component', return_value=assets), patch.object(review.subprocess, 'run', side_effect=renderer):
+            with self.assertRaisesRegex(ValueError, 'incomplete or failing'):
+                review.capture('node', source, self.path / 'attempt', 'webkit', None)
+
+    def test_capture_uses_current_python_and_checks_each_output(self):
+        assets = self.path / 'assets'
+        assets.mkdir()
+        (assets / 'manifest.json').write_text('{"version":"test"}')
+        source = self.path / 'source.zip'
+        source.write_bytes(b'synthetic')
+        def renderer(command, **kwargs):
+            self.assertEqual(kwargs['env']['FPA_PYTHON'], sys.executable)
+            destination = Path(command[2])
+            image = destination / 'synthetic.png'
+            image.write_bytes(b'synthetic image')
+            items = {f'{device}.{screen}': {'path': image.name, 'sha256': review.digest(image.read_bytes())}
+                     for device in review.DEVICES for screen, *_ in review.SCREENS}
+            (destination / 'captures.json').write_text(json.dumps({
+                'version': 'test', 'engine': 'webkit', 'items': items, 'errors': []}))
+            return subprocess.CompletedProcess(command, 0)
+        with patch.dict(review.os.environ, {'FPA_PYTHON': ''}), patch.object(review, 'component', return_value=assets), patch.object(review.subprocess, 'run', side_effect=renderer):
+            result = review.capture('node', source, self.path / 'attempt', 'webkit', None)
+        self.assertEqual(len(result['items']), len(review.DEVICES) * len(review.SCREENS))
+
+    def test_capture_does_not_accept_summary_after_renderer_failure(self):
+        assets = self.path / 'assets'
+        assets.mkdir()
+        (assets / 'manifest.json').write_text('{"version":"test"}')
+        source = self.path / 'source.zip'
+        source.write_bytes(b'synthetic')
+        def renderer(command, **kwargs):
+            (Path(command[2]) / 'captures.json').write_text('{"errors": []}')
+            return subprocess.CompletedProcess(command, 3)
+        with patch.object(review, 'component', return_value=assets), patch.object(review.subprocess, 'run', side_effect=renderer):
+            with self.assertRaisesRegex(ValueError, 'Renderer exited 3'):
+                review.capture('node', source, self.path / 'attempt', 'webkit', None)
+
     def test_latest_uses_capture_timestamp_and_skips_incomplete_revisions(self):
         runs = self.path / 'runs'
         for revision, captured in [('New-name', '2027-02-01T00:00:00Z'),

@@ -110,7 +110,11 @@ remain unchanged. Browser profiles continue to use `FPA_UI_TEMP`.
 
 Windows readiness reports native coverage as **BLOCKED**, separately from the
 existing frontend journey results. `FPA_PYTHON` optionally selects the provisioned
-interpreter; `FPA_FRONTEND_ASSETS` selects a verified development overlay only.
+interpreter; when unset, reviewer captures use the invoking Python interpreter.
+Capture fails if the renderer fails, times out, omits a summary or any expected
+screen, reports errors, or writes missing/changed capture bytes. Retain failed
+attempts and never activate them. `FPA_FRONTEND_ASSETS` selects a verified
+development overlay only.
 
 Build only after source/provenance, independent tests, applicable native lifecycle
 and packaging authority pass G-01..G-06. The deterministic builder is
