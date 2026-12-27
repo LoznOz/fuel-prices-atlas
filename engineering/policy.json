@@ -56,11 +56,12 @@
   "component_notices": {},
   "expected_collections": {
     "library": "facda61ba351f891c5879e5340b8f874e613e4ed5dae4c3731a14f163e467cf7",
-    "atlas": "80a56b201a782992950c13c3ff514ac6763b2c0184c38e59e6f8b3a3c5d544fa",
+    "atlas": "1cda8401c6c1885a4103a984adf205e94e8eb07a3f069b2bee72d883d468559d",
     "native": "645a907ba6b0d98c13b154d4b146613d78d2d097515765b3529b1fa2b3353db3"
   },
   "expected_fixture_profiles": {
     "library": [
+      "4b6575c1004f9e7236eb13880d48ea8a85e708b8c7d31f32b99ae0f179f7bfdd",
       "67a1ec74c2ae5b19c4351243b36fd9c43dbd559a8123eced7a13137e023a30f0",
       "7391cd796b55dc35a9144f68e90b1a201fc92788c96c634524848a4c81be460a",
       "9f370dd410278f7940120bd091cb2c9f2dbb97f994e4bc10d4b43d276140eec2"
