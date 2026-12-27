@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased — v0.2.0b6.dev6 in progress
+## Unreleased — v0.2.0b6.dev6 controlled test candidate
+
+This candidate is for controlled testing. Physical storage outcomes, public b6
+acceptance and the reviewed one-off reset remain open. No migration, provider
+request or deletion is authorised by the candidate; an existing broad retirement
+marker retains its original scope and must be reviewed before operational use.
 
 - Harden shared navigation-icon positioning so circular backgrounds stay within
   their controls when the panel stylesheet is active.
