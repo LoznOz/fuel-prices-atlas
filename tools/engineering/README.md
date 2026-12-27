@@ -36,6 +36,9 @@ python -B tools/engineering/verify_local.py --library <separate-library-worktree
 
 It collects both complete lanes, records reviewed collection/profile hashes and
 executes every collected case with actual import, fixture and JUnit observations.
+Collection and fixture-profile enrolments are written only after both lanes
+complete successfully; a failed run retains its evidence without enrolling its
+inputs. Existing standalone-library evidence references are preserved.
 It installs nothing and does not create acceptance or packaging permission.
 Fixture bytes are separately bound to approved profiles; changing JSON/CSV after
 a run invalidates evidence just as changing code does. Local raw evidence remains

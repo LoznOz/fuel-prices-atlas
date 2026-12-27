@@ -7,6 +7,8 @@ acceptance and the reviewed one-off reset remain open. No migration, provider
 request or deletion is authorised by the candidate; an existing broad retirement
 marker retains its original scope and must be reviewed before operational use.
 
+- Enrol local verification collections and fixture profiles only after both full
+  lanes succeed, retaining the library's existing evidence references.
 - Harden shared navigation-icon positioning so circular backgrounds stay within
   their controls when the panel stylesheet is active.
 - Add an administrator-initiated incremental Stats measurement of known FPA
