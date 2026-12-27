@@ -76,6 +76,31 @@ def test_each_provider_can_win_either_extreme(provider,rank,price):
         assert attrs['price_label']=='Daily' and attrs['source_link']==wa_support.SOURCE_URL
     if provider=='VIC':assert attrs['temporal_class']=='delayed_24h' and attrs['price_label']=='24h delayed'
 
+def test_qld_notices_follow_each_native_price_sensor_surface(monkeypatch):
+    """Each synthetic native price result retains both declared source notices."""
+    from custom_components.fuel_prices_atlas import provider_compliance
+    class NoticeClock(datetime):
+        @classmethod
+        def now(cls,tz=None):return datetime(2030,12,31,14,30,tzinfo=UTC)
+    monkeypatch.setattr(provider_compliance,'datetime',NoticeClock)
+    source='Fuel Prices Queensland - State of Queensland data via Informed Sources'
+    qld=row('QLD','1.50',compliance={'source':source,'notices':[],'licence_url':'https://example.invalid/licence'})
+    monitor,statistics,_=rig([qld])
+    monitor.data['monitors']['test']={'cheapest':qld,'nearest':qld}
+    monitor.data['favourites']['test']={'current':qld}
+    item={'id':'test','name':'Synthetic','fuel':'premium_diesel'}
+    sensors=[*statistics.values(),monitor_sensor.MonitorPrice(monitor,'monitors',item,'cheapest'),
+             monitor_sensor.MonitorPrice(monitor,'monitors',item,'nearest'),
+             monitor_sensor.MonitorPrice(monitor,'favourites',item,'current')]
+    year='2031'  # Brisbane has crossed New Year while UTC is still in 2030.
+    templates=provider_compliance.REGISTRY['policies']['qld.private.consumer.v1']['notices']
+    expected=[{'id':n['notice_id'],'text':n['text'].replace('[year]',year)} for n in templates]
+    assert [notice['id'] for notice in expected]==['QLD-4.2','QLD-4.3']
+    for sensor in sensors:
+        attrs=sensor.extra_state_attributes
+        assert attrs['source_attribution']==source
+        assert attrs['source_notices']==expected
+
 
 def test_fixed_scope_and_fuel_not_interactive_selection():
     source=[row('NSW','1.10'),row('VIC','3.00'),row('WA','1.00'),

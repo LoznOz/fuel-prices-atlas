@@ -2,15 +2,35 @@
 
 ## Unreleased — v0.2.0b6.dev6 in progress
 
-- Add an administrator-initiated, bounded Stats measurement of top-level
-  routine provider source bodies and other files, with measurement time and partial or
-  unavailable coverage. It excludes other FPA storage and HA Recorder and is not
-  a complete storage total or a measure of savings. Contextual Help identifies
-  the included files, exclusions and meaning of partial results.
+- Harden shared navigation-icon positioning so circular backgrounds stay within
+  their controls when the panel stylesheet is active.
+- Add an administrator-initiated incremental Stats measurement of known FPA
+  storage locations, including inactive providers and nested journals. Report
+  logical and allocated bytes, categories, measurement time and incomplete
+  coverage; Home Assistant Recorder remains separate. Synthetic native inventory
+  checks passed; final-source and physical verification remain outstanding.
+- Show FuelWatch publication timing in the user's preferred time zone alongside
+  the Perth reference where they differ.
+- Queue superseded NT cohort bodies for authorised recurring housekeeping while
+  retaining current, pending, held and pre-cutover bodies. Existing classified
+  NT checkpoints without a retirement queue are reconstructed conservatively.
+- Keep the last stable provider-status details during rapid source changes,
+  show the current status as unknown until it is refreshed, and coalesce updates
+  that arrive while a status refresh is in progress.
+  Diagnostic reports retain other available sections and explicitly mark the
+  source-status projection unavailable when that same transient occurs.
+- Honour an explicit issue reminder even when recurring reminders are disabled;
+  schedule it independently of later provider-status changes, cancel it when
+  the issue resolves and suppress it if its owner is no longer current.
+- Check a single content-addressed body directly during acquisition instead of
+  enumerating the provider directory, retaining write-once conflict checks.
 - Reduce routine journal work by replaying retirement transitions as one batch,
   checking fixed journal files without directory enumeration and calculating QLD
-  identity protection only on its maintenance turn. A bounded VIC replay scan
-  conservatively retains evidence and retries when absence cannot be established.
+  identity protection only on its maintenance turn. Reuse the same strict
+  protected-root pattern instead of looking it up for each root.
+  A bounded VIC replay scan
+  uses the verified private directory boundary, conservatively retains evidence
+  and retries when absence cannot be established.
   Whole-pass and native filesystem verification remain in progress.
 - Limit routine maintenance turns to one per provider per five minutes on the
   existing one-minute scheduler, with round-robin selection and restart catch-up.
@@ -19,6 +39,12 @@
   disposable-file comparison, while retaining a 64-entry candidate scan and
   the separate legacy-retirement authority. Native filesystem validation and
   whole-pass workload verification remain open.
+- Increase the separately authorised legacy-event retirement batch from eight
+  to 32 after native synthetic comparisons; combined-pass verification remains
+  in progress. This does not authorise live legacy-data removal.
+- Prepare an unconnected single-pass legacy-event prototype that refuses
+  ambiguous pre-cutover body classification. A usable one-time cleanup workflow
+  and its separate operational approval remain outstanding.
 - Bound the Queensland identity-reference work used by housekeeping. If the
   maintenance limit is reached, FPA retains affected catalogues and records a
   warning; ordinary station lookup and saved identities remain unchanged.
@@ -37,6 +63,8 @@
   state review before retrying an unconfirmed removal.
 - Require a fresh saved-place review before retrying an unconfirmed rename or
   deletion.
+- Hold further saved-place or provider-flow submissions after an unconfirmed
+  result until the saved state has been reviewed.
 - Correct the support summary's station-association review path to the
   consolidated Edit Locations menu.
 - Recheck a previously failed FuelWatch preflight review locally so a restored

@@ -18,19 +18,35 @@ explains the current screen. Repository documentation and Issues are public.
 No formal support service or response time is promised.
 
 In **Stats → FPA storage**, an administrator can select **Measure storage**.
-The result counts top-level routine source-body files and other top-level files
-in currently loaded provider stores and reports the measurement time, logical bytes and allocated
-bytes where available. A partial scan reports only what was observed. Other
-FPA files, nested journals, Home Assistant storage, backups and the separate
-Home Assistant Recorder database are excluded. This is not a complete FPA
-total, a savings figure or a record of removals; files can change while they
-are being measured. The bounded, read-only scan
-does not request provider prices or alter stored data; platforms without the
-supported pinned-directory measurement report it as unavailable.
+The incremental read-only scan covers the known FPA routine, legacy, managed
+legacy and validation directories under `.storage`, including nested files and
+inactive providers, plus top-level `fuel_prices_atlas.*` Home Assistant stores.
+The directory names are `fuel_prices_au_routine_v1`, `fuel_prices_au_private`,
+`fuel_prices_au_private_managed_v1` and `fuel_prices_au_validation_v1`.
+It reports categories, file counts, measurement time, logical file sizes and,
+where supported, filesystem-reported allocated blocks. Sizes use decimal
+kB/MB/GB with the exact byte count in parentheses. It does not read file
+contents, request provider prices or remove data. A partial scan reports only
+what was observed; links, inaccessible entries and scan limits cause partial
+coverage. Shared hard links are excluded to avoid double counting; allocated
+blocks can still be shared through deduplication or snapshots. This is a
+non-atomic observation, not a savings figure or a record of removals. Unknown
+locations, custom legacy directories outside these roots, integration code, shared Home Assistant configuration, browser data,
+backups and the separate Home Assistant Recorder database are excluded.
+Other-device mounts are not traversed; same-device bind mounts cannot be
+distinguished by device number and, if present, may be included.
+In legacy explicit-YAML mode the measurement can be unavailable if no routine
+host is running; custom private directories are not scanned.
 If a checkpoint was reviewed during this runtime, Stats also shows that
 provider's last observed marker states and review time; these are historical
 observations, not a live housekeeping status. Open the checkpoint review for
 current state and the meaning of an existing legacy retirement marker.
+
+If source status changes while a diagnostic report is assembled, that section
+may be marked temporarily unavailable; other available evidence remains in
+the report. A provider status sensor may briefly show Unknown while its source
+changes; its last stable details are retained with a projection-status marker.
+Try again after the update settles.
 
 Administrators can use **Storage checkpoint review** in Diagnostics & support
 to inspect a configured provider's checkpoint status. Reviewing makes no
@@ -53,6 +69,9 @@ maintenance limit, FPA retains those catalogues while it cannot complete the
 bounded check. Ordinary station lookups and saved associations are unchanged.
 Preserve the existing data and include the warning in a sanitised support report
 if it persists; do not remove catalogue files manually.
+
+NT housekeeping keeps both accepted and pending price cohorts and retains
+pre-cutover bodies unless separately authorised legacy retirement applies.
 
 ## Prices unavailable or stale
 
@@ -106,6 +125,11 @@ reports the recorded recovery outcome; an unknown outcome is not described as
 success. If the result cannot be confirmed, check the current issue before
 authorising another attempt.
 
+The native recovery result and shared request-limit notification currently show
+times in the Home Assistant instance time zone using a 12-hour clock, which may
+differ from your personal display preference. FPA's own interface uses your
+available Home Assistant locale, time zone and 12/24-hour preference.
+
 The Home bell appears for unresolved issues. Select it for cause, impact and next
 action. Dismiss notification and Remind later change notification preferences;
 they do not resolve a source fault. Published builds may also show Acknowledge,
@@ -113,7 +137,10 @@ which has the same notification effect as Dismiss. In the dev5 candidate,
 administrators configure native notifications under **Diagnostics** →
 **Notification preferences**, including
 no repeat/hourly/daily reminders. Remind later uses the chosen interval, or one
-hour when only new faults are selected. Ordinary scheduled waits, disabled updates,
+hour when only new faults are selected. FPA schedules that reminder while the
+issue remains active; it does not depend on another provider update. If Home
+Assistant is unavailable at the due time, FPA rechecks the saved decision when
+the issue is restored. Disabled notifications remain disabled. Ordinary scheduled waits, disabled updates,
 initial catalogue discovery and routine name/brand changes are not faults.
 
 ### Prepared correction — not yet a published beta

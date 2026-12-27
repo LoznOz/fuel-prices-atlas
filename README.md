@@ -87,14 +87,14 @@ private locations or backups.
 
 ## Development and licensing
 
-Unreleased engineering corrections address in-progress update notifications and
-FuelWatch diagnostic status. The approved development work also reduces repeated
-restoration processing, narrowly reconciles positively proven unsent requests
-with charges retained, and adds an isolated native HA review prototype. Full local native dialogs are
-blocked by Home Assistant native dependencies on Windows; existing FPA previews
-and screenshots remain available. These changes
-are prepared for subsequent consolidation;
-the published beta remains v0.2.0b5. See the [changelog](CHANGELOG.md) and
+The unreleased Dev6 work consolidates location management, improves update and
+issue guidance, and adds an on-demand FPA storage measurement to Stats. That
+measurement describes its known locations and exclusions; Home Assistant Recorder
+is separate. Provider-scoped storage activation and housekeeping are under
+verification, with live migration and legacy deletion requiring separate approval.
+Synthetic Linux/Home Assistant and browser checks supplement local Windows tests;
+the candidate and its physical outcomes are not yet accepted. The published beta
+remains v0.2.0b5. See the [changelog](CHANGELOG.md) and
 [engineering record](docs/development/FPA_STARTUP_03_DEFERRED.md).
 
 [Contributing](CONTRIBUTING.md) · [Developer setup](MAINTAINING.md) ·

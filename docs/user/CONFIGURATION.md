@@ -180,8 +180,8 @@ HA Home, Zones and saved places intact. If HA cannot load the map, use **Retry
 Map** after checking the connection.
 
 Saved places are native HA configuration subentries with stable IDs, shared across the installation. Select its single-line name in Locations to search there. Administrators can add, edit and delete them under **Settings → Edit Locations → Saved places**. Deletion requires confirmation. Use **Add place**, choose a point on the map, name it and save. Home and Zone copies are also available. A deleted active place requires an explicit replacement.
-If a saved-place rename or deletion cannot be confirmed, reopen Settings and
-refresh the places list before trying again.
+If a saved-place change cannot be confirmed, reopen Settings and refresh the
+places list before trying again.
 
 The active search, fuel, radius, order and navigation app belong to this browser, HA origin and HA user. Overview and Find fuel use the same search. On recognised insecure local HTTP, FPA uses HA Home by default and omits the device-location choice. Explicit saved or temporary choices for that origin take precedence. On supported HTTPS, FPA can reacquire a device fix and remembers only the mode. Home, saved places and the temporary map remain available if permission is denied or the device cannot supply a usable fix.
 
@@ -230,7 +230,8 @@ unresolved handed-off request remains held.
 Under **Settings → Manage sources**, select a provider's **Manage updates** to
 open its native HA options. OFF, validation, saved prices and provider
 restrictions are separate states. NSW/ACT/TAS share one acquisition and
-accounting source.
+accounting source. If a submission cannot be confirmed, close and reopen Manage
+updates to review the saved state before trying again.
 
 A disabled or unloaded OneGov connection cannot start OAuth or acquisition,
 and late work cannot replace consumer results. Pending/charged work keeps its

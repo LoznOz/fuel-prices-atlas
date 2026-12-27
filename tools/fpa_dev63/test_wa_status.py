@@ -149,6 +149,36 @@ async def test_native_diagnostics_emit_the_same_wa_status_without_transport(monk
     assert native['diagnostics_provider_requests'] == 0
 
 
+async def test_native_diagnostics_keep_other_evidence_when_status_changes(monkeypatch):
+    from custom_components.fuel_prices_atlas import diagnostics, fuelcheck_consumer
+    async def changing(*args,**kwargs):raise ValueError('status_inputs_changed')
+    monkeypatch.setattr(diagnostics,'async_status',changing)
+    hass=SimpleNamespace(data={fuelcheck_consumer.DATA:object()})
+    entry=SimpleNamespace(data={'kind':'owner'},options={})
+    native=await diagnostics.async_get_config_entry_diagnostics(hass,entry)
+    assert 'Temporarily unavailable' in native['source_status_projection']
+    assert native['diagnostics_provider_requests']==0 and native['credentials']=='**REDACTED**'
+    async def broken(*args,**kwargs):raise ValueError('synthetic_deterministic_defect')
+    monkeypatch.setattr(diagnostics,'async_status',broken)
+    with pytest.raises(ValueError,match='synthetic_deterministic_defect'):
+        await diagnostics.async_get_config_entry_diagnostics(hass,entry)
+
+
+async def test_support_summary_reports_temporary_status_churn_without_losing_other_sections(monkeypatch):
+    from custom_components.fuel_prices_atlas import fuelcheck_consumer,status_projection
+    async def changing(*args,**kwargs):raise ValueError('status_inputs_changed')
+    async def executor(fn,*args):return fn(*args)
+    monkeypatch.setattr(status_projection,'async_status',changing)
+    hass=SimpleNamespace(data={fuelcheck_consumer.DATA:object()},async_add_executor_job=executor)
+    result=await support.snapshot(hass,'synthetic-user')
+    assert 'Temporarily unavailable' in result['health_performance']['source_status_projection']
+    assert result['provider_api_activity'] and result['troubleshooting_support']
+    async def broken(*args,**kwargs):raise ValueError('synthetic_deterministic_defect')
+    monkeypatch.setattr(status_projection,'async_status',broken)
+    with pytest.raises(ValueError,match='synthetic_deterministic_defect'):
+        await support.snapshot(hass,'synthetic-user')
+
+
 async def test_native_diagnostics_distinguish_legacy_and_routine_status(monkeypatch):
     from custom_components.fuel_prices_atlas import diagnostics, local_installation, routine_policy
     installation=SimpleNamespace(options={'QLD':{}},status=lambda code:{'credentials_configured':True,

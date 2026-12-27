@@ -160,6 +160,41 @@ const engine=process.argv[2]||'chromium';
    assert(await unknownPlace.getByRole('button',{name:'Delete place',exact:true}).isDisabled());
    await unknownPlace.getByRole('button',{name:'Cancel',exact:true}).click();
    await page.evaluate(()=>{panel._hass.callWS=window.savedCallWS;});
+   await page.evaluate(()=>{
+    window.savedCallApi=panel._hass.callApi;window.syntheticPlacePosts=0;
+    panel._hass.callApi=async(method)=>{if(method==='POST'){syntheticPlacePosts++;throw Error('synthetic unknown result');}return {};};
+    const dialog=panel.el('dialog','');const editor=panel.placeEditor={dialog,user:panel.userId,server:panel.server,
+     action:'add',endpoint:'synthetic-flow',flow:{flow_id:'synthetic-flow-id',type:'form'},cancelled:false,busy:false,dirty:()=>true};
+    editor.body=panel.el('div','',dialog);editor.message=panel.el('p','',dialog);editor.message.setAttribute('role','status');
+    panel.button('Continue',editor.body,()=>panel.submitPlaceStep(editor,{}));
+    panel.button('Cancel',dialog,()=>panel.closePlaceEditor());dialog.showModal();
+   });
+   const unknownFlow=root.getByRole('dialog');await unknownFlow.getByRole('button',{name:'Continue',exact:true}).click();
+   assert(await unknownFlow.getByRole('status').getByText(/could not be confirmed/).isVisible());
+   assert(await unknownFlow.getByRole('button',{name:'Continue',exact:true}).isDisabled());
+   assert.equal(await page.evaluate(()=>syntheticPlacePosts),1);
+   await unknownFlow.getByRole('button',{name:'Cancel',exact:true}).click();
+   assert(await unknownFlow.getByRole('group',{name:'Unconfirmed changes'}).isVisible());
+   assert.equal(await unknownFlow.getByRole('button',{name:'Save changes',exact:true}).count(),0);
+   await unknownFlow.getByRole('button',{name:'Continue editing',exact:true}).click();
+   assert.equal(await unknownFlow.getByRole('group',{name:'Unconfirmed changes'}).count(),0);
+   await unknownFlow.getByRole('button',{name:'Cancel',exact:true}).click();
+   await unknownFlow.getByRole('button',{name:'Close and review',exact:true}).click();
+   await page.evaluate(()=>{
+    const dialog=panel.el('dialog','');const editor=panel.placeEditor={dialog,user:panel.userId,server:panel.server,
+     action:'provider',endpoint:'synthetic-flow',flow:{flow_id:'synthetic-provider-id',type:'form'},cancelled:false,busy:false};
+    editor.back=panel.button('Back',dialog,()=>panel.restartProviderOptions(editor));
+    editor.body=panel.el('div','',dialog);editor.message=panel.el('p','',dialog);editor.message.setAttribute('role','status');
+    panel.button('Continue',editor.body,()=>panel.submitPlaceStep(editor,{}));
+    panel.button('Cancel',dialog,()=>panel.closePlaceEditor());dialog.showModal();
+   });
+   const unknownProvider=root.getByRole('dialog');await unknownProvider.getByRole('button',{name:'Continue',exact:true}).click();
+   assert(await unknownProvider.getByRole('status').getByText(/could not verify the change/).isVisible());
+   assert(await unknownProvider.getByRole('button',{name:'Continue',exact:true}).isDisabled());
+   assert(await unknownProvider.getByRole('button',{name:'Back',exact:true}).isDisabled());
+   assert.equal(await page.evaluate(()=>syntheticPlacePosts),2);
+   await unknownProvider.getByRole('button',{name:'Cancel',exact:true}).click();
+   await page.evaluate(()=>{panel._hass.callApi=window.savedCallApi;});
    await edit.locator('.test-locations>summary').click();
    assert.equal(await edit.locator('.test-locations .category-help').count(),1);
    assert(await edit.getByRole('button',{name:'Add test location',exact:true}).isVisible());

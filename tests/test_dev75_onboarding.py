@@ -31,6 +31,25 @@ def test_nt_request_estimate_explains_upper_bound():
     assert 'up to 50 outlet batches' in text
     assert 'actual use depends on catalogue size and token expiry' in text
 
+@pytest.mark.parametrize(('provider','count','limit'),[
+    ('QLD','1,581','4,000 (39.5%)'),
+    ('VIC','46','64 (71.9%)'),
+])
+def test_price_and_reference_estimates_match_provider_defaults(provider,count,limit):
+    text=accounting_summary(provider,defaults(provider))
+    assert count+' scheduled requests' in text
+    assert limit in text
+    assert 'not the actual remaining allowance' in text
+    assert 'Validation, recovery and other attempted operations' in text
+
+def test_qld_one_minute_proposal_explains_that_it_exceeds_local_limit():
+    proposed={**defaults('QLD'),'price_minutes':1}
+    text=accounting_summary('QLD',proposed,proposed=True)
+    assert '44,733 scheduled requests' in text
+    assert '4,000 (1118.3%)' in text
+    assert 'reaches or exceeds the FPA limit' in text
+    assert 'not the actual remaining allowance' in text
+
 def test_wa_request_estimate_uses_daily_products_not_both_period_routes():
     text=accounting_summary('WA',defaults('WA'))
     assert 'about 217 requests in 31 days' in text

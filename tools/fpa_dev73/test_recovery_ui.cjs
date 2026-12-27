@@ -13,7 +13,7 @@ const out=process.argv[2];fs.mkdirSync(out,{recursive:true});
    return r.abort();});
   const page=await ctx.newPage();await mount(page);const root=page.locator(tag);
   assert.match(await page.evaluate(()=>panel.fuelWatchPublicationNotice(new Date('2026-12-16T06:30:00Z'))),
-   /^Tomorrow’s WA prices are expected to be issued after 16 Dec 2026, 2:30:00\s*pm Perth time\.$/i);
+   /^Tomorrow’s WA prices are expected to be issued after .*16 Dec 2026, 2:30:00\s*pm Perth time[).]\.?$/i);
   await page.evaluate(async()=>{
    const original=panel.api.bind(panel);window.originalRecoveryApi=original;window.recoveryCalls=[];
    panel.api=(op,payload)=>{if(op==='recovery_authorise'){window.recoveryCalls.push(payload);return new Promise(resolve=>{window.finishRecovery=resolve;});}
@@ -43,13 +43,13 @@ const out=process.argv[2];fs.mkdirSync(out,{recursive:true});
   await dialog.getByText(/Recovery authorised\. The next attempt is permitted no earlier/).waitFor();
   assert.match(await dialog.innerText(),/does not mean prices have been acquired or published/);
   assert.deepEqual(await page.evaluate(()=>window.recoveryCalls),[{provider:'QLD'}]);
-  await page.screenshot({path:path.join(out,'recovery-confirmation.png'),fullPage:true});
+  if(!process.env.FPA_NO_SCREENSHOTS)await page.screenshot({path:path.join(out,'recovery-confirmation.png'),fullPage:true});
   await page.evaluate(async()=>{panel.closePlaceEditor(false);panel.api=(op,payload)=>op==='recovery_authorise'?
    Promise.resolve({accepted:false,state:'correction_or_review_required',explanation:'A response failed validation. Download the issue report and ask for help verifying a correction before another attempt.'}):window.originalRecoveryApi(op,payload);await panel.openIssues();});
   const blocked=root.locator('.issue-dialog');await blocked.getByRole('button',{name:'Review a recovery attempt'}).click();
   await blocked.getByRole('button',{name:'Authorise one attempt'}).click();
   await blocked.getByText(/response failed validation/).waitFor();
-  await page.screenshot({path:path.join(out,'recovery-blocked.png'),fullPage:true});
+  if(!process.env.FPA_NO_SCREENSHOTS)await page.screenshot({path:path.join(out,'recovery-blocked.png'),fullPage:true});
   await page.evaluate(async()=>{panel.closePlaceEditor(false);window.issueFixture.issues[0].manual_recovery_available=false;
    window.issueFixture.issues[0].manual_validation_review_available=true;
    panel.api=(op,payload)=>{if(op==='recovery_authorise'){window.recoveryCalls.push(payload);return Promise.resolve({accepted:true,action:'wait'});}return window.originalRecoveryApi(op,payload);};await panel.openIssues();});

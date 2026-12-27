@@ -107,7 +107,8 @@ not stock, price quality or endorsement.
 
 FPA formats ordinary timestamps using your Home Assistant language, clock and
 local-or-server time-zone preferences, with the HA instance settings as a
-fallback. FuelWatch publication times identify their Perth time zone. Original
+fallback. FuelWatch publication notices show that preferred time and, when it
+differs, also identify the equivalent Perth time. Original
 aware ISO values and unverified source-time text remain available as evidence.
 When a source time has no verified zone, station details retain its stated clock
 time, include seconds and label the zone as unverified or inferred; they do not

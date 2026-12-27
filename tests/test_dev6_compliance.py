@@ -8,6 +8,149 @@ import pytest
 from custom_components.fuel_prices_atlas import provider_compliance as compliance
 
 
+@pytest.mark.asyncio
+async def test_status_sensor_keeps_last_stable_projection_during_source_churn(monkeypatch):
+    from custom_components.fuel_prices_atlas import sensor
+    from custom_components.fuel_prices_atlas.fuelcheck_consumer import DATA
+    cache=SimpleNamespace(enabled=True,host=None)
+    hass=SimpleNamespace(data={DATA:cache})
+    entity=sensor.FuelCheckDomainStatus(hass,'NSW')
+    entity._details={'cache_state':'ready','current_price_count':2}
+    entity._source_available=True;entity._profile_enabled=True
+    async def changing(*args,**kwargs):raise ValueError('status_inputs_changed')
+    monkeypatch.setattr(sensor,'async_status',changing)
+    await entity._async_refresh()
+    assert entity._details=={'cache_state':'ready','current_price_count':2}
+    assert entity.native_value=='unknown' and entity.extra_state_attributes['projection_status']=='temporarily_unavailable_source_changed'
+    async def defective(*args,**kwargs):raise ValueError('synthetic_deterministic_defect')
+    monkeypatch.setattr(sensor,'async_status',defective)
+    with pytest.raises(ValueError,match='synthetic_deterministic_defect'):
+        await entity._async_refresh()
+
+
+@pytest.mark.asyncio
+async def test_status_sensor_coalesces_changes_and_stops_on_unload(monkeypatch):
+    import asyncio
+    from homeassistant.helpers import dispatcher,event
+    from custom_components.fuel_prices_atlas import sensor
+    callbacks=[];removers=[];calls=[]
+    first_started=asyncio.Event();release=asyncio.Event();second_started=asyncio.Event()
+    monkeypatch.setattr(dispatcher,'async_dispatcher_connect',lambda hass,signal,cb:(callbacks.append(cb) or (lambda:None)))
+    monkeypatch.setattr(event,'async_track_time_interval',lambda hass,cb,interval:(lambda:None))
+    hass=SimpleNamespace(data={},async_create_task=asyncio.create_task)
+    entity=sensor.FuelCheckDomainStatus(hass,'NSW');entity.hass=hass
+    monkeypatch.setattr(entity,'async_on_remove',removers.append)
+    async def refresh():
+        calls.append(len(calls))
+        if len(calls)==2:first_started.set();await release.wait()
+        if len(calls)==3:second_started.set()
+    monkeypatch.setattr(entity,'_async_refresh',refresh)
+    await entity.async_added_to_hass()
+    callbacks[0]();await asyncio.wait_for(first_started.wait(),2)
+    callbacks[0]();callbacks[0]();release.set()
+    await asyncio.wait_for(second_started.wait(),2);await asyncio.sleep(0)
+    assert len(calls)==3
+    removers[0]();callbacks[0]();await asyncio.sleep(0)
+    assert entity._removed and len(calls)==3
+
+
+@pytest.mark.asyncio
+async def test_status_sensor_unload_cancels_active_projection_and_pending_rerun(monkeypatch):
+    import asyncio
+    from homeassistant.helpers import dispatcher,event
+    from custom_components.fuel_prices_atlas import sensor
+    callbacks=[];removers=[];calls=[];entered=asyncio.Event();release=asyncio.Event()
+    monkeypatch.setattr(dispatcher,'async_dispatcher_connect',lambda hass,signal,cb:(callbacks.append(cb) or (lambda:None)))
+    monkeypatch.setattr(event,'async_track_time_interval',lambda hass,cb,interval:(lambda:None))
+    hass=SimpleNamespace(data={},async_create_task=asyncio.create_task)
+    entity=sensor.FuelCheckDomainStatus(hass,'NSW');entity.hass=hass
+    monkeypatch.setattr(entity,'async_on_remove',removers.append)
+    async def refresh():
+        calls.append(len(calls))
+        if len(calls)>1:entered.set();await release.wait()
+    monkeypatch.setattr(entity,'_async_refresh',refresh)
+    await entity.async_added_to_hass()
+    callbacks[0]();await asyncio.wait_for(entered.wait(),2);callbacks[0]()
+    task=entity._refresh_task;removers[0]()
+    with pytest.raises(asyncio.CancelledError):await task
+    await asyncio.sleep(0);callbacks[0]();await asyncio.sleep(0)
+    assert entity._removed and len(calls)==2
+
+
+@pytest.mark.asyncio
+async def test_status_sensor_retries_initial_churn_after_listeners_are_registered(monkeypatch):
+    import asyncio
+    from homeassistant.helpers import dispatcher,event
+    from custom_components.fuel_prices_atlas import sensor
+    callbacks=[];removers=[];calls=[];retried=asyncio.Event()
+    monkeypatch.setattr(dispatcher,'async_dispatcher_connect',lambda hass,signal,cb:(callbacks.append(cb) or (lambda:None)))
+    monkeypatch.setattr(event,'async_track_time_interval',lambda hass,cb,interval:(lambda:None))
+    hass=SimpleNamespace(data={},async_create_task=asyncio.create_task)
+    entity=sensor.FuelCheckDomainStatus(hass,'NSW');entity.hass=hass
+    monkeypatch.setattr(entity,'async_on_remove',removers.append)
+    async def refresh():
+        calls.append(len(calls))
+        if len(calls)==1:return False
+        assert callbacks;retried.set()
+    monkeypatch.setattr(entity,'_async_refresh',refresh)
+    await entity.async_added_to_hass();await asyncio.wait_for(retried.wait(),2)
+    assert len(calls)==2
+    removers[0]();await asyncio.sleep(0)
+
+
+@pytest.mark.asyncio
+async def test_status_sensor_does_not_publish_previous_owner_projection(monkeypatch):
+    from custom_components.fuel_prices_atlas import sensor
+    from custom_components.fuel_prices_atlas.fuelcheck_consumer import DATA
+    from custom_components.fuel_prices_atlas.monitoring import KEY
+    cache=SimpleNamespace(enabled=True,host=None)
+    hass=SimpleNamespace(data={DATA:cache,KEY:SimpleNamespace(owner_id='old-owner')})
+    entity=sensor.FuelCheckDomainStatus(hass,'NSW');entity.hass=hass;entity.entity_id='sensor.synthetic'
+    entity._details={'cache_state':'ready','current_price_count':2};entity._source_available=True
+    entity._projection_viewer='old-owner';published=[]
+    monkeypatch.setattr(entity,'async_write_ha_state',lambda:published.append(True))
+    async def changed(*args,**kwargs):
+        hass.data[KEY]=SimpleNamespace(owner_id='new-owner')
+        return {'NSW':{'cache_state':'ready','current_price_count':2}}
+    monkeypatch.setattr(sensor,'async_status',changed)
+    await entity._async_refresh()
+    assert entity._details=={} and entity.native_value=='unknown' and published==[True]
+
+
+@pytest.mark.asyncio
+async def test_status_sensor_clears_prior_owner_before_a_changing_projection(monkeypatch):
+    from custom_components.fuel_prices_atlas import sensor
+    from custom_components.fuel_prices_atlas.fuelcheck_consumer import DATA
+    from custom_components.fuel_prices_atlas.monitoring import KEY
+    cache=SimpleNamespace(enabled=True,host=None)
+    hass=SimpleNamespace(data={DATA:cache,KEY:SimpleNamespace(owner_id='new-owner')})
+    entity=sensor.FuelCheckDomainStatus(hass,'NSW');entity.hass=hass;entity.entity_id='sensor.synthetic'
+    entity._details={'cache_state':'ready','current_price_count':2};entity._source_available=True
+    entity._projection_viewer='old-owner';published=[]
+    monkeypatch.setattr(entity,'async_write_ha_state',lambda:published.append(entity.native_value))
+    async def changing(*args,**kwargs):raise ValueError('status_inputs_changed')
+    monkeypatch.setattr(sensor,'async_status',changing)
+    await entity._async_refresh()
+    assert entity._details=={} and entity.native_value=='unknown'
+    assert published==['unknown']
+
+
+@pytest.mark.asyncio
+async def test_status_sensor_does_not_publish_churn_after_unload(monkeypatch):
+    from custom_components.fuel_prices_atlas import sensor
+    from custom_components.fuel_prices_atlas.fuelcheck_consumer import DATA
+    cache=SimpleNamespace(enabled=True,host=None)
+    hass=SimpleNamespace(data={DATA:cache})
+    entity=sensor.FuelCheckDomainStatus(hass,'NSW');entity.hass=hass;entity.entity_id='sensor.synthetic'
+    published=[];monkeypatch.setattr(entity,'async_write_ha_state',lambda:published.append(True))
+    async def unloading(*args,**kwargs):
+        entity._removed=True
+        raise ValueError('status_inputs_changed')
+    monkeypatch.setattr(sensor,'async_status',unloading)
+    await entity._async_refresh()
+    assert not published and not entity._projection_unavailable
+
+
 @pytest.mark.parametrize('assessment', [None, False, 'true'])
 def test_missing_or_unverified_assessment_cannot_become_clearance(monkeypatch, assessment):
     policy=deepcopy(compliance.REGISTRY['policies']['qld.private.consumer.v1'])

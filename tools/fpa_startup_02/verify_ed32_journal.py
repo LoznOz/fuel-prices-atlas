@@ -91,6 +91,25 @@ class RuntimeJournalTests(unittest.TestCase):
     def open(self, provider, **kwargs):
         return storage.Store(self.root / provider, provider, 'account', 'connection', 1000, **kwargs)
 
+    def synthetic_legacy_verifier(self,store,*,enable=False):
+        # The temporary development guard is enabled only for disposable test
+        # files; no production caller or authority is created by this seam.
+        if enable:
+            previous=storage._LEGACY_EVENT_PROOF_IMPLEMENTED
+            storage._LEGACY_EVENT_PROOF_IMPLEMENTED=True
+            self.addCleanup(setattr,storage,'_LEGACY_EVENT_PROOF_IMPLEMENTED',previous)
+        def check(io,name,expected,*,remove,missing_ok):
+            path=io.path/name
+            if not path.exists():
+                if missing_ok:return False
+                raise ValueError('routine_legacy_once_event_missing')
+            raw=path.read_bytes()
+            if len(raw)>storage.MAX_LEGACY_EVENT_BYTES:raise ValueError('routine_legacy_once_event_too_large')
+            if hashlib.sha256(raw).hexdigest()!=expected:raise ValueError('routine_legacy_once_event_changed')
+            if remove:path.unlink()
+            return True
+        store._checked_legacy_event=check
+
     def test_one_time_legacy_event_pass_is_bounded_retryable_and_never_creates_marker(self):
         store=self.open('NSW',create=True)
         for i in range(9):
@@ -98,26 +117,32 @@ class RuntimeJournalTests(unittest.TestCase):
             request=store.reserve('full',at,timedelta(0));store.handoff(request,at);store.response(request,200,at)
             store.complete([request],'full','success',at,at)
         store.activate_checkpoint()
-        store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
+        self.synthetic_legacy_verifier(store,enable=True)
         paths=sorted(str(path.relative_to(self.root)) for path in self.root.rglob('*'))
         before=store.legacy_event_retirement_preview()
         self.assertEqual(paths,sorted(str(path.relative_to(self.root)) for path in self.root.rglob('*')))
         self.assertEqual((before['remaining_slots'],before['batch_slots']),(36,32))
         self.assertFalse(before['legacy_retirement_marker'])
-        Disk.fail_head=True
+        original=journal.Journal._save_head;calls=[]
+        def fail_second(handle,record):
+            calls.append(True)
+            if len(calls)==2:raise OSError('injected head switch failure')
+            return original(handle,record)
+        journal.Journal._save_head=fail_second
         try:
             with self.assertRaises(OSError):store.retire_legacy_events_once(review_token=before['review_token'])
-        finally:Disk.fail_head=False
+        finally:journal.Journal._save_head=original
         self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
         self.assertEqual(len(store.charges()),9)
-        self.assertEqual(store.legacy_event_retirement_preview()['review_token'],before['review_token'])
-        self.assertEqual(store.retire_legacy_events_once(review_token=before['review_token'])['processed_slots'],32)
+        retry=store.legacy_event_retirement_preview();self.assertTrue(retry['retry_intent'])
+        self.assertNotEqual(retry['review_token'],before['review_token'])
+        self.assertEqual(store.retire_legacy_events_once(review_token=retry['review_token'])['processed_slots'],32)
         self.assertEqual(len(store.charges()),9)
         self.assertFalse((store._journal_path()/journal.RETIREMENT).exists())
         with self.assertRaisesRegex(ValueError,'routine_legacy_once_review_changed'):
             store.retire_legacy_events_once(review_token=before['review_token'])
         store.close();store=self.open('NSW')
-        store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
+        self.synthetic_legacy_verifier(store)
         review=store.legacy_event_retirement_preview()
         self.assertEqual((review['remaining_slots'],review['batch_slots']),(4,4))
         self.assertEqual(store.retire_legacy_events_once(review_token=review['review_token'])['processed_slots'],4)
@@ -133,6 +158,7 @@ class RuntimeJournalTests(unittest.TestCase):
         store=self.open('NSW',create=True)
         request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
         store.complete([request],'full','success',NOW,NOW);store.activate_checkpoint()
+        self.synthetic_legacy_verifier(store,enable=True)
         token=store.legacy_event_retirement_preview()['review_token']
         store.reserve('full',NOW+timedelta(minutes=1),timedelta(0))
         with self.assertRaisesRegex(ValueError,'routine_legacy_once_held'):
@@ -144,6 +170,7 @@ class RuntimeJournalTests(unittest.TestCase):
         store=self.open('NSW',create=True)
         request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
         store.complete([request],'full','success',NOW,NOW);store.activate_checkpoint()
+        self.synthetic_legacy_verifier(store,enable=True)
         review=store.legacy_event_retirement_preview()
         with self.assertRaisesRegex(ValueError,'routine_legacy_once_review_invalid'):
             store.retire_legacy_events_once(review_token='invalid')
@@ -153,6 +180,134 @@ class RuntimeJournalTests(unittest.TestCase):
         self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
         self.assertEqual(len(store.charges()),1)
         self.assertFalse((store._journal_path()/journal.RETIREMENT).exists())
+
+    def test_one_time_legacy_event_execution_is_disabled_pending_verification(self):
+        store=self.open('NSW',create=True)
+        request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
+        store.complete([request],'full','success',NOW,NOW);store.activate_checkpoint()
+        self.synthetic_legacy_verifier(store)
+        review=store.legacy_event_retirement_preview()
+        with self.assertRaisesRegex(ValueError,'routine_legacy_once_proof_required'):
+            store.retire_legacy_events_once(review_token=review['review_token'])
+        self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
+        self.assertEqual(len(store.charges()),1)
+
+    def test_one_time_legacy_review_refuses_changed_or_missing_events(self):
+        store=self.open('NSW',create=True)
+        request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
+        store.complete([request],'full','success',NOW,NOW);store.activate_checkpoint()
+        self.synthetic_legacy_verifier(store,enable=True)
+        paths=sorted(store.path.rglob('e-*.json')); original=paths[0].read_bytes()
+        paths[0].write_bytes(original+b'changed')
+        with self.assertRaisesRegex(ValueError,'routine_legacy_once_event_changed'):
+            store.legacy_event_retirement_preview()
+        self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
+        paths[0].unlink()
+        with self.assertRaisesRegex(ValueError,'routine_legacy_once_event_missing'):
+            store.legacy_event_retirement_preview()
+        self.assertEqual(len(list(store.path.rglob('e-*.json'))),3)
+        self.assertEqual(len(store.charges()),1)
+
+    def test_one_time_legacy_review_refuses_oversized_event(self):
+        store=self.open('NSW',create=True)
+        request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
+        store.complete([request],'full','success',NOW,NOW);store.activate_checkpoint()
+        self.synthetic_legacy_verifier(store,enable=True)
+        path=sorted(store.path.rglob('e-*.json'))[0]
+        path.write_bytes(b'x'*(storage.MAX_LEGACY_EVENT_BYTES+1))
+        with self.assertRaisesRegex(ValueError,'routine_legacy_once_event_too_large'):
+            store.legacy_event_retirement_preview()
+        self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
+        self.assertEqual(len(store.charges()),1)
+
+    def test_one_time_intent_blocks_broad_authority_until_retry(self):
+        store=self.open('NSW',create=True)
+        request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
+        store.complete([request],'full','success',NOW,NOW);store.activate_checkpoint()
+        self.synthetic_legacy_verifier(store,enable=True)
+        review=store.legacy_event_retirement_preview()
+        original=store._checked_legacy_event
+        def interrupt(io,name,expected,*,remove,missing_ok):
+            if remove:raise OSError('injected interruption before unlink')
+            return original(io,name,expected,remove=remove,missing_ok=missing_ok)
+        store._checked_legacy_event=interrupt
+        with self.assertRaises(OSError):store.retire_legacy_events_once(review_token=review['review_token'])
+        self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
+        with self.assertRaisesRegex(ValueError,'routine_legacy_once_intent_pending'):
+            store.authorise_retirement()
+        self.assertFalse((store._journal_path()/journal.RETIREMENT).exists())
+        store._checked_legacy_event=original
+        retry=store.legacy_event_retirement_preview();self.assertTrue(retry['retry_intent'])
+        self.assertEqual(store.retire_legacy_events_once(review_token=retry['review_token'])['removed_files_this_call'],4)
+        self.assertEqual(len(store.charges()),1)
+
+    def test_one_time_intent_commit_failure_never_unlinks(self):
+        store=self.open('NSW',create=True)
+        request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
+        store.complete([request],'full','success',NOW,NOW);store.activate_checkpoint()
+        self.synthetic_legacy_verifier(store,enable=True)
+        review=store.legacy_event_retirement_preview();original=journal.Journal._save_head
+        def fail(*args):raise OSError('injected intent commit failure')
+        journal.Journal._save_head=fail
+        try:
+            with self.assertRaises(OSError):store.retire_legacy_events_once(review_token=review['review_token'])
+        finally:journal.Journal._save_head=original
+        self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
+        self.assertEqual(len(store.charges()),1)
+        retry=store.legacy_event_retirement_preview()
+        self.assertFalse(retry['retry_intent'])
+        self.assertEqual(retry['review_token'],review['review_token'])
+        self.assertEqual(store.retire_legacy_events_once(review_token=retry['review_token'])['removed_files_this_call'],4)
+
+    def test_one_time_intent_rechecks_remaining_files_before_retry(self):
+        store=self.open('NSW',create=True)
+        request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
+        store.complete([request],'full','success',NOW,NOW);store.activate_checkpoint()
+        self.synthetic_legacy_verifier(store,enable=True)
+        review=store.legacy_event_retirement_preview(); original=store._checked_legacy_event; removed=[]
+        def interrupt(io,name,expected,*,remove,missing_ok):
+            if remove and len(removed)==2:raise OSError('injected partial unlink')
+            result=original(io,name,expected,remove=remove,missing_ok=missing_ok)
+            if remove and result:removed.append(name)
+            return result
+        store._checked_legacy_event=interrupt
+        with self.assertRaises(OSError):store.retire_legacy_events_once(review_token=review['review_token'])
+        store._checked_legacy_event=original
+        remaining=sorted(store.path.rglob('e-*.json'));self.assertEqual(len(remaining),2)
+        raw=remaining[0].read_bytes();remaining[0].write_bytes(raw+b'changed')
+        with self.assertRaisesRegex(ValueError,'routine_legacy_once_event_changed'):
+            store.legacy_event_retirement_preview()
+        self.assertEqual(len(list(store.path.rglob('e-*.json'))),2)
+        remaining[0].write_bytes(raw)
+        retry=store.legacy_event_retirement_preview();self.assertTrue(retry['retry_intent'])
+        result=store.retire_legacy_events_once(review_token=retry['review_token'])
+        self.assertEqual((result['processed_slots'],result['removed_files_this_call']),(4,2))
+        self.assertEqual(len(store.charges()),1)
+
+    def test_cutover_records_exact_bounded_legacy_event_proofs(self):
+        store=self.open('NSW',create=True)
+        request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
+        store.complete([request],'full','success',NOW,NOW)
+        paths=sorted(store.path.rglob('e-*.json'))
+        expected=[hashlib.sha256(path.read_bytes()).hexdigest() for path in paths]
+        store.activate_checkpoint()
+        self.assertEqual(store.state()['legacy_event_proofs'],expected)
+        store.close();store=self.open('NSW')
+        self.assertEqual(store.state()['legacy_event_proofs'],expected)
+        self.assertEqual(len(store.charges()),1)
+
+    def test_cutover_proof_limit_fails_closed_without_blocking_migration(self):
+        store=self.open('NSW',create=True)
+        request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
+        store.complete([request],'full','success',NOW,NOW)
+        original=storage.MAX_LEGACY_EVENT_PROOFS;storage.MAX_LEGACY_EVENT_PROOFS=3
+        try:store.activate_checkpoint()
+        finally:storage.MAX_LEGACY_EVENT_PROOFS=original
+        self.assertNotIn('legacy_event_proofs',store.state())
+        self.assertEqual(len(store.charges()),1)
+        with self.assertRaisesRegex(ValueError,'routine_legacy_once_event_proof_required'):
+            store.legacy_event_retirement_preview()
+        self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
 
     def test_one_time_legacy_events_require_committed_activation(self):
         store=self.open('NSW',create=True)
@@ -179,7 +334,7 @@ class RuntimeJournalTests(unittest.TestCase):
         for at in (NOW,NOW+timedelta(days=1)):
             request=store.reserve('full',at,timedelta(0));store.handoff(request,at);store.response(request,200,at)
             store.complete([request],'full','success',at,at)
-        store.activate_checkpoint();store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
+        store.activate_checkpoint();self.synthetic_legacy_verifier(store,enable=True)
         review=store.legacy_event_retirement_preview()
         self.assertEqual((review['remaining_slots'],review['batch_slots']),(8,4))
         self.assertEqual(store.retire_legacy_events_once(review_token=review['review_token'])['processed_slots'],4)
@@ -203,6 +358,30 @@ class RuntimeJournalTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,'routine_legacy_once_classification_invalid'):
                     store.legacy_event_retirement_preview()
         self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
+
+    def test_one_time_legacy_review_rejects_invalid_durable_intents(self):
+        store=self.open('NSW',create=True)
+        request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
+        store.complete([request],'full','success',NOW,NOW);store.activate_checkpoint()
+        self.synthetic_legacy_verifier(store,enable=True)
+        base={'schema':'fpa.routine.legacy-event-intent.v1','day':NOW.date().isoformat(),'first':1,'last':4}
+        for intent in ({**base,'schema':'unknown'},{**base,'day':'2026-12-13'},
+                       {**base,'first':2},{**base,'last':5},{**base,'first':True},
+                       {**base,'extra':1}):
+            with self.subTest(intent=intent):
+                handle=store._open_journal()
+                try:
+                    anchor,projection,tail,_,head=handle.load();self.assertFalse(tail)
+                    projection['legacy_event_intent']=intent
+                    handle.checkpoint(anchor,projection,previous=head)
+                finally:handle.close()
+                with self.assertRaisesRegex(ValueError,'routine_legacy_once_intent_invalid'):
+                    store.legacy_event_retirement_preview()
+                with self.assertRaisesRegex(ValueError,'routine_legacy_once_intent_pending'):
+                    store.authorise_retirement()
+        self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
+        self.assertEqual(len(store.charges()),1)
+        self.assertFalse((store._journal_path()/journal.RETIREMENT).exists())
 
     def test_legacy_root_validation_preserves_strict_sorted_unique_hex(self):
         store=self.open('NSW',create=True)
