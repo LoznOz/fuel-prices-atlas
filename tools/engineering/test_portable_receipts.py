@@ -18,8 +18,13 @@ def sample(tmp_path, role='library'):
     policy = root / 'engineering/policy.json'
     policy.parent.mkdir()
     nodes = ['tests/test_example.py::test_synthetic']
-    policy.write_text(json.dumps({'expected_collections': {role: canonical(nodes)},
-        'expected_fixture_profiles': {role: [fixture_fingerprint(root)]}}), encoding='utf-8')
+    collections = {role: canonical(nodes)}
+    profiles = {role: [fixture_fingerprint(root)]}
+    if role == 'native':
+        collections['atlas'] = canonical(['tests/test_other.py::test_full_atlas'])
+        profiles['atlas'] = profiles['native']
+    policy.write_text(json.dumps({'expected_collections': collections,
+        'expected_fixture_profiles': profiles}), encoding='utf-8')
     code = code_fingerprint(root)
     source = tmp_path / 'private-runner'
     obs = source / (role + '-observations')
@@ -32,10 +37,37 @@ def sample(tmp_path, role='library'):
     (source / (role + '.xml')).write_text('<testsuite tests="1" failures="0" errors="0" skipped="0" hostname="PRIVATE">'
         '<testcase classname="private.path" name="test_synthetic"><system-out>PRIVATE</system-out></testcase>'
         '</testsuite>', encoding='utf-8')
-    (source / 'native-review.json').write_text(json.dumps({'status': 'PASS', 'role': role, 'facts': [
+    (source / 'native-review.json').write_text(json.dumps({'status': 'PASS', 'role': 'atlas' if role == 'native' else role, 'facts': [
         {'code_sha256': code, 'collection_sha256': canonical(nodes), 'fixture_sha256': fixture_fingerprint(root)}],
         'files': {role + '.xml': digest((source / (role + '.xml')).read_bytes())}}), encoding='utf-8')
     return root, source, module
+
+
+def test_atlas_native_exports_only_the_bound_native_collection(tmp_path):
+    root, source, module = sample(tmp_path, 'native')
+    portable, restored = tmp_path / 'portable', tmp_path / 'restored'
+    export(source, root, portable, 'atlas')
+    restore(portable, root, restored, 'native')
+    assert Path(json.loads((restored / 'imports.json').read_text())['modules'][0]['path']) == module
+    with pytest.raises(ValueError, match='policy mismatch'):
+        restore(portable, root, tmp_path / 'not-full-atlas', 'atlas')
+    with pytest.raises(ValueError, match='repository'):
+        export(source, root, tmp_path / 'not-a-repository', 'native')
+
+
+def test_atlas_native_rejects_unbound_or_failing_evidence(tmp_path):
+    root, source, _ = sample(tmp_path, 'native')
+    report_path = source / 'native-review.json'
+    report = json.loads(report_path.read_text())
+    report['facts'][0]['collection_sha256'] = 'wrong'
+    report_path.write_text(json.dumps(report))
+    with pytest.raises(ValueError, match='does not bind'):
+        export(source, root, tmp_path / 'unbound', 'atlas')
+    report['facts'][0]['collection_sha256'] = canonical(['tests/test_example.py::test_synthetic'])
+    report['status'] = 'FAIL'
+    report_path.write_text(json.dumps(report))
+    with pytest.raises(ValueError, match='complete native'):
+        export(source, root, tmp_path / 'failed', 'atlas')
 
 
 def test_contribution_export_records_complete_atlas_without_native_claim(tmp_path):

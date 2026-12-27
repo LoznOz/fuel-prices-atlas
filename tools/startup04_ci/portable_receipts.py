@@ -16,13 +16,15 @@ MODULE = re.compile(r'(?:custom_components\.fuel_prices_atlas\._vendor\.)?(fuelp
 
 
 def _source(root, role):
-    if role not in ('atlas', 'library'):
+    if role not in ('atlas', 'library', 'native'):
         raise ValueError('unsupported lane')
     return root / ('src' if role == 'library' else 'custom_components/fuel_prices_atlas/_vendor')
 
 
 def export(source, root, destination, role, *, contribution=False):
     source, root, destination = map(lambda p: Path(p).resolve(), (source, root, destination))
+    if role not in ('atlas', 'library'):
+        raise ValueError('export role identifies the repository')
     if destination.exists():
         raise ValueError('destination already exists')
     policy = json.loads((root / 'engineering/policy.json').read_text(encoding='utf-8'))
@@ -32,14 +34,17 @@ def export(source, root, destination, role, *, contribution=False):
         raise ValueError('Contribution covers the Atlas lane only')
     if report is not None and (report.get('status') != 'PASS' or report.get('role') != role):
         raise ValueError('complete native run required')
-    observations = source / (role + '-observations')
+    # Atlas native acceptance deliberately runs its native collection in the
+    # isolated namespace; Contribution separately runs the full Atlas suite.
+    lane = 'native' if role == 'atlas' and not contribution else role
+    observations = source / (lane + '-observations')
     collected = json.loads((observations / 'collection.json').read_text(encoding='utf-8'))
     imports = json.loads((observations / 'imports.json').read_text(encoding='utf-8'))
     nodes, executed, subtests = (collected[key] for key in ('nodes', 'executed_nodes', 'subtest_nodes'))
     if (collected['code_sha256'] != code or imports['code_sha256'] != code
             or collected['fixture_sha256'] != fixture_fingerprint(root)
-            or collected['fixture_sha256'] not in policy['expected_fixture_profiles'][role]
-            or canonical(nodes) != policy['expected_collections'][role]
+            or collected['fixture_sha256'] not in policy['expected_fixture_profiles'][lane]
+            or canonical(nodes) != policy['expected_collections'][lane]
             or not nodes or len(nodes) != len(set(nodes)) or set(nodes) != set(executed)
             or len(executed) != len(nodes) or not set(subtests) <= set(nodes)
             or any(collected[key] for key in ('deselected', 'xfail', 'xpass', 'exitstatus'))):
@@ -49,11 +54,11 @@ def export(source, root, destination, role, *, contribution=False):
         raise ValueError('native report does not bind the observed suite')
     if any(not isinstance(node, str) or len(node) > 1000 or any(ord(c) < 32 for c in node) for node in nodes):
         raise ValueError('invalid test node')
-    junit_path = source / (role + '.xml')
+    junit_path = source / (lane + '.xml')
     facts = junit_facts(junit_path)
     if (any(facts[k] for k in ('failures', 'errors', 'skipped'))
             or facts['case_records'] != len(nodes) or facts['tests'] != len(nodes) + len(subtests)
-            or (report is not None and report.get('files', {}).get(role + '.xml') != facts['sha256'])):
+            or (report is not None and report.get('files', {}).get(lane + '.xml') != facts['sha256'])):
         raise ValueError('incomplete or failing JUnit')
     suite = ET.Element('testsuite', {key: str(facts[key]) for key in ('tests', 'failures', 'errors', 'skipped')})
     for case in ET.parse(junit_path).getroot().iter('testcase'):
@@ -139,10 +144,11 @@ if __name__ == '__main__':
     parser.add_argument('--source', required=True)
     parser.add_argument('--root', required=True)
     parser.add_argument('--destination', required=True)
-    parser.add_argument('--role', choices=('atlas', 'library'), required=True)
+    parser.add_argument('--role', choices=('atlas', 'library', 'native'), required=True)
     parser.add_argument('--contribution', action='store_true')
     args = parser.parse_args()
     if args.action == 'export':
+        if args.role == 'native': parser.error('export role identifies the repository')
         export(args.source, args.root, args.destination, args.role, contribution=args.contribution)
     else:
         if args.contribution: parser.error('--contribution is for export only')

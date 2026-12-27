@@ -72,6 +72,10 @@ evidence to be reused for isolated UI work.
 
 G-05 additionally requires independently source-bound `linux-library` acceptance;
 an Atlas/Core native result cannot substitute for the standalone library lane.
+The native Atlas exporter binds the native collection from its isolated run;
+Contribution independently exports the complete Atlas collection. Restore the
+former with the explicit `native` lane, which cannot satisfy the Atlas full-suite
+collection check.
 The native filesystem selection has its own complete collection/fixture receipts,
 not a minimum case-count proxy. Local enrolment preserves those native pins.
 Native coverage includes partial writes, pre/post-publication persistence errors,

@@ -1,5 +1,8 @@
 # Changelog
 
+- Corrected the isolated native evidence export to bind its actual native test
+  collection, while retaining the independent full Atlas contribution checks.
+
 ## Unreleased — v0.2.0b6.dev6 controlled test candidate
 
 This candidate is for controlled testing. Physical storage outcomes, public b6
