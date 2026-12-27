@@ -1,8 +1,5 @@
 # Changelog
 
-- Corrected the isolated native evidence export to bind its actual native test
-  collection, while retaining the independent full Atlas contribution checks.
-
 ## Unreleased — v0.2.0b6.dev6 controlled test candidate
 
 This candidate is for controlled testing. Physical storage outcomes, public b6
@@ -10,6 +7,8 @@ acceptance and the reviewed one-off reset remain open. No migration, provider
 request or deletion is authorised by the candidate; an existing broad retirement
 marker retains its original scope and must be reviewed before operational use.
 
+- Correct the isolated native evidence export to bind its actual native test
+  collection, while retaining the independent full Atlas contribution checks.
 - Enrol local verification collections and fixture profiles only after both full
   lanes succeed, retaining the library's existing evidence references.
 - Harden shared navigation-icon positioning so circular backgrounds stay within
