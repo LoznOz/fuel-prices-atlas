@@ -252,30 +252,37 @@ class FuelCheckDomainStatus(SensorEntity):
         if self._removed:return
         if self._host.data.get(DATA) is not cache:return
         if cache is not None and signature(cache)!=revision:return
-        self._source_available=cache is not None
-        self._profile_enabled=bool(cache is not None and cache.enabled)
-        self._details=domains.get(self.selector,{})
+        profile_enabled=bool(cache is not None and cache.enabled)
         try:
             from .operational_issues import manager
-            await manager(self._host).update(self.selector,self._details,self._profile_enabled,
-                current=lambda:not self._removed and self._host.data.get(DATA) is cache)
+            from .operational_issues import connection
+            source=connection(self.selector)
+            await manager(self._host).update(source,domains.get(source,{}),profile_enabled,
+                current=lambda:not self._removed and self._host.data.get(DATA) is cache
+                    and (cache is None or signature(cache)==revision))
         except Exception:
             # Diagnostic preferences must not interrupt provider status or prices.
             self._host.data['_fpa_issue_diagnostic_status']='preferences_require_review'
         if self._removed:return
+        if self._host.data.get(DATA) is not cache:return
+        if cache is not None and signature(cache)!=revision:return
+        self._source_available=cache is not None
+        self._profile_enabled=profile_enabled
+        self._details=domains.get(self.selector,{})
         self.async_write_ha_state()
     @property
     def native_value(self):
         return cache_status(self._details,self._profile_enabled,self._source_available)
     @property
     def extra_state_attributes(self):
+        from .operational_issues import connection
         details=self._details
         return {'source_selector':self.selector,
             'source_domain':'nsw-side-including-act' if self.selector=='NSW' else 'tas-side' if self.selector=='TAS' else self.selector,
             'coverage_complete':details.get('coverage_complete',False),
             'source_timezone':details.get('source_timezone','unknown'),
             'acquired_utc':details.get('acquisition_finished_at'),
-            'operational_issue_count':sum(item['provider']==self.selector for item in
+            'operational_issue_count':sum(item['provider']==connection(self.selector) for item in
                 getattr(self._host.data.get('_fpa_operational_issues_v1'),'active',{}).values()),
             **operational_attributes(details)}
 

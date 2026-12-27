@@ -80,4 +80,11 @@ const out=process.argv[2],engine=process.argv[3]||'chromium';fs.mkdirSync(out,{r
   assert.deepEqual(errors,[]);results.push({device,theme,outcome:'PASS'});await ctx.close();
  }
  }finally{await browser.close();fs.writeFileSync(path.join(out,'readiness-'+engine+'.json'),JSON.stringify(results,null,2));}
+ if(process.platform==='linux'){
+  const native=await require('../visual_review/test_native_ui.cjs').runNative({engine,out});
+  console.log(JSON.stringify({scope:'genuine native HA dialogs',engine,status:'PASS',journeys:native}));
+ }else{
+  const blocked={scope:'genuine native HA dialogs',engine,status:'BLOCKED',reason:'Full native journeys require the verified Linux environment. Windows lacks compatible official audio dependency wheels; existing frontend journeys above are separate.'};
+  fs.writeFileSync(path.join(out,'native-'+engine+'-blocked.json'),JSON.stringify(blocked,null,2));console.log(JSON.stringify(blocked));
+ }
 })().catch(e=>{console.error(e);process.exitCode=1;});

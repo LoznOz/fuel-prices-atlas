@@ -10,7 +10,7 @@ SCHEMA='fpa.support.v1'
 STATES=frozenset(('available','acquired_cache','missing','expired','unknown_acquisition','future_acquisition',
     'acquired','not_configured','not_fetched','acquisition_disabled','acquisition_failed','invalid_auth',
     'unavailable','not_started','accepted','rejected','write_failed','not_measured','use_not_cleared',
-    'eligible_by_review_policy'))
+    'eligible_by_review_policy','updating'))
 TIMING_KEYS=('component_setup','config_entry','owner_entry_setup','owner_cache_setup','owner_nsw_cache_setup',
     'owner_monitor_setup','owner_initial_monitor_evaluation','owner_sensor_setup','monitor_evaluation',
     'local_review_restore','local_private_storage','managed_provider_extension','local_NSW_restore',
@@ -51,7 +51,7 @@ def stamp(value):
         result=datetime.fromisoformat(value)
         return result.astimezone(UTC).isoformat() if result.utcoffset() is not None else None
     except (ValueError,TypeError):return None
-def public_version(value):return value if type(value) is str and re.fullmatch(r'[0-9][0-9A-Za-z.+-]{0,70}',value) else 'unavailable'
+def public_version(value):return value if type(value) is str and re.fullmatch(r'v?[0-9][0-9A-Za-z.+-]{0,70}',value) else 'unavailable'
 
 
 def background(source,facts,cache):
@@ -63,7 +63,11 @@ def background(source,facts,cache):
     intervention=None if action is None else reason in REVIEW_STATES or action=='hold' and reason=='budget_constrained'
     if reason=='uncertain_request' and source=='VIC' and facts.get('runtime_enabled'):
         intervention=False
-    if error in ('vic_options_requires_review','qld_options_requires_review'):
+    if source=='WA' and facts.get('operational_message'):
+        explanation=facts['operational_message']
+        next_action=('Review the recorded FuelWatch state before authorising another request.' if intervention else
+                     'Allow the existing FuelWatch scheduler to check eligible daily selections.' if configured else None)
+    elif error in ('vic_options_requires_review','qld_options_requires_review'):
         explanation='FPA could not apply the saved provider options. New acquisition is blocked.'
         if failure and failure['reason'] in ('routine_compliance_receipt_conflict','compliance_receipt_integrity'):
             explanation+=' The saved cache receipt did not match the active provider conditions.'
@@ -111,6 +115,7 @@ def background(source,facts,cache):
         'explanation':explanation,'data_impact':impact,'next_action':next_action,'configuration_failure':failure,
         'validation':facts.get('validation'),'local_replay':facts.get('local_replay'),'expired_validation':expired_validation,
         'last_verified_acquisition':evidence,'last_verified_stage_explanation':STAGE_TEXT.get(evidence['stage']) if evidence else None,
+        **({'schedule_explanation':facts['schedule_explanation']} if facts.get('schedule_explanation') else {}),
         **({'nt_batch_progress':facts['nt_batch_progress']} if facts.get('nt_batch_progress') is not None else {})}
 
 
@@ -244,7 +249,8 @@ def routine_facts(routine,configuration_failures):
             except (TypeError,ValueError,KeyError):
                 configured=None;decision={}
             if not decision and error:decision={'action':'hold','state':'integrity_review_required'}
-            enabled=routine.enabled(p);active=bool(routine.refreshing.get(p))
+            enabled=routine.enabled(p);active=routine.acquisition_in_progress(p)
+            if p=='WA':active=decision.get('acquisition_in_progress') is True
             failure=max((v for v in configuration_failures if v['provider']==p),key=lambda v:v['at_utc'],default=None)
             if failure:
                 cause=failure['causes'][0]
@@ -265,6 +271,9 @@ def routine_facts(routine,configuration_failures):
                 'runtime_error':error,'configuration_failure':failure,
                 'last_verified_acquisition':acquisition_evidence(s,reserve[-1] if reserve else None,provider=p)}
             if p=='NT':recovery[p]['nt_batch_progress']=routine.nt_batch_progress(decision)
+            if p=='WA':
+                recovery[p]['operational_message']=decision.get('message')
+                recovery[p]['schedule_explanation']=decision.get('schedule_explanation')
     return activity,recovery
 
 

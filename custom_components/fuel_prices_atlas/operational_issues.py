@@ -6,7 +6,7 @@ from homeassistant.helpers.storage import Store
 KEY = '_fpa_operational_issues_v1'
 HOLD_TEXT = {
     'authentication_failure': ('Provider access needs review', 'The provider rejected the configured access.', 'Review the connection credentials and provider access conditions.'),
-    'uncertain_request': ('A request outcome needs review', 'A reserved request has no confirmed terminal outcome and remains charged.', 'Preserve its journal evidence and review the supported recovery path before another request.'),
+    'uncertain_request': ('An interrupted update needs review', 'An update stopped without a confirmed result. Its request is still counted.', 'Open Update management to review the saved evidence before resuming updates.'),
     'clock_untrusted': ('Recorded time needs review', 'Recorded acquisition times conflict with the current clock.', 'Check Home Assistant time and retained evidence before resuming updates.'),
     'consent_expired': ('Acquisition authority expired', 'The local acquisition authorisation has ended.', 'Review the source conditions and obtain the applicable bounded authorisation before resuming.'),
     'repeated_validation_failure': ('Repeated response validation failure', 'The retained response failed the same validation repeatedly.', 'Review response validation and the supported recovery action.'),
@@ -17,8 +17,26 @@ HOLD_TEXT = {
     'credential_review_required': ('Provider access needs review', 'The provider rejected the configured access.', 'Review the connection credentials and provider access conditions.'),
 }
 
+ISSUE_STATES = (*HOLD_TEXT, 'acquisition_review', 'expired_prices')
+
+
+def _connection_scope(provider):
+    """Use the connector's declared regions and existing accounting owner."""
+    from .managed_profiles import ACCOUNT_FOR_SERVICE, DEFINITIONS
+    for definition in DEFINITIONS:
+        account=ACCOUNT_FOR_SERVICE.get(definition.service)
+        if account is not None and (provider==account or provider in definition.regions):
+            return account,tuple(dict.fromkeys((account,*definition.regions)))
+    return provider,(provider,)
+
+
+def connection(provider):
+    """One notification owner per declared provider connection."""
+    return _connection_scope(provider)[0]
+
 
 def classify(provider, details, enabled=True):
+    provider=connection(provider)
     if provider=='Station':
         if not details.get('actionable_issues'):return None
         return dict(id='Station:association_review',provider='Station',severity='warning',
@@ -33,6 +51,11 @@ def classify(provider, details, enabled=True):
         return None
     if details.get('credential_status') in ('invalid_auth', 'rejected') or details.get('fetch_status') == 'invalid_auth':
         state = 'credential_review_required'
+    # A reservation is pending throughout an ordinary transaction. Only the
+    # active runtime owner can identify that work as progressing; stale refresh
+    # labels, cache availability and elapsed time confer no such authority.
+    if state=='uncertain_request' and details.get('acquisition_in_progress') is True:
+        return None
     if state in HOLD_TEXT:
         title, cause, remedy = HOLD_TEXT[state]
         severity = 'warning' if state=='consent_expired' else 'error'
@@ -64,6 +87,7 @@ class Issues:
         self.decisions={}
         self.active={}
         self.notified={}
+        self.cleaned=set()
 
     async def load(self):
         if self.loaded:return
@@ -99,17 +123,29 @@ class Issues:
             await self._update(provider,details,enabled,current)
 
     async def _update(self, provider, details, enabled, current):
+        provider,aliases=_connection_scope(provider)
         issue=classify(provider,details,enabled)
-        old=[key for key,item in self.active.items() if item['provider']==provider]
+        old=[key for key,item in self.active.items() if item['provider'] in aliases]
         resolved=[]
         for key in old:
             if issue is None or key!=issue['id']:
                 resolved.append(key)
         # Resolve retained decisions at restart too, so a later fault is a new episode.
-        resolved.extend(key for key in self.decisions if key.startswith(provider+':') and
+        resolved.extend(key for key in self.decisions if key.split(':',1)[0] in aliases and
                         (issue is None or key!=issue['id']))
+        # A newly loaded manager has no in-memory active/notified history. Clear
+        # only our finite known IDs, including the former regional aliases.
+        if provider not in self.cleaned:
+            states=('association_review',) if provider=='Station' else ISSUE_STATES
+            resolved.extend(alias+':'+state for alias in aliases for state in states
+                            if issue is None or alias+':'+state!=issue['id'])
+        resolved=list(dict.fromkeys(resolved))
         if resolved:
             decisions={key:value for key,value in self.decisions.items() if key not in resolved}
+            if issue and issue['id'] not in decisions:
+                prior=next((self.decisions[alias+':'+issue['id'].split(':',1)[1]] for alias in aliases
+                            if alias+':'+issue['id'].split(':',1)[1] in self.decisions),None)
+                if prior is not None:decisions[issue['id']]=prior
             if decisions!=self.decisions:
                 packet=dict(preferences=self.preferences,decisions=decisions)
                 await self.store.async_save(packet)
@@ -120,8 +156,16 @@ class Issues:
             for key in resolved:
                 self.active.pop(key,None);self.notified.pop(key,None)
                 persistent_notification.async_dismiss(self.hass,'fpa_issue_'+key)
+            self.cleaned.add(provider)
         if issue:
             if current is not None and not current():return
+            from .data import runtime
+            from .managed_profiles import ACCOUNT_FOR_SERVICE
+            definition=next((d for d in runtime(self.hass).definitions
+                if ACCOUNT_FOR_SERVICE.get(d.service)==provider),None)
+            if definition is not None:
+                view=definition.presentation
+                issue['service']=(view.options_title or view.provider_title) if view else definition.title
             self.active[issue['id']]=issue
             self.notify(issue)
 
@@ -133,14 +177,18 @@ class Issues:
             return
         now=datetime.now(UTC)
         until=decision.get('until')
-        if until is not None and now<datetime.fromisoformat(until):return
-        if decision.get('action') in ('acknowledge','dismiss') and until is None:return
+        if until is not None and now<datetime.fromisoformat(until):
+            persistent_notification.async_dismiss(self.hass,'fpa_issue_'+key)
+            return
+        if decision.get('action') in ('acknowledge','dismiss') and until is None:
+            persistent_notification.async_dismiss(self.hass,'fpa_issue_'+key)
+            return
         reminder=self.preferences['reminder_minutes']
         last=self.notified.get(key)
         if last is not None and (not reminder or now<last+timedelta(minutes=reminder)):return
         content=issue['cause']+' '+issue['impact']+' '+issue['remedy']
         content+=' [Review FPA issues](/fuel-prices-atlas?fpa_issue='+key+')'
-        persistent_notification.async_create(self.hass,content,title='FPA '+issue['provider']+' — '+issue['title'],notification_id='fpa_issue_'+key)
+        persistent_notification.async_create(self.hass,content,title='FPA '+issue.get('service',issue['provider'])+' — '+issue['title'],notification_id='fpa_issue_'+key)
         self.notified[key]=now
 
     def public(self):

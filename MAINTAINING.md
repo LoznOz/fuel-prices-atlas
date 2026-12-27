@@ -43,6 +43,65 @@ package assets and visible simulation limits are mandatory. A synthetic map or
 native-flow fixture does not establish physical Home Assistant acceptance.
 Preserve existing review feedback; use a new workspace for independent testing.
 
+Interactive review uses the shipped version-bound frontend. Existing screenshot,
+Help, journey and scenario views remain available and explicitly synthetic. Native
+HA dialog review uses the genuine matching Core 2026.12.0 and official frontend
+20261125.4, provisioned as development dependencies only. It is a separate owned
+synthetic HA installation, without operational credentials, provider access or
+production runtime dependencies. An ordinary gallery fixture is not native proof.
+
+Native sessions use an exact committed component snapshot and an explicit
+published release or intended-version development candidate identity. They show
+version, complete commit, generation date and status. Keep published b5 as the
+verified default/reference and Dev76 historical. Preserve all captures and
+feedback. Use fresh headless test profiles; never attach personal browser sessions.
+The isolated backend denies external and undeclared local networking and access
+to operational storage. Map tiles/search remain blocked; native selectors do not
+establish geographical geocoding or physical Companion/HAOS acceptance.
+
+### Genuine native review: platform and source checks
+
+Native review is developer tooling, separate from the verified gallery/default.
+Use `tools/visual_review/native_review.py prepare` with `--workspace` pointing to
+an explicitly owned `FPA_UI_Review_Native` outside Git, `--source`, exact `--commit`
+and `--status`. Candidates also require `--intended-version`; the manifest stays
+unchanged. `serve <descriptor>` starts only its loopback synthetic Core. `register
+--review-workspace <existing-workspace> <descriptor>` adds an explicit native
+selection without changing the gallery/default. A published selection must match
+the existing verified published gallery identity and source commit. Use only the
+printed synthetic login and `SYNTHETIC-` credential values.
+
+The maintained reviewer exposes `/native?revision=<exact-revision>`, validates
+source hashes and live identity, and shows the actual Core service-bootstrap
+preflight separately from backend health. Missing dependencies produce an explicit
+blocked page; an HTTP listener or successful login does not establish working
+native dialogs. Retain the existing FPA preview/gallery and historical feedback.
+
+Current Windows limitation: genuine Core `get_services` validates supported
+features by importing all base component classes, including Assist. Its official
+`pymicro-vad==1.0.1` and `pyspeex-noise==1.0.2` dependencies have no compatible
+Windows wheels and no documented Windows build route. No native compiler is
+installed. Do not fabricate service responses, replace native controls, patch
+Core or relax storage/network guards to clear this blocker. Local interactive
+native journeys remain incomplete pending a separately agreed platform/build
+approach; the native page accurately reports this. This is unrelated to the
+published integration's HAOS operation.
+
+Existing Linux Contribution CI provisions the official development-only pins
+before offline execution and runs `test_native_ui.cjs` through the existing
+Chromium/WebKit readiness lane. The stock Linux compiler builds the official
+vendored C++ dependencies; no new workflow, local Linux infrastructure or production dependency
+is introduced. Required Linux native failures fail Contribution verification.
+The native CI configuration uses a fresh, bounded, nonroot-owned 0700 directory
+under `/var/lib`, following the existing native verification placement. The
+runner `/home` ancestry has a default ACL which FPA correctly rejects. Only the
+new synthetic CI directory is created; existing ACLs/modes and all storage guards
+remain unchanged. Browser profiles continue to use `FPA_UI_TEMP`.
+
+Windows readiness reports native coverage as **BLOCKED**, separately from the
+existing frontend journey results. `FPA_PYTHON` optionally selects the provisioned
+interpreter; `FPA_FRONTEND_ASSETS` selects a verified development overlay only.
+
 Build only after source/provenance, independent tests, applicable native lifecycle
 and packaging authority pass G-01..G-06. The deterministic builder is
 `python -X utf8 -B tools/fpa_dev73/package.py <new-output-directory>`; it fails
@@ -78,14 +137,47 @@ Keep private operational/recovery evidence outside outgoing commits.
 - Check Marketplace layout, compatibility and dependency closure proportionately.
 - Complete guarded checkpoints and [housekeeping](docs/development/HOUSEKEEPING.md).
 
-## Mandatory installable Dev delivery: verified UI Review
+## Mandatory verified UI Review: releases and development candidates
 
-Use the existing `tools/visual_review/fpa_ui_review.py` capture/activation procedure
-with the exact final ZIP, preceding ZIP and retained workspace. Do not rebuild
-runtime code to correct a reviewer. Preserve previous captures and owner feedback.
-The latest verified delivery becomes the generic verified default, never a fixed
-Dev number in a launcher. Activation requires `--candidate`, `--source-worktree`,
-`--expected-version`, `--expected-commit` and `--expected-package-sha256`.
+Identify reviews by FPA's public release version, for example `v0.2.0b5`.
+Development candidates use `<intended-version>-candidate-<commit12>` and display
+the intended release plus the complete exact source commit. Dev identifiers are
+historical references only; retain their original captures, feedback and exports.
+Every screen, Help and interactive preview must clearly show the FPA version,
+full source commit, review generation date and status: Published release,
+Development candidate or Historical reference. Distribution status is separate
+from controlled rendering and explicit owner visual acceptance.
+
+For a published release, retrieve its immutable GitHub source archive directly.
+Verify repository identity, published/non-draft release, tag/commit, manifest
+version, original archive SHA-256 and complete component contents against the
+exact clean Git source. Retain the unmodified archive and a bound publication
+record (`fpa.published-release-source.v1`), not a newly built installation ZIP.
+Use `--published-source --candidate <source-archive> --publication-record <record>`
+with `--revision <public-version> --source-worktree <exact-release-checkout>` and
+`--expected-version`, `--expected-commit`, `--expected-package-sha256`.
+This captures the release alone; it does not use an old Dev baseline. A comparison
+may be selected separately. Use the existing provisioned Python/Playwright lane
+for the metadata fixture and isolated, network-blocked synthetic browser profiles.
+
+For a development comparison, retain `--baseline`/`--candidate` and additionally
+provide `--review-status development_candidate --intended-version <version>`,
+the exact captured `--expected-version` and full `--expected-commit`. Never label
+an unverified candidate as published. Keep source-bound asset/fixture hashes.
+
+Generate into staging and validate all selected captures before publication to
+the existing shared review workspace. Activate with the same source/version/
+commit/archive parameters plus `--activate`; published activation also requires
+the bound publication record. Only a successfully verified activation changes
+the default. Preserve the preceding default for recovery and leave historical
+references/feedback intact on failure. Do not rebuild FPA to correct its reviewer.
+
+The Startup launcher must resolve the maintained reviewer implementation from
+the verified marker's `reviewer_path`, independently of the immutable reviewed
+`source_path`. Historical markers retain their existing fallback. Neither the
+launcher nor default may hardcode a Dev number or release version. When an
+installable Dev/candidate is delivered, review its exact final artifact through
+the same verification procedure; published releases use their published source.
 
 Inspect served pictures and UTF-8 text for the selected revision, with matched
 HA 14px root typography, viewport/scale, state, focus and theme. Keep real keyboard
@@ -98,9 +190,14 @@ owner visual acceptance. A missing/mismatched revision or asset must fail closed
 Verify the listener is loopback-only, `/review-status.json` and the pinned URL
 select the intended build, served captures match their manifest, and the previous
 revision and feedback remain accessible. Include that verified URL in delivery.
-Review exports exclusively create revision-specific local-second filenames with
-_02/_03 collisions. Preserve historical imports. Never change machine or user
-execution policies or attach to personal browser sessions.
+Review exports exclusively create public-version/candidate-revision-specific
+local-second filenames with _02/_03 collisions, retaining the original extension:
+`FPA_UI_Review_<revision>[_Help|_Decisions]_YYYY-MM-DD_HH-MM-SS.ext`.
+Keep legacy Dev export/import compatibility. Verify the default/pinned release,
+historical selection, served image hashes and identity metadata on desktop and
+phone; test wrong-source/hash/identity refusal and failed activation recovery.
+Reviewer-only work needs focused reviewer checks, not a full FPA regression or
+release. Never change machine/user execution policies or access personal browsers.
 
 ## Release acceptance
 

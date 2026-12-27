@@ -20,6 +20,8 @@ def signature(cache):
     return (bool(cache.enabled),routine.running,
         tuple((p,id(s),id(routine.snapshots.get(p))) for p,s in routine.cached_states.items()),
         tuple(sorted(routine.errors.items())),tuple(sorted(routine.refreshing.items())),
+        tuple((p,id(task),generation,task.done(),task.cancelling())
+              for p,(task,generation) in getattr(routine,'acquisition_owners',{}).items()),
         tuple(sorted(routine.generations.items())),frozenset(routine.paused),
         tuple((id(e),id(e.options)) for e in routine.entries()))
 

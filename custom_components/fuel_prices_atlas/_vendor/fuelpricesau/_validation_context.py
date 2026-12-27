@@ -8,7 +8,7 @@ policy and relational validation always runs. No eligibility or rights cache.
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import fields
-from datetime import datetime
+from datetime import datetime,timezone
 from decimal import Decimal
 from functools import wraps
 from enum import Enum
@@ -29,11 +29,11 @@ def _owner():
 class _Context:
     def __init__(self):
         self.owner=_owner();self.active=True
-        self.parsed={};self.prepared={};self.receipts={}
+        self.parsed={};self.prepared={};self.receipts={};self.atoms={};self.decoded={}
 
     def clear(self):
         self.active=False
-        self.parsed.clear();self.prepared.clear();self.receipts.clear()
+        self.parsed.clear();self.prepared.clear();self.receipts.clear();self.atoms.clear();self.decoded.clear()
 
 
 def _current():
@@ -107,10 +107,60 @@ def prepared(builder,source,*,stations,types,brands=None):
     return context.prepared[key]
 
 
+def decoded_slot(decoder,body,slot,signature):
+    """Decode once per immutable body/role within this synchronous generation.
+
+    Replacing a role releases its previous tree. This is decoding only; callers
+    must still validate acquisition, reference provenance and selector coverage.
+    """
+    context=_current()
+    if context is None:return decoder(body)
+    key=(decoder,slot);old=context.decoded.get(key)
+    if old is not None and type(body) is bytes and old[0]==body:
+        try:unchanged=old[2]==signature(old[1])
+        except (TypeError,ValueError,AttributeError):unchanged=False
+        if unchanged:return old[1]
+    result=decoder(body)
+    if type(body) is bytes:
+        context.decoded[key]=(body,result,signature(result))
+        if len(context.decoded)>2:context.decoded.pop(next(iter(context.decoded)))
+    return result
+
+
+def _immutable_atom(value):
+    kind=type(value)
+    if (kind is str or kind is int or kind is bool or kind is bytes or value is None
+            or kind is Decimal):return True
+    # An exact datetime can still consult a caller-owned mutable tzinfo.
+    if kind is datetime:return value.tzinfo is None or type(value.tzinfo) is timezone
+    return kind is tuple and all(_immutable_atom(v) for v in value)
+
+
+def _receipt_signature(context,values):
+    result=[]
+    for name,value in values.items():
+        kind=type(value)
+        if kind is str or kind is int or kind is bool or kind is bytes or value is None:
+            atom=(kind,value)
+        else:
+            key=id(value);old=context.atoms.get(key)
+            if old is not None and old[0] is value:
+                atom=old[1]
+            else:
+                atom=_atom(value)
+                # Only exact, deeply immutable values can reuse their typed
+                # representation. Enum/subclass/caller-defined values cannot.
+                if _immutable_atom(value):
+                    context.atoms[key]=(value,atom)
+                    if len(context.atoms)>32:context.atoms.pop(next(iter(context.atoms)))
+        result.append((name,atom))
+    return tuple(result)
+
+
 def receipt_digest(receipt,values,digest):
     context=_current()
     if context is None:return digest(values)
-    signature=tuple((name,_atom(value)) for name,value in values.items())
+    signature=_receipt_signature(context,values)
     key=id(receipt);old=context.receipts.get(key)
     if old is not None and old[0] is receipt and old[1]==signature:return old[2]
     result=digest(values)

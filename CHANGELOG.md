@@ -1,5 +1,47 @@
 # Changelog
 
+## Unreleased — approved engineering improvements, 7 December 2026
+
+* Reduce repeated validation signatures, NT JSON decoding, FuelCheck timestamp
+  parsing and unchanged admission-record scans during restoration. Keep journal
+  verification, original acquisition/expiry, publication and accounting checks.
+* Add narrowly proven local reconciliation for new guarded NT/FuelCheck data
+  reservations interrupted before transport. Retain charges and original spacing;
+  durably record closure. Old, ambiguous, authentication/compound, handed-off and
+  unverifiable outcomes remain held. No startup deferral or broader recovery.
+* Extend developer UI Review with matching genuine HA frontend/Core and isolated
+  synthetic configuration dialogs. Keep published b5 and historical feedback;
+  candidates identify intended version and exact source. Windows native dialogs
+  remain explicitly blocked by official HA audio dependencies; backend/login
+  health is separate from complete journey verification. No runtime dependency,
+  provider request, operational storage access, version advance or release.
+
+## Unreleased — notification and diagnostic corrections, 6 December 2026
+
+* Distinguish a live, generation-owned acquisition from an unfinished request in
+  notifications, including the reservation and final-write stages. Preserve real
+  uncertainty, permission and integrity holds without new provider requests.
+* Use one FuelCheck notification for its shared NSW/ACT/TAS connection, clear
+  resolved and historical regional notifications, and describe impact/action in
+  plain language while retaining technical evidence in diagnostics.
+* Project healthy FuelWatch status and normal daily waits accurately; keep saved
+  prices, update progress, scheduling limits and geographic completeness separate.
+  Do not invent an exact next download time from a per-selection retry deadline.
+* Accept the current public version format in Support/admission diagnostics while
+  preserving bounded validation and earlier diagnostic records.
+* Retain startup, automatic-recovery and interactive-review assessments for owner
+  decisions. No new recovery policy, version advance, installation ZIP or release.
+
+## UI Review procedure maintenance — 6 December 2026
+
+* Review published releases directly from their verified immutable source archive;
+  identify reviews by public version, with exact source, generation date and status.
+* Identify development candidates by intended version and source revision. Keep
+  Dev76 and existing feedback/captures explicitly historical, without rewriting them.
+* Separate the maintained reviewer implementation from the reviewed source in the
+  local Startup procedure; retain provenance/default and export safeguards.
+* Developer tooling/documentation only: no FPA runtime, release or HAOS change.
+
 ## v0.2.0b5 — provider transport maintenance, 6 December 2026
 
 * Release the owner-accepted FPA-ARCH-01 transport extraction: QLD/VIC/WA protocols

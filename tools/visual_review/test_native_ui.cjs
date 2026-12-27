@@ -1,0 +1,140 @@
+/* Genuine Core/frontend journeys. No request fulfilment, flow API writes or UI clones. */
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {spawn,spawnSync}=require('node:child_process');
+const {randomUUID}=require('node:crypto');
+const net=require('node:net'),os=require('node:os');
+const source=path.resolve(__dirname,'../..');
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function waitFor(fn,label,timeout=60000){const end=Date.now()+timeout;while(Date.now()<end){const value=await fn();if(value)return value;await delay(100);}throw Error('Timed out: '+label);}
+async function freePort(){const server=net.createServer();await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;}
+
+async function runNative({engine='chromium',out}){
+ assert(['chromium','webkit','firefox'].includes(engine),'Supported isolated browser engine required');
+ assert(out,'Native UI evidence destination required');fs.mkdirSync(out,{recursive:true});
+ assert(process.env.FPA_UI_TEMP,'FPA_UI_TEMP must identify an owned disposable parent outside Git');
+ fs.mkdirSync(path.resolve(process.env.FPA_UI_TEMP),{recursive:true});
+ const python=process.env.FPA_PYTHON||'python',helper=path.join(__dirname,'native_review.py');
+ // Both runner work/temp and /home inherit ACLs rejected by the actual private
+ // store. Reuse the approved ephemeral CI /var/lib placement recipe. The only
+ // privileged action creates this new uniquely named leaf for the nonroot user;
+ // existing directories/ACLs stay intact, and browser profiles use FPA_UI_TEMP.
+ let parent;
+ if(process.platform==='linux'&&process.env.GITHUB_ACTIONS==='true'){
+  const uid=process.getuid(),gid=process.getgid();assert.notEqual(uid,0,'Native CI worker must remain nonroot');
+  const base='/var/lib';assert.equal(fs.realpathSync(base),base,'Native CI base must be literal');
+  assert(fs.lstatSync(base).isDirectory()&&!fs.lstatSync(base).isSymbolicLink());
+  parent=path.join(base,'fpa-native-ui-'+engine+'-'+randomUUID());
+  assert.equal(path.dirname(parent),base);assert(/^fpa-native-ui-(chromium|webkit|firefox)-[0-9a-f-]{36}$/.test(path.basename(parent)));
+  assert(!fs.existsSync(parent),'Native CI fixture must be new');
+  const made=spawnSync('sudo',['-n','install','-d','-m','0700','-o',String(uid),'-g',String(gid),'--',parent],{encoding:'utf8',timeout:10000});
+  assert.equal(made.status,0,'New native CI fixture creation failed: '+made.stderr);
+  const info=fs.lstatSync(parent);assert(info.isDirectory()&&!info.isSymbolicLink());assert.equal(info.uid,uid);assert.equal(info.gid,gid);assert.equal(fs.realpathSync(parent),parent);
+ }else{
+  const nativeBase=process.platform==='linux'?path.resolve(process.env.FPA_NATIVE_PARENT||os.homedir()):path.resolve(process.env.FPA_UI_TEMP);
+  parent=fs.mkdtempSync(path.join(nativeBase,'.fpa-native-ui-'+engine+'-'));
+ }
+ if(process.platform==='linux')assert.equal(fs.statSync(parent).mode&0o777,0o700,'Fresh native fixture must be private');
+ const workspace=path.join(parent,'FPA_UI_Review_Native'),port=await freePort(),reviewerPort=await freePort();
+ const commit=spawnSync('git',['-C',source,'rev-parse','HEAD'],{encoding:'utf8'});assert.equal(commit.status,0);
+ const revision=commit.stdout.trim(),args=['-X','utf8','-B',helper,'prepare','--workspace',workspace,'--source',source,'--commit',revision,'--status','development_candidate','--intended-version','v0.2.0b6','--port',String(port),'--reviewer-port',String(reviewerPort)];
+ if(process.env.FPA_FRONTEND_ASSETS)args.push('--frontend-assets',process.env.FPA_FRONTEND_ASSETS);
+ const prepared=spawnSync(python,args,{cwd:source,encoding:'utf8',timeout:60000});
+ assert.equal(prepared.status,0,'Native fixture preparation failed: '+prepared.stderr);
+ const descriptor=prepared.stdout.trim().split(/\r?\n/).at(-1),origin='http://127.0.0.1:'+port;
+ const credentials=JSON.parse(fs.readFileSync(descriptor,'utf8'));
+ assert.equal(typeof credentials.username,'string');assert.equal(typeof credentials.password,'string');assert(credentials.password.length>0,'Owned descriptor requires its per-instance synthetic password');
+ const logPath=path.join(out,'native-'+engine+'-backend.log'),log=fs.openSync(logPath,'wx');
+ const worker=spawn(python,['-X','utf8','-B',helper,'serve',descriptor],{cwd:source,stdio:['ignore',log,log]});
+ const results=[],blocked=[];let browser,page,stage='Core availability',lastObserved=null,lastTransportError=null,workerError=null;
+ worker.once('error',error=>{workerError=error;});
+ const safeText=text=>String(text).split(credentials.password).join('[synthetic password redacted]').replace(/SYNTHETIC-[A-Z-]+/g,'[synthetic input redacted]')
+  .replace(/([?&](?:token|code|authSig|access_token|refresh_token)=)[^&#\s"'<>]+/gi,'$1[credential redacted]')
+  .replace(/(["']?(?:password|client_secret|subscriber_token|access_token|refresh_token)["']?\s*[:=]\s*)(["'])(.*?)\2/gi,'$1"[credential redacted]"')
+  .replace(/(Bearer\s+)[A-Za-z0-9._~+\/-]+/gi,'$1[credential redacted]');
+ async function pollStatus(){
+  if(workerError)throw Error('Native Core worker spawn failed: '+workerError.message);
+  if(worker.exitCode!==null||worker.signalCode!==null)throw Error('Native Core worker exited: code='+worker.exitCode+' signal='+worker.signalCode);
+  let response;
+  try{response=await fetch(origin+'/api/fpa_native_review/status',{signal:AbortSignal.timeout(5000)});}
+  catch(error){lastTransportError=error.cause?.code||error.name;return false;}
+  if(!response.ok){lastTransportError='HTTP '+response.status;return false;}
+  try{return await response.json();}
+  catch(error){if(error instanceof SyntaxError)throw error;lastTransportError=error.cause?.code||error.name;return false;}
+ }
+ try{
+  const status=await waitFor(pollStatus,'native Core listener',180000);
+  assert.equal(status.review.source_commit,revision);assert.equal(status.ha_core,'2026.12.0');assert.equal(status.ha_frontend,'20261125.4');
+  stage='genuine frontend bootstrap';
+  const ready=await waitFor(async()=>{const value=await pollStatus();return !value||value.native_dialogs?.status==='initializing'?false:value;},'genuine frontend bootstrap',180000);
+  assert.equal(ready.native_dialogs.status,'ready','Genuine native frontend blocked: '+JSON.stringify(ready.native_dialogs));
+  const playwright=require(process.env.FPA_PLAYWRIGHT||'playwright');browser=await playwright[engine].launch({headless:true});
+  for(const [device,width,height]of [['desktop',1440,960],['phone',390,844]]){
+   stage=device+' login';const context=await browser.newContext({viewport:{width,height},locale:'en-US',timezoneId:'Australia/Sydney',serviceWorkers:'block'});
+   await context.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin===origin)return route.continue();blocked.push({device,host:u.host,path:u.pathname});return route.abort();});
+   page=await context.newPage();page.setDefaultTimeout(30000);let last=null;const observed=[];
+   page.on('response',async response=>{if(response.url().startsWith(origin+'/api/config/config_entries/')&&response.request().method()==='POST'){try{const v=await response.json();if(v.type){last=v;lastObserved={type:v.type,step:v.step_id||null,errors:Object.keys(v.errors||{})};observed.push(lastObserved);}}catch{}}});
+   // The native role=dialog lives inside ha-dialog/wa-dialog shadow DOM and
+   // does not own their assigned field/footer nodes as DOM descendants. Scope
+   // to the real picker/flow hosts, retaining all actual slotted controls.
+   // Matched frontend 20261125.4 reflects open on both dialog shell types;
+   // the picker uses ha-adaptive-dialog (bottom sheet on narrow screens).
+   const dialog=()=>page.locator('dialog-add-integration,dialog-data-entry-flow')
+    .filter({has:page.locator('ha-adaptive-dialog[open],ha-dialog[open]')}).last();
+   const readNative=command=>page.evaluate(command=>document.querySelector('home-assistant').hass.callWS(command),command);
+   // ha-selector-text forwards the schema name to ha-input, wa-input
+   // and its native input. Use that actual control when slotted label IDs do
+   // not form a DOM label association across the nested shadow boundaries.
+   const nativeInput=name=>dialog().locator('input[name="'+name+'"]');
+   const step=expected=>waitFor(()=>last?.step_id===expected&&last,device+' native step '+expected);
+   const submit=()=>dialog().getByRole('button',{name:/^(Next|Submit|Save|Confirm)$/i}).last().click();
+   // Matched ha-select renders ha-picker-field type=button and its own
+   // ha-dropdown-item choices (11945 frontend chunk), rather than a combobox.
+   async function select(label,option){await dialog().getByRole('button',{name:label}).click();await dialog().locator('ha-select ha-dropdown-item').filter({hasText:option}).filter({visible:true}).first().click();}
+   // Exact matched frontend's dialog-data-entry-flow renders Finish for saved
+   // entries and a footer Close for abort results. Scope to the footer so its
+   // always-present header Close cannot race the result's actual rendering.
+   async function finish(){await dialog().locator('ha-dialog-footer').getByRole('button',{name:/^(Finish|Done|Skip and finish|Close)$/i}).last().click();await waitFor(async()=>!await page.getByRole('dialog').count(),'native result closed');}
+   async function add(){last=null;await page.goto(origin+'/config/integrations/dashboard');await page.getByRole('button',{name:'Add integration',exact:true}).click();await dialog().getByRole('textbox').first().fill('Fuel Prices Atlas');await dialog().getByText('Fuel Prices Atlas',{exact:true}).last().click();await step('consumer_country');}
+   async function chooseQueensland(){await submit();await step('consumer_jurisdiction');await select(/state or territory/i,/Queensland/);await submit();}
+   async function cancel(){await dialog().getByRole('button',{name:'Close',exact:true}).filter({visible:true}).first().click();const confirm=page.getByRole('button',{name:/^(Yes|Discard|Abort|Cancel setup)$/i}).filter({visible:true}).last();const action=await waitFor(async()=>!await page.getByRole('dialog').count()?'closed':await confirm.isVisible()?'confirm':false,'native cancellation result or confirmation');if(action==='confirm')await confirm.click();await waitFor(async()=>!await page.getByRole('dialog').count(),'native cancellation');}
+   // The expanded entry also owns saved-place rows with their own Configure
+   // and Menu buttons. Target the actual titled header, not all descendants.
+   async function entryRow(title){await page.goto(origin+'/config/integrations/integration/fuel_prices_atlas');const row=page.locator('ha-config-entry-row').filter({hasText:title}).locator('ha-row-item').filter({hasText:title}).first();await row.waitFor();return row;}
+   await page.goto(origin+'/config/integrations/dashboard');await page.getByRole('textbox',{name:'Username',exact:true}).fill(credentials.username);await page.getByRole('textbox',{name:'Password',exact:true}).fill(credentials.password);await page.getByRole('button',{name:'Log in',exact:true}).click();await page.getByRole('button',{name:'Add integration',exact:true}).waitFor();
+   const before=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});assert.equal(before.length,device==='desktop'?0:2,'Each browser starts from the expected genuine saved state');
+   if(device==='desktop'){
+    stage=device+' provider validation recovery';await add();await chooseQueensland();await step('consumer_connection');await dialog().getByText('Set up API credentials',{exact:true}).click();await step('credentials');
+    const token=nativeInput('subscriber_token');await token.fill('SYNTHETIC-OFFLINE');await submit();await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='cannot_connect','actual transient validation failure');await dialog().getByText(/Validation is temporarily unavailable/).last().waitFor();await token.fill('SYNTHETIC-INVALID');await submit();await waitFor(()=>last?.step_id==='credentials'&&last.errors?.base==='invalid_auth','actual validation rejection');await dialog().getByText(/The connection details were not accepted/).last().waitFor();await token.fill('SYNTHETIC-VALID');await submit();await waitFor(()=>last?.type==='create_entry','actual provider saved');await finish();results.push({device,journey:'provider setup and transient/invalid validation recovery',outcome:'PASS'});
+    stage=device+' consumer preferences';await add();await chooseQueensland();await step('consumer_access_ready');await submit();await step('consumer_defaults');await dialog().locator('ha-selector-number input[type=number]').fill('35');await submit();await waitFor(()=>last?.type==='create_entry','actual owner saved');await finish();results.push({device,journey:'consumer setup and dependent choices',outcome:'PASS'});
+   }
+   stage=device+' options';let row=await entryRow('FPA — Fuel Search');last=null;await row.getByRole('button',{name:'Configure',exact:true}).click();await step('init');await dialog().getByText('Country, jurisdiction and Home preferences',{exact:true}).click();await step('consumer_country');await chooseQueensland();await step('consumer_access_ready');await submit();await step('consumer_defaults');await dialog().locator('ha-selector-number input[type=number]').fill(device==='desktop'?'40':'45');await submit();await waitFor(()=>last?.type==='create_entry','actual options saved');await finish();results.push({device,journey:'native options and saved preferences',outcome:'PASS'});
+   stage=device+' saved map place';row=await entryRow('FPA — Fuel Search');await row.getByRole('button',{name:'Menu',exact:true}).click();await row.locator('ha-dropdown-item[value="subentry_saved_location"]').click();await step('user');await dialog().getByText('Choose a point and radius on the map',{exact:true}).click();await step('map');await nativeInput('name').fill('SYNTHETIC '+device+' place');const map=dialog().getByRole('region',{name:'Map',exact:true});const point=dialog().locator('ha-selector-location input[type=number]');const previousPoint=await point.evaluateAll(nodes=>nodes.map(n=>n.value));await map.click({position:{x:120,y:100}});await waitFor(async()=>JSON.stringify(await point.evaluateAll(nodes=>nodes.map(n=>n.value)))!==JSON.stringify(previousPoint),'native map click updated selected point');await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-location.png')});await submit();await waitFor(()=>last?.type==='create_entry','actual saved place');await finish();results.push({device,journey:'native map selector and saved place',outcome:'PASS'});
+   const savedBeforeCancel=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});
+   stage=device+' cancellation and reopening';await add();await submit();await step('consumer_jurisdiction');await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-cancel.png')});await cancel();await add();await step('consumer_country');await cancel();
+   // Real browser navigation is an additional exit route, with no synthetic
+   // flow response or replacement of Core's saved-state APIs.
+   await page.goto(origin+'/config/integrations/integration/fuel_prices_atlas');await page.goto(origin+'/config/integrations/dashboard');await page.goBack();await page.locator('ha-config-entry-row').first().waitFor();
+   const savedAfterCancel=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});assert.deepEqual(savedAfterCancel.map(e=>e.entry_id).sort(),savedBeforeCancel.map(e=>e.entry_id).sort());results.push({device,journey:'cancel, reopen and browser Back with retained entries',outcome:'PASS'});
+   stage=device+' provider reconfigure';row=await entryRow('QLD — Fuel Price Reporting');await row.getByRole('button',{name:'Menu',exact:true}).click();await row.locator('ha-dropdown-item[value="reconfigure"]').click();await step('reconfigure');await nativeInput('subscriber_token').fill('SYNTHETIC-UPDATED');await submit();await waitFor(()=>last?.type==='abort','actual provider reconfiguration');await finish();results.push({device,journey:'native provider reconfigure',outcome:'PASS'});
+   const entries=await waitFor(async()=>{const value=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});return value.length===2&&value.every(e=>e.state==='loaded')?value:false;},'genuine saved entries loaded after native reconfiguration');
+   const owner=entries.find(e=>e.title==='FPA — Fuel Search');assert(owner);const places=await readNative({type:'config_entries/subentries/list',entry_id:owner.entry_id});assert(places.some(p=>p.title==='SYNTHETIC '+device+' place'));
+   await page.screenshot({path:path.join(out,'native-'+engine+'-'+device+'-complete.png')});fs.writeFileSync(path.join(out,'native-'+engine+'-'+device+'-steps.json'),JSON.stringify(observed,null,2));console.log(JSON.stringify({native_ui:'PASS',engine,device,source_commit:revision,journeys:results.filter(r=>r.device===device),entries:entries.length,saved_places:places.length}));await context.close();page=null;
+  }
+  return results;
+ }catch(error){let aria='<page unavailable>',location=null,controls=[];if(page){await page.screenshot({path:path.join(out,'native-'+engine+'-failure.png')}).catch(()=>{});aria=safeText(await page.locator('body').ariaSnapshot().catch(()=>'<unavailable>')).split('\n').filter(line=>!/password|subscriber.token|client.secret|access.token/i.test(line)).join('\n').slice(0,5000);controls=await page.locator('input').evaluateAll(nodes=>nodes.slice(0,30).map(n=>({name:n.name.slice(0,80),type:n.type,id:n.id.slice(0,80),required:n.required}))).catch(()=>[]);const url=new URL(page.url());location=url.origin+url.pathname;fs.writeFileSync(path.join(out,'native-'+engine+'-failure.txt'),'Stage: '+stage+'\n'+aria);}const backendTail=safeText(fs.readFileSync(logPath,'utf8')).slice(-8000);console.error(JSON.stringify({native_ui:'FAIL',engine,source_commit:revision,stage,url:location,last_flow:lastObserved,worker_exit_code:worker.exitCode,worker_exit_signal:worker.signalCode,last_transport_error:lastTransportError,controls,aria,backend_tail:backendTail}));
+  if(process.platform==='linux'&&(stage==='Core availability'||stage==='genuine frontend bootstrap'||/_acl|private.*acl/i.test(backendTail))){
+   const probe=spawnSync(python,['-c',`import os,sys,json,stat
+from pathlib import Path
+p=Path(sys.argv[1]); rows=[]
+for item in (p,*p.parents):
+ s=item.lstat(); row=dict(path=str(item),mode=oct(stat.S_IMODE(s.st_mode)),uid=s.st_uid,gid=s.st_gid,symlink=stat.S_ISLNK(s.st_mode))
+ try: row['acl_attributes']=[n for n in os.listxattr(item,follow_symlinks=False) if 'acl' in n.lower()]
+ except OSError as e: row['xattr_errno']=e.errno
+ rows.append(row)
+print(json.dumps(dict(euid=os.geteuid(),ancestors=rows)))`,parent],{encoding:'utf8',timeout:5000});
+   console.error('Native fixture read-only placement check: '+safeText(probe.stdout||probe.stderr).slice(-8000));
+  }
+  throw Error('Native '+engine+' '+stage+': '+safeText(error.message));}
+ finally{if(browser)await browser.close();if(worker.exitCode===null&&worker.signalCode===null){await new Promise(resolve=>{const timer=setTimeout(resolve,10000);worker.once('exit',()=>{clearTimeout(timer);resolve();});worker.kill('SIGINT');});if(worker.exitCode===null&&worker.signalCode===null)worker.kill('SIGKILL');}fs.closeSync(log);fs.writeFileSync(path.join(out,'native-'+engine+'-results.json'),JSON.stringify({source_commit:revision,synthetic:true,stage,results,blocked_external_requests:blocked,workspace},null,2));}
+}
+module.exports={runNative};

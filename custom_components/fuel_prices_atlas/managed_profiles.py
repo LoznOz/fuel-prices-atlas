@@ -10,5 +10,6 @@ INTERVALS={'QLD':dict(brands=86400,types=86400,stations=86400,prices=21600),
            'VIC':dict.fromkeys(OPERATIONS,60)}
 SOURCE_POLICIES={'NSW':'provisional','ACT':'provisional; classified NSW-side coverage',
                  'TAS':'provisional','QLD':'provisional mapping and denomination','VIC':'24-hour delayed publication',
-                 'NT':'provider-current at retrieval; no source timestamp'}
-SOURCE_DOMAINS={'NSW':'NSW','ACT':'NSW','TAS':'TAS','QLD':'QLD','VIC':'VIC','NT':'NT'}
+                 'NT':'provider-current at retrieval; no source timestamp',
+                 'WA':'daily published periods; live pump availability unconfirmed'}
+SOURCE_DOMAINS={'NSW':'NSW','ACT':'NSW','TAS':'TAS','QLD':'QLD','VIC':'VIC','NT':'NT','WA':'WA'}

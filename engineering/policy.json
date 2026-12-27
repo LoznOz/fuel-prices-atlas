@@ -55,8 +55,8 @@
   "status": "Dev75 full local/native acceptance passed; exact-source G-01..G-06 must independently verify before packaging.",
   "component_notices": {},
   "expected_collections": {
-    "library": "3bb545e339dd7d60961f47ef5d49b9579a2d2fb3ee5c79c313fe3bdca571389f",
-    "atlas": "643c32ca41ca3cde754e361155ac50727da3be3c8836229a0c7329d61a177262",
+    "library": "38e5b6b9c8702991b17790eb0a050bb139bd63eb8e2a5df481326a224103de22",
+    "atlas": "c878ea7ff75d3defb24da5009e54af29a0ffbd27cbfd737b55c98fbe0fc7f81a",
     "native": "e15b774ed950f65413cfb508009b622a7726f2fcbf77bac4ebfe08a0cd9d4fe6"
   },
   "expected_fixture_profiles": {

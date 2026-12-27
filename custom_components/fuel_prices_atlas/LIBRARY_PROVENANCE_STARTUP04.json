@@ -1,7 +1,7 @@
 {
   "schema": "fpa.startup04.library-provenance.v2",
   "source_repository": "LoznOz/fuel-prices-atlas-lib",
-  "runtime_commit": "fc37987ef0911174e14a74b855ee3df03dd6c49f",
+  "runtime_commit": "7e56a2ea5630b2a8da5a40556bb1e80dd39dc18e",
   "metadata_version": "0.0.0",
   "direction": "library_to_atlas",
   "functional_evidence": [
@@ -19,7 +19,7 @@
     },
     {
       "path": "_validation_context.py",
-      "sha256": "78b13a028ac70a8ba157d2f640305b144c31ab0ee1e0d0b3aefa5ecad2f62919"
+      "sha256": "b8db3547261685dd65349eee342f7f48c0668b2b1d9b8ba54a9b441da26ade4e"
     },
     {
       "path": "accounting_store.py",
@@ -43,7 +43,7 @@
     },
     {
       "path": "adapters/fuelcheck_family.py",
-      "sha256": "f88e2cb17929e81199c7c34afde1cf7be764c0ee50ea5616766ca28cf60b4f71"
+      "sha256": "43f2ce9e4947efbb46351cceed3f7844d2a22e78a2c8ab7e4ac5cd5d2cce5575"
     },
     {
       "path": "adapters/fuelprices_qld.py",
@@ -55,7 +55,7 @@
     },
     {
       "path": "adapters/myfuel_nt.py",
-      "sha256": "1f8ec92dfac38dd3a9bc0b117fe196beead05559284dece21e4f7e01c547959a"
+      "sha256": "bf6e88e585d12ce88dfdd6c8106e32b0c925c44ac3229c333457a71d727cb6c7"
     },
     {
       "path": "adapters/native_batch.py",
@@ -204,6 +204,10 @@
     {
       "path": "observability.py",
       "sha256": "b67e6ac5375f236b217fc45c3c51bf9dff50579d6dfbb87c5d8f6b929741351d"
+    },
+    {
+      "path": "pretransport.py",
+      "sha256": "a07b8a6773b425be119c2447b86a2195b77661b3b2200ff79f4c91213fb7ea7d"
     },
     {
       "path": "product_mapping.py",
