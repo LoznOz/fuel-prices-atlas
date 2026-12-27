@@ -197,6 +197,14 @@
         "marketplace_publication",
         "public_release"
       ]
+    },
+    "B6-DEV6-OWNER-CONDITIONAL-CONTROLLED-CANDIDATE": {
+      "actions": ["create_installation_package", "verify_contents_provenance_checksum", "deliver_fpa_dev_zip", "installation_rollback_instructions"],
+      "source": "Owner approved a clearly labelled controlled Dev6 test candidate before physical storage acceptance, with applicable gates unchanged.",
+      "conditions": ["all_G01_through_G06", "source_bound_native_acceptance", "matching_hosted_browser_verification", "exact_ZIP_review_activation", "disclose_incomplete_storage_and_reset"],
+      "version": "v0.2.0b6.dev6",
+      "code_sha256": "c563f466bc3ef85828b37dd8f0df1720e60f796d79f62e72a99012f435d4f635",
+      "held": ["live_reset_or_deletion", "provider_requests", "main_integration", "public_release"]
     }
   },
   "held": [

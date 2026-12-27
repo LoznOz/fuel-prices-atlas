@@ -39,20 +39,20 @@
   ],
   "native_evidence": {
     "linux-posix": {
-      "file": "candidate-c66763f/native-atlas.json",
-      "sha256": "3e67af9448ae640662653380e82cbb4bd641f7b9cf97a166bcbf98944ba1a9df"
+      "file": "dev6-native-normalized-4de3935/native-atlas.json",
+      "sha256": "298fed43014bfc65ffa5adfe57685d13c430e8d92eeab8325dbac45c4e66c339"
     },
     "linux-core": {
-      "file": "candidate-c66763f/native-atlas.json",
-      "sha256": "3e67af9448ae640662653380e82cbb4bd641f7b9cf97a166bcbf98944ba1a9df"
+      "file": "dev6-native-normalized-4de3935/native-atlas.json",
+      "sha256": "298fed43014bfc65ffa5adfe57685d13c430e8d92eeab8325dbac45c4e66c339"
     },
     "linux-library": {
-      "file": "candidate-bfdce72/native-library.json",
-      "sha256": "bd6defdbfdeac75a91fa598c9b8823ae7d367b5a816b3aff19603ee69b7d0d50"
+      "file": "dev6-native-normalized-4de3935/native-library.json",
+      "sha256": "e16bc9540ba418e4795bd49b739b1c2cefff4621d1bc21af9205aab5a8197c74"
     }
   },
   "owner_decisions": {},
-  "status": "Dev75 full local/native acceptance passed; exact-source G-01..G-06 must independently verify before packaging.",
+  "status": "Dev6 controlled candidate: source-bound evidence enrolled; hosted browser, packaging and exact review remain required.",
   "component_notices": {},
   "expected_collections": {
     "library": "facda61ba351f891c5879e5340b8f874e613e4ed5dae4c3731a14f163e467cf7",
@@ -78,15 +78,15 @@
     "nsw_tas_fuel"
   ],
   "privacy_evidence": {
-    "file": "candidate-c66763f/privacy-review.json",
-    "sha256": "513502bef2574748b40160f03842548e62d4f53cff778cb4dfdf2caddaba2d3c"
+    "file": "dev6-review-4de3935/privacy-review.json",
+    "sha256": "b9e12230b4ed5dd7bd497a243a0af0219d8b133e6924965985bcc166cf54af63"
   },
   "adversarial_evidence": {
-    "file": "candidate-c66763f/adversarial-review.json",
-    "sha256": "faed9c8077a11c996ce2a8ceadda9440bbdc51314a8ed58d561a41fc0e9699d0"
+    "file": "dev6-review-4de3935/adversarial-review.json",
+    "sha256": "5c9edf05b29e2f371c36107b426c9d1dbf7a98dbd3a45820c3a0ca7ec4c580fe"
   },
   "metadata_evidence": {
-    "file": "candidate-c66763f/metadata-review.json",
-    "sha256": "cb281e70bb8d1c890b9ce696a7d6ac71cb1f20608acee5888c74f1500230e6cd"
+    "file": "dev6-review-4de3935/metadata-review.json",
+    "sha256": "867bf9835c3f9fd6266e7766912c34d1380c6c9d27769bfcd830be4977aa6925"
   }
 }
