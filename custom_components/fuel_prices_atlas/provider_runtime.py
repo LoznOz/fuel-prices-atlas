@@ -91,14 +91,16 @@ class Host:
         if client is not None:client.enabled=False
     def _client(self,p,values):
         from homeassistant.helpers.aiohttp_client import async_get_clientsession
+        from .core_bridge import core_module
+        budget=core_module('network_budget')
         async def reserve(function,*args):
-            result=await self.hass.async_add_executor_job(function,*args)
+            result=await budget.drain(self.hass.async_add_executor_job(function,*args))
             # The durable reservation precedes dispatch. Publish its count while
             # the response is pending; never show the previous snapshot's count.
-            state=await self.hass.async_add_executor_job(self.stores[p].restore)
+            state=await budget.drain(self.hass.async_add_executor_job(self.stores[p].restore))
             state['status']='request_pending';self.states[p]=state
             return result
-        return Client(p,async_get_clientsession(self.hass),self.stores[p],values,reserve,
+        return Client(p,budget.Session(async_get_clientsession(self.hass)),self.stores[p],values,reserve,
             enabled=self.options[p]['acquisition_enabled'])
     def restore_connection(self,entry):
         p=next(p for p,v in SERVICES.items() if v==entry.data['service'])

@@ -33,13 +33,21 @@ class Cache:
         return Store(self.hass, 1, f'{DOMAIN}.wa_cache_{self.connection}_{slot}',
                      private=True, atomic_writes=True)
 
-    async def stage(self, previous, documents):
+    async def stage(self, previous, documents, *, guard):
+        def check():
+            try:allowed=guard() is True
+            except Exception:allowed=False
+            if not allowed:raise ValueError('wa_cache_authority_changed')
+        check()
         active = previous.get('slot') if previous and previous.get('type') == TYPE else None
         slot = 1 if active == 0 else 0
         value = await self.hass.async_add_executor_job(encode_generation,documents)
+        check()
         await self.store(slot).async_save(value)
+        check()
         if await self.store(slot).async_load() != value:
             raise ValueError('wa_cache_write_not_confirmed')
+        check()
         return {'type': TYPE, 'slot': slot, 'documents': value['documents']}
 
     @observed('wa_cache_restore')

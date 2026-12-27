@@ -13,7 +13,6 @@ const {version} = require(path.join(component, 'manifest.json'));
 const [out, engine] = process.argv.slice(2);
 const digest = value => crypto.createHash('sha256').update(value).digest('hex');
 const fixedClock = new Date('2026-12-01T09:07:35Z');
-const dev71 = Number(/\.dev(\d+)/.exec(version)?.[1]||0)>=71;
 const modern = !version.endsWith('+wa4') && fs.readFileSync(path.join(component,'atlas_ui.js'),'utf8').includes('price_period');
 
 async function open(root, page, section) {
@@ -93,8 +92,7 @@ async function scenario(id, page, root) {
   if (id === 'wa-tomorrow') {
     const toggle = root.locator('.period-toggle');
     const button = await toggle.count() ? toggle : root.getByRole('button',{name:'Tomorrow',exact:true});
-    if (dev71) await button.click();
-    else await button.press('Enter');
+    await button.click();
     await page.waitForFunction(() => panel.data?.mode === 'tomorrow' && !panel.busy);
     assert.match(await root.locator('#find').innerText(), /1\.699/);
     assert.doesNotMatch(await root.locator('#find').innerText(), /1\.739/);

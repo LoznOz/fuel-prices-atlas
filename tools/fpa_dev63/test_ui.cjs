@@ -132,7 +132,7 @@ const initialiseFixture = ({fixture,version,map,baseline,tag,domain,wa,nt,scenar
     connectedCallback(){
      this.style.cssText='background:#264b42;color:white;padding:16px;border:1px solid #81b2a4;box-sizing:border-box';
      this.setAttribute('aria-label','Synthetic Home Assistant map surface');
-     const pin=document.createElement('button');pin.textContent='Move synthetic map pin';
+     const pin=document.createElement('button');pin.type='button';pin.textContent='Move synthetic map pin';
      pin.addEventListener('click',()=>this.dispatchEvent(new CustomEvent('location-updated',{detail:{location:[-36.12,146.78]}})));
      this.append(pin);
     }
@@ -149,7 +149,7 @@ async function mount(page,{map=true,wa=false,nt=null,scenario=null}={}){
  await page.addScriptTag({content:Object.values(assets).join('\n')});
  await page.evaluate(initialiseFixture,{fixture,version,map,baseline,tag,domain,wa,nt,scenario});
  await page.waitForFunction(()=>panel.ready&&panel.data&&!panel.busy&&panel.appliedKey===panel.searchKeyForResults());
- if(version.includes('.dev73+')){
+ if(version.includes('.dev73+') || /^v?0\.2\.0b6/.test(version)){
   const measured=await page.evaluate(()=>({width:innerWidth,columns:getComputedStyle(panel.overviewResults).gridTemplateColumns.split(' ').length,phone:matchMedia('(max-width:700px)').matches}));
   const profile=profiles.find(item=>item.width===measured.width);
   if(profile){profile.columns=measured.columns;profile.initial=measured.columns*(measured.phone?2:1);profile.more=measured.columns;}
@@ -172,6 +172,9 @@ if(require.main===module)(async()=>{
   browser=await playwright[engine].launch({headless:true,...(engine==='chromium'?{chromiumSandbox:true,args:['--disable-background-networking','--disable-component-update','--disable-sync','--disable-extensions','--no-first-run','--host-resolver-rules=MAP * ~NOTFOUND']}:{})});
   const cases=process.argv.includes('--dev70-focused')?[ownerJourneys.at(-1),...dev70Journeys]:
    process.argv.includes('--owner-final')?ownerJourneys:
+   process.argv.includes('--map-only')?journeys.filter(([name])=>name==='map'):
+   process.argv.includes('--help-settings-only')?journeys.filter(([name])=>name==='settings-locations'):
+   process.argv.includes('--notice-only')?journeys.filter(([name])=>['details-notices','sources'].includes(name)):
    process.argv.includes('--dev64-focused')?journeys.filter(([name])=>['search','favourites-stats','details-notices'].includes(name)):
    process.argv.includes('--v3-focused')?[...journeys,...extra].filter(([name])=>['search','favourites-stats','settings-locations','details-notices','saved-place-origin'].includes(name)):
    process.argv.includes('--extra-only')?extra:[...journeys,...extra];

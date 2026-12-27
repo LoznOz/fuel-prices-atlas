@@ -33,6 +33,18 @@ class PrivateDirectory:
         try:return self.directory.read(name)
         except Exception:raise StorageError('private_evidence_unavailable') from None
     def names(self):return self.directory.names()
+    def exists(self,name):
+        """Check one fixed leaf without enumerating the private directory."""
+        d=self.directory
+        check=getattr(d,'exists',None)
+        if check is not None:return check(name)
+        if type(name) is not str or Path(name).name!=name or any(ch in name for ch in '/\\:'):
+            raise StorageError('private_artifact_invalid')
+        d.check()
+        try:os.lstat(d.path/name);found=True
+        except FileNotFoundError:found=False
+        d.check()
+        return found
     @contextmanager
     def locked(self):
         if os.name!='nt':
@@ -109,6 +121,8 @@ class Store:
         return provider.Ledger(b,persist=self.reserve,events=self.events())
     def save(self,scheduler):
         with self.io.locked():
+            from . import provider_compliance as compliance
+            compliance.require_legacy_store(scheduler.datasets.keys())
             snapshots,link=self._chain('s');events,qhash=self._chain('q')
             for dataset in scheduler.datasets.values():
                 name='body-'+dataset.acquisition.body_sha256+'.json'

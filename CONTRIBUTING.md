@@ -51,6 +51,34 @@ maintainer controls official merges and separately approves releases. These
 requirements govern official repositories; they cannot control an independent
 third-party fork. Current remote enforcement limitations are tracked separately.
 
+### Owner verification before protected merge
+
+Before approving a merge, the maintainer records and verifies all of the following:
+
+1. The official repository and target branch, PR number, full head and base
+   commits, and exact GitHub test merge commit. Confirm the tested merge belongs
+   to that PR and revision. Recheck the revision immediately before merging.
+2. The intended workflow path and approved blob at the tested revision, the
+   pull-request event, and the exact run ID and latest attempt for that revision.
+   Confirm the required check belongs to that run. A matching check name alone
+   does not establish workflow identity.
+3. Every verification-sensitive change in the full PR diff, including additions,
+   deletions and renames. Review and record approval of the exact changed
+   workflow, impact or gate logic, test selection, drivers, fixtures, dependency
+   pins and evidence tooling. Hold the merge if any change lacks approval.
+4. The applicable job set and actual outcomes, including metadata and each
+   required runtime and browser job. Confirm any skip is explicitly
+   inapplicable. Confirm the mandatory **Contribution verification** result
+   is successful for the exact tested revision and that any applicable
+   acceptance or release holds are resolved. A targeted development result
+   cannot replace a mandatory check.
+
+If the head, base, tested merge, workflow or run attempt changes, repeat the
+affected review before approval. GitHub enforces branch protection and the
+required check from the configured publisher. The maintainer's verification
+of the intended workflow and reviewed inputs is a procedural safeguard. The
+publisher pin alone does not independently enforce workflow identity.
+
 Use synthetic or cleared offline fixtures. Keep live provider requests and
 production Home Assistant outside contribution tests. For changes that affect
 acquisition, stored data or entities, exercise the relevant failure,

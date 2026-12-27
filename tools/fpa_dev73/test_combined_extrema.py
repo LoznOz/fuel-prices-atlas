@@ -14,7 +14,7 @@ SELECTION={'fuel':'premium_diesel','jurisdiction':'AU','sensors':True}
 def row(provider='NSW',price='2.00',**extra):
     value={'provider':provider,'source_domain':provider,'station_code':provider,
            'station_name':provider+' authored station','native_fuel':'PD',
-           'canonical_fuel':'premium_diesel','price_exact':price,
+           'canonical_fuel':'premium_diesel','price_basis':'AUD/L','price_exact':price,
            'geographical_jurisdiction':provider,'acquired_utc':NOW.isoformat(),
            'display_until':(NOW+timedelta(hours=1)).isoformat()}
     if provider=='WA':value.update(effective_from=(NOW-timedelta(hours=1)).isoformat(),
@@ -75,6 +75,31 @@ def test_each_provider_can_win_either_extreme(provider,rank,price):
         assert attrs['source_notices'][0]['text']=='Authored original notice'
         assert attrs['price_label']=='Daily' and attrs['source_link']==wa_support.SOURCE_URL
     if provider=='VIC':assert attrs['temporal_class']=='delayed_24h' and attrs['price_label']=='24h delayed'
+
+def test_qld_notices_follow_each_native_price_sensor_surface(monkeypatch):
+    """Each synthetic native price result retains both declared source notices."""
+    from custom_components.fuel_prices_atlas import provider_compliance
+    class NoticeClock(datetime):
+        @classmethod
+        def now(cls,tz=None):return datetime(2030,12,31,14,30,tzinfo=UTC)
+    monkeypatch.setattr(provider_compliance,'datetime',NoticeClock)
+    source='Fuel Prices Queensland - State of Queensland data via Informed Sources'
+    qld=row('QLD','1.50',compliance={'source':source,'notices':[],'licence_url':'https://example.invalid/licence'})
+    monitor,statistics,_=rig([qld])
+    monitor.data['monitors']['test']={'cheapest':qld,'nearest':qld}
+    monitor.data['favourites']['test']={'current':qld}
+    item={'id':'test','name':'Synthetic','fuel':'premium_diesel'}
+    sensors=[*statistics.values(),monitor_sensor.MonitorPrice(monitor,'monitors',item,'cheapest'),
+             monitor_sensor.MonitorPrice(monitor,'monitors',item,'nearest'),
+             monitor_sensor.MonitorPrice(monitor,'favourites',item,'current')]
+    year='2031'  # Brisbane has crossed New Year while UTC is still in 2030.
+    templates=provider_compliance.REGISTRY['policies']['qld.private.consumer.v1']['notices']
+    expected=[{'id':n['notice_id'],'text':n['text'].replace('[year]',year)} for n in templates]
+    assert [notice['id'] for notice in expected]==['QLD-4.2','QLD-4.3']
+    for sensor in sensors:
+        attrs=sensor.extra_state_attributes
+        assert attrs['source_attribution']==source
+        assert attrs['source_notices']==expected
 
 
 def test_fixed_scope_and_fuel_not_interactive_selection():
@@ -235,3 +260,35 @@ def test_future_effective_and_expired_periods_do_not_win_reduction():
             'current':{'lowest':row('NSW','2'),'highest':row('NSW','2')}}
     selected,_=model.combined_extrema(groups,NOW)
     assert selected['lowest']['provider']==selected['highest']['provider']=='NSW'
+
+
+@pytest.mark.parametrize('basis', [None, 'USD/US gal', 'GBP/L', 'AUD/gal'])
+def test_incompatible_price_cannot_enter_an_existing_australian_series(basis):
+    australian = row('NSW', '1.99')
+    incompatible = row('QLD', '0.01', price_basis=basis)
+    monitor, entities, _ = rig([incompatible, australian])
+    lowest = entities['lowest']
+    assert lowest.native_value == Decimal('1.99')
+    assert lowest.native_unit_of_measurement == 'AUD/L'
+    assert lowest.state_class == 'measurement'
+    assert lowest.unique_id == 'fpa-monitor:synthetic:statistics:v2:AU:premium_diesel:combined:lowest'
+    stats = monitor.data['statistics']
+    for group in stats['temporal_groups'].values():
+        group['lowest'] = incompatible
+    stats['combined']['lowest'] = incompatible
+    monitor._statistics_extrema_cache = None
+    assert lowest.native_value is None
+    stats['combined_until'] = NOW.isoformat()
+    monitor._statistics_extrema_cache = None
+    assert lowest.native_value is None
+    assert lowest.native_unit_of_measurement == 'AUD/L'
+
+
+def test_unknown_basis_cannot_append_to_favourite_history():
+    value = model.empty()
+    favourite = {'id': 'existing-series', 'retention_days': 28}
+    assert model.observe(value, favourite, row(), NOW)
+    retained = deepcopy(value['history'])
+    incoming = row(price='0.01', price_basis='USD/US gal', acquired_utc=(NOW+timedelta(minutes=1)).isoformat())
+    assert not model.observe(value, favourite, incoming, NOW+timedelta(minutes=1))
+    assert value['history'] == retained

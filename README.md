@@ -64,9 +64,8 @@ Requires **Home Assistant Core 2026.11.3 or later**. The current public beta is
    add FPA again. Confirm Marketplace shows the named beta as **Up-to-date**.
 
 Keep **Include pre-releases** enabled to receive future beta updates.
-For v0.2.0b4, [update earlier extrema sensor references](docs/releases/v0.2.0b4.md);
-earlier entities and Recorder history are retained.
 [Full installation, preserving upgrades and troubleshooting](docs/user/INSTALLATION.md)
+includes guidance for existing users updating older sensor references.
 
 The separate Python library is bundled with the integration. Users do not need
 access to its private repository or a separate library installation. Provider
@@ -87,6 +86,16 @@ support service is promised. Never post credentials, provider response bodies,
 private locations or backups.
 
 ## Development and licensing
+
+The unreleased Dev6 work consolidates location management, improves update and
+issue guidance, and adds an on-demand FPA storage measurement to Stats. That
+measurement describes its known locations and exclusions; Home Assistant Recorder
+is separate. Provider-scoped storage activation and housekeeping are under
+verification, with live migration and legacy deletion requiring separate approval.
+Synthetic Linux/Home Assistant and browser checks supplement local Windows tests;
+the candidate and its physical outcomes are not yet accepted. The published beta
+remains v0.2.0b5. See the [changelog](CHANGELOG.md) and
+[engineering record](docs/development/FPA_STARTUP_03_DEFERRED.md).
 
 [Contributing](CONTRIBUTING.md) · [Developer setup](MAINTAINING.md) ·
 [Architecture](docs/development/ARCHITECTURE.md) · [Changelog](CHANGELOG.md) ·
@@ -110,3 +119,9 @@ entity or manual data migration is required for this update from b4.
 See the [release and update notes](docs/releases/v0.2.0b5.md) and
 [architectural boundary](docs/development/ARCHITECTURE.md#permanent-architectural-conformance--fpa-arch-01).
 Onboarding and further architectural requirements remain separate work.
+
+<!-- FPA-PUBLICATION-01: retained disposable protection witness, not release source. -->
+
+<!-- Required-check witness corrected; release source remains on its separate PR. -->
+
+<!-- New unassociated direct-update rejection witness. -->

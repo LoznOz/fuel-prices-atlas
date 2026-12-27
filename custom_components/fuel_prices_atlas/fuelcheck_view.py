@@ -12,10 +12,13 @@ from .status_projection import async_status
 from .settings_backup_view import SettingsBackup
 
 MANIFEST=Path(__file__).with_name('manifest.json')
-PANEL_ASSET_VERSION='v0.2.0b5'
+PANEL_ASSET_VERSION='v0.2.0b6.dev6'
 PANEL_REGISTERED = '_fpa_atlas_panel_registered'
 PANEL_ASSETS_REGISTERED = '_fpa_atlas_panel_assets_registered'
 PANEL_PATH = 'fuel-prices-atlas'
+PANEL_OPTION = 'interface_enabled'
+BACKUP_PANEL_PATH = 'fpa-settings-backup'
+BACKUP_PANEL_REGISTERED = '_fpa_settings_backup_panel_registered'
 
 def installed_version():
     """Public installed build metadata only; unavailable values stay absent."""
@@ -48,6 +51,11 @@ class Search(HomeAssistantView):
             if type(message) is not dict or set(message)!={'operation','payload'}:raise ValueError()
             payload=message['payload']
             if type(payload) is not dict:raise ValueError()
+            stable_generation=(cache.compact_generation(user.id)
+                if message['operation'] in ('catalog','lookup','query','status') and hasattr(cache,'compact_generation') else None)
+            if message['operation']=='status' and stable_generation is not None:
+                from .status_projection import signature as status_signature
+                stable_generation=(stable_generation,status_signature(cache))
             if message['operation']=='catalog':
                 if payload:raise ValueError()
                 value=await request.app['hass'].async_add_executor_job(cache.catalog_private,user.id) if hasattr(cache,'catalog_private') else await request.app['hass'].async_add_executor_job(cache.catalog)
@@ -97,6 +105,16 @@ class Search(HomeAssistantView):
                 else:
                     if not user.is_admin:raise web.HTTPForbidden()
                     value=await issues.action(payload)
+            elif message['operation']=='recovery_authorise':
+                if not user.is_admin:raise web.HTTPForbidden()
+                if not {'provider'}<=set(payload) or set(payload)-{'provider','validation_reviewed','authentication_reviewed','processing_reviewed'} or payload['provider'] not in ('NSW','QLD','VIC','WA','NT'):raise ValueError()
+                if 'validation_reviewed' in payload and payload['validation_reviewed'] is not True:raise ValueError()
+                if 'authentication_reviewed' in payload and payload['authentication_reviewed'] is not True:raise ValueError()
+                if 'processing_reviewed' in payload and payload['processing_reviewed'] is not True:raise ValueError()
+                from .routine_policy import KEY as ROUTINE
+                host=request.app['hass'].data.get(ROUTINE)
+                if host is None:raise ValueError()
+                value=await host.authorise_recovery(payload['provider'],validation_reviewed=payload.get('validation_reviewed',False),authentication_reviewed=payload.get('authentication_reviewed',False),processing_reviewed=payload.get('processing_reviewed',False))
             elif message['operation']=='entity_mapping':
                 if not user.is_admin:raise web.HTTPForbidden()
                 if payload:raise ValueError()
@@ -136,22 +154,24 @@ class Search(HomeAssistantView):
                 if set(payload)!={'text'}:raise ValueError()
                 value=await request.app['hass'].async_add_executor_job(cache.lookup_private,payload['text'],user.id) if hasattr(cache,'lookup_private') else await request.app['hass'].async_add_executor_job(cache.lookup,payload['text'])
             elif message['operation']=='query':
-                hass=request.app['hass']
-                browse=payload.get('browse')
-                compact=type(browse) is dict and browse.get('compact') is True and hasattr(cache,'compact_generation')
-                generation=cache.compact_generation(user.id) if compact else None
                 query=partial(cache.query,payload,viewer_id=user.id) if hasattr(cache,'source_licences') else partial(cache.query,payload)
-                value=await hass.async_add_executor_job(query)
-                if compact:
-                    text=await hass.async_add_executor_job(json.dumps,value)
-                    if hass.data.get(DATA) is not cache or cache.compact_generation(user.id)!=generation:
-                        return web.json_response({'error':'search_inputs_changed'},status=409,headers={'Cache-Control':'no-store'})
-                    return web.Response(text=text,content_type='application/json',headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+                value=await request.app['hass'].async_add_executor_job(query)
             else:raise ValueError()
         except (ValueError,TypeError,KeyError,RecursionError) as error:
-            if str(error) in ('identity_episode_requires_new_favourite','identity_location_confirmation_required','identity_review_changed','identity_retirement_plan_changed'):
+            if str(error) in ('identity_episode_requires_new_favourite','identity_location_confirmation_required','identity_review_changed','identity_retirement_plan_changed','status_inputs_changed'):
                 return web.json_response({'error':str(error)},status=409,headers={'Cache-Control':'no-store'})
             return web.json_response({'error':'invalid_search'},status=400)
+        if stable_generation is not None:
+            hass=request.app['hass']
+            try:text=await hass.async_add_executor_job(json.dumps,value)
+            except (ValueError,TypeError,KeyError,RecursionError):return web.json_response({'error':'invalid_search'},status=400)
+            if not user.is_active or hass.data.get(DATA) is not cache:
+                return web.json_response({'error':'search_inputs_changed'},status=409,headers={'Cache-Control':'no-store'})
+            current_generation=cache.compact_generation(user.id)
+            if message['operation']=='status':current_generation=(current_generation,status_signature(cache))
+            if current_generation!=stable_generation:
+                return web.json_response({'error':'search_inputs_changed'},status=409,headers={'Cache-Control':'no-store'})
+            return web.Response(text=text,content_type='application/json',headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
         if message['operation'] in ('monitors','monitor_history','monitor_save','monitor_delete','favourite_save','favourite_delete','statistics_save'):
             text=await request.app['hass'].async_add_executor_job(json.dumps,value)
             if coordinator._closed or coordinator.public_generation(user.id)!=generation:
@@ -174,15 +194,38 @@ class Icon(HomeAssistantView):
         data=await request.app['hass'].async_add_executor_job((Path(__file__).parent/'brand/icon@2x.png').read_bytes)
         return web.Response(body=data,content_type='image/png',headers={'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'})
 
+def panel_enabled(hass):
+    """One owner option controls navigation; never acquisition or HTTP authority."""
+    owners = [entry for entry in hass.config_entries.async_entries(DOMAIN)
+              if entry.data.get('kind') == 'owner']
+    return (not owners or len(owners) == 1
+            and owners[0].options.get(PANEL_OPTION, True) is True)
+
+
 def register_panel(hass):
-    """Expose the panel shell and read view before Fuel Search setup."""
-    if hass.data.get(PANEL_REGISTERED):
-        return
+    """Register shared routes independently of the optional panel navigation."""
     if hasattr(hass,'http') and not hass.data.get(PANEL_ASSETS_REGISTERED):
         hass.http.register_view(Script())
         hass.http.register_view(Search())
         hass.http.register_view(Icon())
         hass.data[PANEL_ASSETS_REGISTERED] = True
+    owners = [entry for entry in hass.config_entries.async_entries(DOMAIN)
+              if entry.data.get('kind') == 'owner']
+    if len(owners) != 1:
+        remove_backup_panel(hass)
+    elif not hass.data.get(BACKUP_PANEL_REGISTERED):
+        frontend.async_register_built_in_panel(
+            hass, 'custom', frontend_url_path=BACKUP_PANEL_PATH, require_admin=True,
+            config={'_panel_custom': {'name': BACKUP_PANEL_PATH, 'embed_iframe': False,
+                                      'trust_external': False,
+                                      'module_url': '/fuel-prices-atlas.js?v='+PANEL_ASSET_VERSION}},
+        )
+        hass.data[BACKUP_PANEL_REGISTERED] = True
+    if not panel_enabled(hass):
+        remove_panel(hass)
+        return
+    if hass.data.get(PANEL_REGISTERED):
+        return
     frontend.async_register_built_in_panel(hass,'custom',sidebar_title='Fuel Prices Atlas',
         sidebar_icon='mdi:gas-station',frontend_url_path=PANEL_PATH,
         config={'_panel_custom':{'name':PANEL_PATH,'embed_iframe':False,'trust_external':False,
@@ -194,6 +237,11 @@ def remove_panel(hass):
     """Remove navigation while leaving Core-lifetime HTTP routes registered."""
     if hass.data.pop(PANEL_REGISTERED, False):
         frontend.async_remove_panel(hass, PANEL_PATH, warn_if_unknown=False)
+
+
+def remove_backup_panel(hass):
+    if hass.data.pop(BACKUP_PANEL_REGISTERED, False):
+        frontend.async_remove_panel(hass, BACKUP_PANEL_PATH, warn_if_unknown=False)
 
 
 def register(hass):

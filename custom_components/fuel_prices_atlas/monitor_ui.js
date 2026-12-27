@@ -62,6 +62,8 @@ function fpaInstallMonitorUx(Panel){
   this.statsMonitors=section('Price monitor',true);
   this.statsHistory=section('Favourite price history',false);
   this.statsPrices=section('Fuel price extremes',false);
+  const storage=section('FPA storage',false);
+  this.buildStorageStatistics(storage);
   this.renderUsageSection(page);
   this.statsHistory.parentElement.addEventListener('toggle',()=>{if(this.statsHistory.parentElement.open)this.renderHistory();});
   this.statsPrices.parentElement.addEventListener('toggle',()=>{if(this.statsPrices.parentElement.open&&!this.statsPrices.childElementCount)this.renderStatistics(this.statsPrices);});
@@ -69,6 +71,53 @@ function fpaInstallMonitorUx(Panel){
   this.favouriteResults=this.el('div','',this.favouriteSearch);
   this.monitorStatus=this.el('p','',this.favouriteSettings);this.monitorStatus.setAttribute('role','status');
   this.favouriteManagement=this.el('div','',this.favouriteSettings);
+ },
+ buildStorageStatistics(parent){
+  this.el('p','Measure FPA data in known Home Assistant storage locations, including inactive providers. Home Assistant Recorder is separate and excluded.',parent);
+  this.el('p','Housekeeping status is shown only when previously reviewed in this session. For current status, use Settings → Diagnostics & support → Storage checkpoint review.',parent);
+  const help=this.el('div','',parent);help.className='category-help-toolbar';
+  this.settingHelp(help,parent,'Measure storage scans the known FPA routine, legacy, managed legacy and validation directories, their nested journals and FPA-specific Home Assistant stores. It includes inactive providers.\n\n- Logical bytes are file sizes. Allocated bytes use filesystem-reported blocks and can include shared or deduplicated blocks.\n- Custom legacy directories outside these locations, hard links, symbolic links, other-device filesystems, backups, integration code, shared Home Assistant configuration, browser data and Recorder are excluded. Unknown locations cannot be counted. Same-device bind mounts, if present, may be included.\n- The scan is not an atomic snapshot. A partial result is not a total.\n\nMeasurement does not remove files or contact providers.','DIAGNOSTICS_AND_SUPPORT.md');
+  if(!this._hass?.user?.is_admin){this.el('p','Ask a Home Assistant administrator to measure storage.',parent);return;}
+  const status=this.el('p','No measurement yet.',parent);status.setAttribute('role','status');
+  const output=this.el('div','',parent);let busy=false;
+  const button=this.button('Measure storage',parent,async()=>{
+   if(busy)return;busy=true;button.disabled=true;status.textContent='Measuring…';
+   const user=this.userId,server=this.server;
+   try{
+    const response=await this._hass.callApi('POST','fuel_prices_atlas/request_safety',{operation:'storage_statistics'});
+    if(!parent.isConnected||user!==this.userId||server!==this.server||!this._hass?.user?.is_admin)return;
+    const data=response?.storage_statistics;if(!data||!Array.isArray(data.providers)||!data.measured_at)throw Error('measurement unavailable');
+    output.replaceChildren();
+    const inventory=data.inventory;
+    if(!inventory||!inventory.measured_at||!Array.isArray(inventory.categories)||!['complete','partial'].includes(inventory.coverage))throw Error('inventory unavailable');
+    status.textContent=(inventory.files===null?'Measurement attempted ':'Measured ')+this.presentation().instant(inventory.measured_at)+'.';
+    const number=value=>Number.isSafeInteger(value)&&value>=0?new Intl.NumberFormat(this.presentation().locale).format(value):'unavailable';
+    const size=value=>{
+     if(!Number.isSafeInteger(value)||value<0)return 'unavailable';
+     const units=['bytes','kB','MB','GB','TB'];let scaled=value,unit=0;
+     while(scaled>=1000&&unit<units.length-1){scaled/=1000;unit++;}
+     return unit?new Intl.NumberFormat(this.presentation().locale,{maximumFractionDigits:2}).format(scaled)+' '+units[unit]+' ('+number(value)+' bytes)':number(value)+' bytes';
+    };
+    this.el('p',(inventory.coverage==='partial'?'Partial measurement, not a total: ':'Complete scan of known FPA storage locations: ')+number(inventory.files)+' files; '+size(inventory.logical_bytes)+' logical; '+size(inventory.allocated_bytes)+' allocated.',output);
+    this.el('p','Measurement finished '+this.presentation().instant(inventory.measured_at)+'. Files can change during measurement; this is not a snapshot. Custom legacy directories outside these locations, shared HA configuration, Recorder, backups, integration code, browser data and unknown locations are excluded.',output);
+    if(inventory.coverage==='partial')this.el('p','Incomplete because: '+(inventory.issues||[]).join(', ')+'.',output);
+    for(const category of inventory.categories)this.el('p',category.category+': '+number(category.files)+' files; '+size(category.logical_bytes)+' logical; '+size(category.allocated_bytes)+' allocated.',output);
+    this.el('p','Loaded-provider top-level observations below overlap the inventory and should not be added to it. Scopes and measurement times may differ.',output);
+    if(!data.providers.length)this.el('p','No loaded routine provider stores were sampled.',output);
+    for(const row of data.providers){
+     if(!['complete','partial','unavailable','not_measured'].includes(row.coverage))throw Error('invalid coverage');
+     const label=row.provider==='NSW'?'NSW / ACT / TAS (shared)':row.provider;
+     const review=row.last_marker_review;
+     if(review&&typeof review.legacy_retirement_marker==='boolean'&&typeof review.recurring_body_marker==='boolean'&&review.reviewed_at){
+      this.el('p',label+' marker review at '+this.presentation().instant(review.reviewed_at)+': recurring-body marker '+(review.recurring_body_marker?'present':'absent')+'; legacy retirement marker '+(review.legacy_retirement_marker?'present (enables both retirement authorities)':'absent')+'. This is the last review, not a live status.',output);
+     }else this.el('p',label+': housekeeping marker status unknown; review the checkpoint for current status.',output);
+     if(row.coverage==='unavailable'||row.coverage==='not_measured'){this.el('p',label+': '+(row.coverage==='not_measured'?'not measured in this bounded scan':'measurement unavailable')+'.',output);continue;}
+     this.el('p',label+' source-body files: '+(row.coverage==='partial'?'Partial scan; observed ':'')+number(row.files)+' files, '+size(row.logical_bytes)+' logical; '+size(row.allocated_bytes)+' allocated.',output);
+     this.el('p',label+' other top-level files: '+number(row.other_files)+' files, '+size(row.other_logical_bytes)+' logical; '+size(row.other_allocated_bytes)+' allocated.',output);
+    }
+   }catch{if(parent.isConnected&&user===this.userId&&server===this.server){output.replaceChildren();status.textContent='Storage measurement unavailable.';}}
+   finally{busy=false;if(parent.isConnected)button.disabled=false;}
+  });
  },
  selectFavourites(selected){
   this.favouritesSelected=selected;
@@ -209,7 +258,7 @@ function fpaInstallMonitorUx(Panel){
    actions.className='stats-favourite-actions';actions.hidden=this.monitorReadUnavailable;
   }
   if(data.favourites.length<data.max_favourites)this.addFavouriteAction(actions);
-  if(id==='stats-favourite'&&data.favourites.length)this.button('Manage favourites',actions,()=>{this.showSection('settings');this.favouriteSettings.open=true;});
+  if(id==='stats-favourite'&&data.favourites.length)this.button('Manage favourites',actions,()=>{this.showSection('settings');this.editLocations.open=true;this.favouriteSettings.open=true;});
  },
  renderMonitors(){
   this.locationFavourites=null;this.favouriteLocationsRead=(this.favouriteLocationsRead||0)+1;this.favouriteLocationsRequest=null;
@@ -225,14 +274,18 @@ function fpaInstallMonitorUx(Panel){
    const radius=new Intl.NumberFormat(this.presentation().locale).format(item.radius);
    const card=this.el('article','',this.statsMonitors);card.className='monitor-group';
    const heading=this.el('h4',origin+' · '+this.fuelLabel(item.fuel)+' · ',card);
-   this.el('span',radius+' km',heading).className='distance-colour';
+   this.el('span',this.distance(radius,3,0),heading).className='distance-colour';
    const value=data.values.monitors?.[item.id];
    this.savedPriceGrid(card,[{row:value?.cheapest,label:'Cheapest'},{row:value?.nearest,label:'Nearest'}],'monitor-'+item.id);
 
-   const manage=this.el('div','',this.monitorSettingsList);this.el('h4',item.name,manage);
-   const summary=this.el('p',origin+' · '+this.fuelLabel(item.fuel)+' · ',manage);
-   this.el('span',radius+' km',summary).className='distance-colour';
-   if(admin){this.button('Edit monitor',manage,()=>this.editMonitor(item));this.button('Delete monitor',manage,()=>this.confirmMonitorDelete('monitor_delete',item));}
+   const manage=this.el('div','',this.monitorSettingsList);manage.className='location-management-row';
+   const text=this.el('div','',manage);this.el('h4',item.name,text);
+   const summary=this.el('p',origin+' · '+this.fuelLabel(item.fuel)+' · ',text);
+   this.el('span',this.distance(radius,3,0),summary).className='distance-colour';
+   if(admin){const actions=this.el('div','',manage);actions.className='place-actions';
+    for(const [label,action]of [['Edit',()=>this.editMonitor(item)],['Delete',()=>this.confirmMonitorDelete('monitor_delete',item)]]){
+     const control=this.button(label,actions,action);control.setAttribute('aria-label',label+' monitor '+item.name);
+    }}
   }
   if(!data.monitors.length)this.el('p','No area price monitors configured.',this.statsMonitors);
   const heading=this.el('div','',this.favouriteManagement);heading.className='fpa-toolbar';
@@ -241,10 +294,13 @@ function fpaInstallMonitorUx(Panel){
   if(data.identity_registry?.actionable_issues){this.el('p',data.identity_registry.message||'Station association needs review. Saved history is retained.',this.favouriteManagement).setAttribute('role','status');}
   if(admin)this.button('Review station associations',this.favouriteManagement,()=>this.reviewStationAssociations());
   for(const item of data.favourites){
-   const manage=this.el('div','',this.favouriteManagement);manage.className='favourite-setting-row';
+   const manage=this.el('div','',this.favouriteManagement);manage.className='favourite-setting-row location-management-row';
    const text=this.el('div','',manage);this.el('h4',item.name+' · '+this.fuelLabel(item.identity[4]),text);
    this.el('span',item.retention_days+'-day history',text);
-   if(admin){for(const [label,symbol,action]of [['Edit favourite','✎',()=>this.editFavourite(item)],['Remove favourite','×',()=>this.confirmMonitorDelete('favourite_delete',item)]]){const button=this.button(symbol,manage,action);button.setAttribute('aria-label',label);button.title=label;}}
+   if(admin){const actions=this.el('div','',manage);actions.className='place-actions';
+    for(const [label,action]of [['Edit',()=>this.editFavourite(item)],['Delete',()=>this.confirmMonitorDelete('favourite_delete',item)]]){
+     const control=this.button(label,actions,action);control.setAttribute('aria-label',label+' favourite '+item.name);
+    }}
   }
   this.renderStatisticsSettings();
   this.renderStatsNotices();
@@ -309,14 +365,14 @@ function fpaInstallMonitorUx(Panel){
   const parent=this.statisticsSettings;if(!parent)return;parent.replaceChildren();
   this.renderStatistics(parent,true);
  },
- monitorDialog(title){
+ monitorDialog(title,category){
   this.closePlaceEditor(false);const dialog=this.el('dialog','');dialog.className='place-editor navigation-dialog';const editor=this.placeEditor={dialog,user:this.userId,server:this.server,cancelled:false,trigger:this.shadowRoot.activeElement};
   const heading=this.el('h2',title,dialog);heading.id='fpa-monitor-title';dialog.setAttribute('aria-labelledby',heading.id);
   const toolbar=this.el('div','',dialog);toolbar.className='category-help-toolbar';
-  const favourite=/favourite/i.test(title);
+  const favourite=category==='favourite'||(!category&&/favourite/i.test(title));
   this.settingHelp(toolbar,dialog,favourite?
    '- A saved Favourite retains the selected station and fuel type independently of your active search. Name and history-retention changes apply when saved.\n- Persistent station continuity preserves associations through accepted metadata changes.\n- Removing a Favourite deletes its active FPA observations and sensor. Home Assistant Recorder data remains under HA control. FPA settings backups do not contain or retain recorded station price history. Cancel keeps the Favourite and its observations.':
-   '- An area monitor uses Home or a saved place, a fuel type and a distance radius in kilometres.\n- Cheapest ranks price first and Nearest ranks distance first. Results come from eligible locally saved data; evaluating a monitor does not request new prices from providers.\n- Save applies the configuration. Cancel keeps the previous settings. Removing a monitor removes its active sensors. Home Assistant Recorder data remains under HA control.');
+   '- An area monitor uses Home or a saved place, a fuel type and a radius greater than zero and no more than 500 km.\n- Cheapest ranks price first and Nearest ranks distance first. Results come from eligible locally saved data; evaluating a monitor does not request new prices from providers.\n- Save applies the configuration. Cancel keeps the previous settings. Removing a monitor removes its active sensors. Home Assistant Recorder data remains under HA control.');
   this.button('Cancel',dialog,()=>this.closePlaceEditor());
   dialog.addEventListener('cancel',e=>{e.preventDefault();this.closePlaceEditor();});
   dialog.showModal();return editor;
@@ -329,11 +385,16 @@ function fpaInstallMonitorUx(Panel){
   const name=this.monitorInput(dialog,'Name',item?.name||''),origin=this.el('select','',this.el('label','Location',dialog));
   for(const point of this.catalog.presets.filter(p=>p.id==='home'||p.kind==='saved'))this.option(origin,point.id,point.label);origin.value=item?.origin||'home';
   const fuel=this.el('select','',this.el('label','Fuel',dialog));for(const product of this.catalog.products)this.option(fuel,product.code,product.label);fuel.value=item?.fuel||this.fuel.value;
-  const radius=this.monitorInput(dialog,'Radius (km)',item?.radius||this.radius.value,'number');radius.min='0.1';radius.max='500';radius.step='any';
+  const radius=this.monitorInput(dialog,'Radius (km)',item?.radius||this.radius.value,'number');radius.min='0';radius.max='500';radius.step='any';
+  const snapshot=()=>JSON.stringify([name.value,origin.value,fuel.value,radius.value]);const initial=snapshot();
+  editor.dirty=()=>snapshot()!==initial;
   const message=this.el('p','',dialog);message.setAttribute('role','status');
-  this.button('Save monitor',dialog,async()=>{if(!name.value.trim()||!Number.isFinite(Number(radius.value))||Number(radius.value)<=0){message.textContent='Enter a name and valid radius.';return;}
+  const save=this.button('Save monitor',dialog,async()=>{if(editor.busy)return;if(!name.value.trim()){message.textContent='Enter a name.';return;}if(!radius.value||!Number.isFinite(Number(radius.value))||Number(radius.value)<=0||Number(radius.value)>500){message.textContent='Enter a radius greater than zero and no more than 500 km.';return;}
    const value={name:name.value.trim(),origin:origin.value,fuel:fuel.value,radius:Number(radius.value),...(item?{id:item.id}:{})};
-   if(await this.applyMonitorChange('monitor_save',value,message)&&this.currentEditor(editor))this.closePlaceEditor();});name.focus();
+   editor.busy=true;save.disabled=true;for(const input of [name,origin,fuel,radius])input.disabled=true;
+   try{if(await this.applyMonitorChange('monitor_save',value,message)&&this.currentEditor(editor)){const trigger=editor.trigger;this.closePlaceEditor(false);if(trigger?.isConnected)trigger.focus();}}
+   finally{if(this.currentEditor(editor)){editor.busy=false;save.disabled=false;for(const input of [name,origin,fuel,radius])input.disabled=false;}}
+  });editor.save=()=>save.click();name.focus();
  },
  async saveFavourite(row){
   this.editFavourite(null,row);
@@ -344,14 +405,17 @@ function fpaInstallMonitorUx(Panel){
   const name=this.monitorInput(dialog,'Name',item?.name||row?.station_name||''),retention=this.el('select','',this.el('label','History retention',dialog));
   for(const days of [28,90])this.option(retention,String(days),days+' days');retention.value=String(item?.retention_days||28);
   const identity=item?.identity||row?.consumer_identity||['provider','source_domain','station_code','native_fuel','canonical_fuel'].map(k=>row[k]);
+  const snapshot=()=>JSON.stringify([name.value,retention.value]);let initial=snapshot(),completed=false;
+  editor.dirty=()=>snapshot()!==initial;
   this.el('p',this.fuelLabel(identity[4]),dialog);
   const message=this.el('p','',dialog);message.setAttribute('role','status');
   const save=this.button('Save favourite',dialog,async()=>{
-   save.disabled=true;message.textContent='Saving favourite…';
+   if(editor.busy)return;editor.busy=true;save.disabled=true;name.disabled=true;retention.disabled=true;message.textContent='Saving favourite…';
    const value={name:name.value.trim(),identity,retention_days:Number(retention.value),...(item?{id:item.id}:{})};
    try{
     if(await this.changeMonitor('favourite_save',value)&&this.currentEditor(editor)){
      message.textContent='Favourite saved.';
+     initial=snapshot();completed=true;
      this.monitorMessage('Favourite saved.');
      if(this.message)this.message.textContent='Favourite saved. Open Favourites to view it.';
      save.hidden=true;
@@ -361,17 +425,28 @@ function fpaInstallMonitorUx(Panel){
      favourite_duplicate:'Already in Favourites.',
      favourite_limit:'Maximum of '+this.monitorData?.max_favourites+' Favourites reached.',
     }[error.message]||'Save failed. Review the name, eligible price and saved configuration before retrying.';
-   }finally{if(this.currentEditor(editor))save.disabled=false;}
-  });name.focus();
+   }finally{if(this.currentEditor(editor)){editor.busy=false;save.disabled=false;name.disabled=completed;retention.disabled=completed;}}
+  });
+  editor.save=()=>save.click();name.focus();
  },
  confirmMonitorDelete(operation,item){
-  const editor=this.monitorDialog('Remove '+item.name+'?'),dialog=editor.dialog;
+  const editor=this.monitorDialog('Remove '+item.name+'?',operation==='favourite_delete'?'favourite':'monitor'),dialog=editor.dialog;
   this.el('p',operation==='favourite_delete'?'Confirm removal of this Favourite, its active FPA observations and price sensor. Home Assistant Recorder history is preserved. Cancel keeps the Favourite and observations.':'Removing this Area Price monitor removes its Cheapest and Nearest sensors. Recorder history is preserved.',dialog);
   const message=this.el('p','',dialog);message.setAttribute('role','status');
   const remove=this.button('Remove',dialog,async()=>{
-   remove.disabled=true;
-   if(await this.applyMonitorChange(operation,{id:item.id},message)&&this.currentEditor(editor))this.closePlaceEditor();
-   if(this.currentEditor(editor))remove.disabled=false;
+   if(editor.busy)return;
+   editor.busy=true;remove.disabled=true;message.textContent='Removing…';let unconfirmed=false;
+   try{
+    if(await this.applyMonitorChange(operation,{id:item.id},message)&&this.currentEditor(editor)){
+     editor.busy=false;this.closePlaceEditor();
+    }else if(this.currentEditor(editor)){
+     unconfirmed=true;
+     if(message.textContent==='Removing…')message.textContent='Removal could not be confirmed. Reopen Settings to review the saved configuration.';
+    }
+   }catch{
+    unconfirmed=true;
+    if(this.currentEditor(editor))message.textContent='Removal could not be confirmed. Reopen Settings to review the saved configuration.';
+   }finally{if(this.currentEditor(editor)){editor.busy=false;remove.disabled=unconfirmed;}}
   });
  },
  renderStatistics(parent,configure=false){
@@ -425,9 +500,16 @@ function fpaInstallMonitorUx(Panel){
   this.el('p','Most current available prices, including any published with a 24-hour delay. Keep that delay in mind when comparing prices.',parent).className='detail';
   const cached=stats.combined&&(!stats.combined_until||Date.parse(stats.combined_until)>Date.now());
   const groups=cached?[stats.combined]:Object.values(stats.temporal_groups);
-  const eligible=role=>groups.map(group=>group[role]).filter(row=>row&&this.isDisplayEligible(row)&&Number.isFinite(Number(row.price_exact)));
-  const lows=eligible('lowest').sort((a,b)=>Number(a.price_exact)-Number(b.price_exact));
-  const highs=eligible('highest').sort((a,b)=>Number(b.price_exact)-Number(a.price_exact));
+  const eligible=role=>groups.map(group=>group[role]).filter(row=>row?.price_basis==='AUD/L'&&this.isDisplayEligible(row)&&typeof row.price_exact==='string'&&/^\d+(?:\.\d+)?$/.test(row.price_exact));
+  const comparePrice=(a,b)=>{
+   const [left,lf='']=a.price_exact.split('.'),[right,rf='']=b.price_exact.split('.');
+   const x=BigInt(left),y=BigInt(right),width=Math.max(lf.length,rf.length);
+   if(x!==y)return x<y?-1:1;
+   const l=lf.padEnd(width,'0'),r=rf.padEnd(width,'0');
+   return l===r?0:l<r?-1:1;
+  };
+  const lows=eligible('lowest').sort(comparePrice);
+  const highs=eligible('highest').sort((a,b)=>comparePrice(b,a));
   if(lows.length||highs.length)this.savedPriceGrid(parent,[{row:lows[0],label:'Lowest'},{row:highs[0],label:'Highest'}],'stats-combined');
 
  },
