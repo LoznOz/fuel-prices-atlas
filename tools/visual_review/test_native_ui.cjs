@@ -498,7 +498,19 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     await panel.locator('.header-back').click();
     await panel.locator('a[href="#fpa-locations"]').click();
     await panel.locator('#locations').getByRole('button',{name:'Edit Locations',exact:true}).click();
-    await panel.locator('.location-management').getByText('Favourite stations',{exact:true}).click();
+     const favouriteSummary=panel.locator('.location-management').getByText('Favourite stations',{exact:true});
+     await favouriteSummary.scrollIntoViewIfNeeded();
+     const favouriteHit=await favouriteSummary.evaluate(node=>{
+      const r=node.getBoundingClientRect(),x=Math.max(0,Math.min(innerWidth-1,r.left+r.width/2)),y=Math.max(0,Math.min(innerHeight-1,r.top+r.height/2));
+      let root=document,top;const hit=[];
+      while((top=root.elementFromPoint(x,y))){hit.push({tag:top.tagName.toLowerCase(),modal:top.hasAttribute('modal'),expanded:top.hasAttribute('expanded')});if(!top.shadowRoot)break;root=top.shadowRoot;}
+      return {viewport:[innerWidth,innerHeight],target:[r.left,r.top,r.width,r.height],hit};
+     });
+     console.log('Synthetic HA favourite hit test',JSON.stringify({device,...favouriteHit}));
+     assert.equal(await favouriteSummary.evaluate(node=>node.parentElement?.open),false,'Favourite category initially closed');
+     const favouriteBox=await favouriteSummary.boundingBox();assert(favouriteBox);
+     await page.mouse.click(favouriteBox.x+favouriteBox.width/2,favouriteBox.y+favouriteBox.height/2);
+     await waitFor(()=>favouriteSummary.evaluate(node=>node.parentElement?.open===true),'favourite category opened by pointer');
     await panel.getByRole('button',{name:'Edit favourite Synthetic station',exact:true}).click();
     const favouriteEditor=panel.locator('dialog[open]');
     await favouriteEditor.getByLabel('Name',{exact:true}).fill('Synthetic station renamed');
