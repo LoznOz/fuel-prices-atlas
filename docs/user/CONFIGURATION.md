@@ -19,6 +19,16 @@ Updates require your explicit authority and the existing provider safeguards.
 Validation occurs through the same accounted acquisition used by normal updates;
 there is no separate unaccounted validation download.
 
+For a fresh setup after an approved reset, keep each provider OFF while you review
+its existing account evidence. Uninstalling FPA or clearing its files does not reset
+any provider allowance, cooldown or hold. Check the retained request accounting and
+applicable provider conditions; NSW, ACT and Tasmania share one FuelCheck allowance.
+If the applicable history or restrictions cannot be established, leave that provider
+OFF until the relevant windows have elapsed and all holds and other restrictions
+are resolved. Review source-use conditions, then explicitly enable and save that provider's updates only
+when its accounting and restrictions allow it. This procedure does not approve a
+reset, data deletion, live request or checkpoint migration.
+
 Each connection has its own **Automatic fuel-price updates** controls. Keep the
 provider defaults unless you need a supported adjustment. **Update fuel prices
 every** sets the price interval where supported. Expand **Advanced** for **Update

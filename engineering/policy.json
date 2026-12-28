@@ -39,20 +39,20 @@
   ],
   "native_evidence": {
     "linux-posix": {
-      "file": "dev6-native-normalized-4de3935/native-atlas.json",
-      "sha256": "298fed43014bfc65ffa5adfe57685d13c430e8d92eeab8325dbac45c4e66c339"
+      "file": "dev6-native-normalized-safeguards/native-atlas.json",
+      "sha256": "2a7f67a17350df543c2a6c8af8564829f2101582ff8cebfa7abb3d0bbf0175ee"
     },
     "linux-core": {
-      "file": "dev6-native-normalized-4de3935/native-atlas.json",
-      "sha256": "298fed43014bfc65ffa5adfe57685d13c430e8d92eeab8325dbac45c4e66c339"
+      "file": "dev6-native-normalized-safeguards/native-atlas.json",
+      "sha256": "2a7f67a17350df543c2a6c8af8564829f2101582ff8cebfa7abb3d0bbf0175ee"
     },
     "linux-library": {
-      "file": "dev6-native-normalized-4de3935/native-library.json",
-      "sha256": "e16bc9540ba418e4795bd49b739b1c2cefff4621d1bc21af9205aab5a8197c74"
+      "file": "dev6-native-normalized-safeguards/native-library.json",
+      "sha256": "60f4b95ec4f627b144a06a84a30b9be75d3b796153c568f2dffc9c169b7c4087"
     }
   },
   "owner_decisions": {},
-  "status": "Dev6 controlled candidate: source-bound evidence enrolled; hosted browser, packaging and exact review remain required.",
+  "status": "Dev6 controlled candidate: current source-bound offline and native evidence enrolled; hosted browser and exact-ZIP review remain required.",
   "component_notices": {},
   "expected_collections": {
     "library": "facda61ba351f891c5879e5340b8f874e613e4ed5dae4c3731a14f163e467cf7",
@@ -78,15 +78,15 @@
     "nsw_tas_fuel"
   ],
   "privacy_evidence": {
-    "file": "dev6-review-4de3935/privacy-review.json",
-    "sha256": "b9e12230b4ed5dd7bd497a243a0af0219d8b133e6924965985bcc166cf54af63"
+    "file": "dev6-review-safeguards/privacy-review.json",
+    "sha256": "39d6f76140a3664864c4d53e5fda26782afc90ecfc02a7c82d023a528b952cf5"
   },
   "adversarial_evidence": {
-    "file": "dev6-review-4de3935/adversarial-review.json",
-    "sha256": "5c9edf05b29e2f371c36107b426c9d1dbf7a98dbd3a45820c3a0ca7ec4c580fe"
+    "file": "dev6-review-safeguards/adversarial-review.json",
+    "sha256": "ca1951a0e1fddd41d52e95702e54449a86b8c700cb7340455285131a239bbcea"
   },
   "metadata_evidence": {
-    "file": "dev6-review-4de3935/metadata-review.json",
-    "sha256": "867bf9835c3f9fd6266e7766912c34d1380c6c9d27769bfcd830be4977aa6925"
+    "file": "dev6-review-safeguards/metadata-review.json",
+    "sha256": "61d0dd91595447e7dc49529d82fa98a02d1c0c7f7f7b77332b47ef0a4a1c3b5c"
   }
 }
