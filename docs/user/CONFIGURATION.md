@@ -13,6 +13,8 @@ the provider's masked credential fields. FuelWatch requires no credentials.
 Continue directly to shared fuel and radius preferences, then review each
 connection's update controls and applicable source-use conditions. Saving access
 details makes no provider request and does not prove successful authentication.
+New provider connections start with updates off. Review existing request
+accounting, provider limits and any holds before explicitly enabling updates.
 Updates require your explicit authority and the existing provider safeguards.
 Validation occurs through the same accounted acquisition used by normal updates;
 there is no separate unaccounted validation download.

@@ -12,7 +12,8 @@ prices, and keep favourite stations within easy reach.
 * **Monitor what matters:** favourites, price history, fixed-area monitors and
   supported Home Assistant sensors for your dashboards and automations.
 * **Keep control:** searches use locally retained prices; provider updates have
-  separate consent, scheduling and request safeguards.
+  separate consent, scheduling and request safeguards. New connections start
+  with updates off until you review accounting and explicitly enable them.
 * **Understand your data:** source attribution, freshness, delayed-price warnings
   and local diagnostics remain visible.
 

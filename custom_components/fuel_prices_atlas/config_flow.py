@@ -61,7 +61,7 @@ class FPAConfigFlow(ConsumerFlowMixin, ConfigFlow, domain=DOMAIN):
 
         Only entry identities and selected geography cross this boundary.
         Credentials stay solely in the independently created provider entry.
-        Completion enables only the consented new connections via the scheduler.
+        Completion leaves new connections paused for explicit later enablement.
         """
         entry = result['result']
         from .initial_activation import activate, PENDING

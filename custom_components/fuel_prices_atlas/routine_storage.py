@@ -198,9 +198,11 @@ class Store:
                         result['eligible_to_review']=not legacy_retirement and not state['pending'] and not state['hold']
                         result['review_token']=self._incomplete_review_token(head,self._legacy_body_names())
                     else:
-                        enabled=body_retirement or legacy_retirement
+                        # A historical broad marker is retained as evidence, but
+                        # cannot authorise automatic legacy deletion in Dev6.
+                        enabled=body_retirement and not legacy_retirement
                         result['routine_housekeeping_authorised']=enabled
-                        result['eligible_to_review']=(not enabled and 'legacy_body_roots' in state
+                        result['eligible_to_review']=(not legacy_retirement and not enabled and 'legacy_body_roots' in state
                                                       and not state['pending'] and not state['hold'])
                         if result['eligible_to_review']:
                             result['review_token']=self._housekeeping_review_token(head,self._legacy_body_names())
@@ -473,6 +475,11 @@ class Store:
                 anchor,projection,tail,_,head=journal.load()
                 retire=journal.retirement_enabled()
                 body_retire=journal.body_retirement_enabled()
+                # Old broad authority cannot grant deletion under the separate
+                # legacy-data approval boundary. Hold the whole pass; do not
+                # rewrite the marker, journal, bodies or accounting on upgrade.
+                if retire:
+                    return False
                 if len(tail)<32 and not retire and not body_retire:
                     return False
                 state=self._state(tail,base=self._restore_projection(anchor,projection))

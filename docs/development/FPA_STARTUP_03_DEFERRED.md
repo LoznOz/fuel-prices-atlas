@@ -1,5 +1,40 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## Dev6 safeguard continuation — impact before implementation
+
+**In-progress evidence:** the old broad-marker deletion and automatic first
+activation were reproduced in offline fixtures. The current development source
+holds all automatic maintenance for a store with a broad legacy marker; it
+does not rewrite the marker or accounting. This is deliberately conservative:
+compaction for that store is held and sustained acquisition can later reach a
+journal safety limit. Separate recurring authority on a store without the
+broad marker remains independently exercised. The affected journal suite passed
+55 tests and 43 subtests after updating old broad-deletion expectations.
+New setup completion leaves new connections off, and five local credential-save
+paths passed synthetic blocked-socket tests. Revised onboarding plus pause tests
+passed 53; storage statistics and advanced controls passed 89. These are focused
+local tests, not proof of the full no-request setup or explicit accounting review.
+Important outstanding: reconcile the previous receipt-before-accounting test
+coverage with explicit later enablement; native/browser setup tests still expect
+automatic initial activation; native legacy performance evidence collector
+expects deletion under the old broad marker and must be redesigned to report
+the new held outcome without weakening privacy or synthetic coverage. Native
+per-user time semantics, Help and compliance remain open. No candidate build,
+live HAOS change, provider request, migration or deletion was performed.
+
+Owner requires the existing broad-marker retirement to be held, fresh provider
+setup to remain paused pending accounting review and explicit enablement,
+correct native user time presentation, and applicable Help/compliance work.
+Affected: journal maintenance, legacy bodies/events, entry and scheduler
+lifecycle, request accounting, native presentation, provider policy and docs.
+Preserve existing markers, accounting, holds, configured options and approved
+provider decisions; no live migration, deletion or provider requests. Reproduce
+broad-marker retirement and automatic initial activation with disposable
+fixtures. Add negative witnesses for old markers, restart, no request/enable,
+later explicit enable, cancellation and accounting; run affected regressions,
+full source-bound Atlas/library, Linux lifecycle and UI, package and review.
+Use a separate worktree to preserve the existing ZIP and verified UI Review.
+
 ## Physical acceptance blocker — v0.2.0b6.dev1, 15 December 2026
 
 Impact under investigation: existing-installation panel startup and local

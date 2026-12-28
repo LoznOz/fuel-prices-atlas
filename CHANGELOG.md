@@ -5,7 +5,13 @@
 This candidate is for controlled testing. Physical storage outcomes, public b6
 acceptance and the reviewed one-off reset remain open. No migration, provider
 request or deletion is authorised by the candidate; an existing broad retirement
-marker retains its original scope and must be reviewed before operational use.
+marker is preserved, but automatic maintenance is held pending separate review.
+
+- Hold automatic checkpoint maintenance when an existing broad legacy-retirement
+  marker is present, preserving the marker and all legacy records. This can delay
+  compaction and eventually hold acquisition until a separately reviewed recovery.
+- Leave newly configured providers' updates off; review accounting and holds before
+  explicitly enabling updates. Existing saved provider settings are not reset.
 
 - Correct the isolated native evidence export to bind its actual native test
   collection, while retaining the independent full Atlas contribution checks.

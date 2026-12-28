@@ -37,7 +37,7 @@ async def test_provider_save_continues_with_only_entry_identity_and_geography(de
 @pytest.mark.asyncio
 async def test_owner_completion_uses_initial_activation_without_options_flow(monkeypatch):
     from custom_components.fuel_prices_atlas import initial_activation
-    activate = AsyncMock(return_value='Updates enabled')
+    activate = AsyncMock(return_value='Updates remain off')
     monkeypatch.setattr(initial_activation, 'activate', activate)
     flow = FPAConfigFlow()
     flow.hass = NS()
@@ -47,7 +47,7 @@ async def test_owner_completion_uses_initial_activation_without_options_flow(mon
     result = await flow.async_on_create_entry({'result': owner})
     activate.assert_awaited_once_with(flow.hass, owner, pending)
     assert 'next_flow' not in result
-    assert result['description_placeholders']['activation_summary'] == 'Updates enabled'
+    assert result['description_placeholders']['activation_summary'] == 'Updates remain off'
 
 
 @pytest.mark.asyncio
@@ -210,64 +210,26 @@ async def test_corrupt_saved_connection_is_held_without_replacement():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('condition', ('ready', 'disabled', 'lost_owner', 'orphan_journal', 'concurrent_pause'))
-async def test_first_activation_uses_existing_fuelcheck_scheduler(monkeypatch, condition):
-    from homeassistant.config_entries import ConfigEntryState
+async def test_first_setup_never_enables_fuelcheck_automatically(condition):
     from custom_components.fuel_prices_atlas import initial_activation as activation
+    host = NS(apply_provider_options=AsyncMock(), prepare=AsyncMock(), tick=AsyncMock())
+    entries = NS(async_get_entry=AsyncMock(), async_update_entry=AsyncMock())
+    hass = NS(data={'host': host}, config_entries=entries)
+    result = await activation.activate(hass, object(), (('provider', 'new', ('NSW', condition)),))
+    assert 'automatic updates off' in result
+    assert 'Review request accounting' in result
+    host.apply_provider_options.assert_not_awaited()
+    host.prepare.assert_not_awaited()
+    host.tick.assert_not_awaited()
+    entries.async_update_entry.assert_not_awaited()
 
-    actor = NS(id='a' * 32, is_active=True)
-    entry = NS(entry_id='provider', data={'service': FAMILY.service, 'connection_id': 'new'},
-               options={'regions': ['NSW', 'ACT', 'TAS']},
-               state=ConfigEntryState.LOADED, disabled_by=None)
-    owner = NS(entry_id='owner', state=ConfigEntryState.LOADED, options={})
-    monkeypatch.setattr(activation, 'current_actor', AsyncMock(return_value=actor))
-    monkeypatch.setattr(activation, 'report_options', lambda *args: None)
-    if condition == 'disabled':
-        entry.options[activation.OPTION] = activation.defaults('NSW')
 
-    async def prepare(provider, options, **kwargs):
-        assert provider == 'NSW'
-        assert options == {**activation.defaults('NSW'), 'enabled': True}
-        assert kwargs == {'first': True, 'await_update': True}
-        assert activation.OPTION not in entry.options
-        if condition == 'orphan_journal':
-            raise ValueError('routine_identity_conflict')
-        if condition == 'concurrent_pause':
-            entry.options[activation.OPTION] = activation.defaults('NSW')
-
-    host = NS(entry=lambda provider: entry, running=True, owner=owner,
-              apply_provider_options=AsyncMock(side_effect=prepare))
-    if condition == 'lost_owner':
-        host.owner = None
-    update = []
-    def save_options(candidate, *, options):
-        assert candidate is entry
-        update.append(options)
-        entry.options = options
-    entries = {owner.entry_id: owner, entry.entry_id: entry}
-    hass = NS(
-        data={activation.KEY: host, activation.INSTALLATION: NS(options={
-            'NSW': {'enabled': False}, 'TAS': {'enabled': False}})},
-        config_entries=NS(async_get_entry=entries.get, async_update_entry=save_options),
-        auth=NS(async_get_owner=AsyncMock(return_value=actor)),
-    )
-    consent = (*activation.disclosure(FAMILY.service)[0], actor.id)
-    result = await activation.activate(hass, owner, ((entry.entry_id, 'new', consent),))
-    if condition == 'ready':
-        assert len(update) == 1
-        assert update[0][activation.OPTION]['enabled'] is True
-        assert 'enabled for NSW/ACT/TAS' in result
-    else:
-        assert update == []
-        assert not entry.options.get(activation.OPTION, {}).get('enabled')
-    if condition in ('disabled', 'lost_owner'):
-        host.apply_provider_options.assert_not_awaited()
-
-def test_fuelcheck_setup_discloses_updates_without_an_additional_acknowledgement():
+def test_fuelcheck_setup_discloses_paused_updates_without_an_additional_acknowledgement():
     from custom_components.fuel_prices_atlas.initial_activation import disclosure
-
     _, requires_acknowledgement, text = disclosure(FAMILY.service)
     assert not requires_acknowledgement
-    assert 'Completing initial setup starts automatic fuel price updates' in text
+    assert 'automatic updates off' in text
+    assert 'Review request accounting' in text
 
 def test_lost_config_entry_cannot_reset_shared_fuelcheck_accounting(monkeypatch, tmp_path):
     from datetime import UTC, datetime, timedelta
@@ -300,54 +262,22 @@ def test_lost_config_entry_cannot_reset_shared_fuelcheck_accounting(monkeypatch,
 @pytest.mark.asyncio
 @pytest.mark.parametrize('provider', ('QLD', 'VIC', 'NT', 'WA'))
 @pytest.mark.parametrize('receipt_saved', (False, True))
-async def test_required_receipt_precedes_accounting_prepare(monkeypatch, provider, receipt_saved):
-    from homeassistant.config_entries import ConfigEntryState
+async def test_initial_setup_does_not_save_receipt_or_prepare_accounting(monkeypatch, provider, receipt_saved):
     from custom_components.fuel_prices_atlas import initial_activation as activation
     from custom_components.fuel_prices_atlas import provider_options
-
-    actor = NS(id='a' * 32, is_active=True)
-    owner = NS(entry_id='owner', state=ConfigEntryState.LOADED, options={})
-    service = activation.POLICIES[provider]['service']
-    entry = NS(entry_id='provider', data={'service': service, 'connection_id': 'new', 'account_id': 'account'},
-               options={'regions': [provider]}, state=ConfigEntryState.LOADED, disabled_by=None)
-    events = []
-    review_option = activation.compliance.REVIEW_OPTION
-
-    async def save_receipt(*args):
-        events.append('receipt')
-        if not receipt_saved:
-            raise OSError('synthetic receipt write failure')
-        if provider != 'WA':
-            entry.options[review_option] = args[-1]
-
-    async def prepare(*args, **kwargs):
-        assert activation.OPTION not in entry.options
-        events.append('accounting')
-
-    def commit(candidate, *, options):
-        assert candidate is entry
-        assert options[activation.OPTION]['enabled']
-        assert options[activation.OPTION]['rolling_limit'] == activation.defaults(provider)['rolling_limit']
-        if provider == 'WA':
-            assert options[activation.wa_support.WA_ENABLE_OPTION]
-        events.append('options')
-
-    monkeypatch.setattr(activation, 'current_actor', AsyncMock(return_value=actor))
-    monkeypatch.setattr(activation, 'report_options', lambda *args: None)
+    save_receipt = AsyncMock()
+    confirm_wa = AsyncMock()
     monkeypatch.setattr(provider_options, 'async_save_review', save_receipt)
-    monkeypatch.setattr(activation.wa_support, 'confirm_initial_use', save_receipt)
-    host = NS(entry=lambda key: entry, running=True, owner=owner,
-              controls=lambda key: entry.options[review_option]['controls'],
-              apply_provider_options=prepare)
-    hass = NS(
-        data={activation.KEY: host, activation.INSTALLATION: NS(options={provider: {'enabled': False}})},
-        config_entries=NS(async_get_entry={'provider': entry, 'owner': owner}.get, async_update_entry=commit),
-        auth=NS(async_get_owner=AsyncMock(return_value=actor)),
-    )
-    revision, required, _ = activation.disclosure(service)
-    assert required
-    await activation.activate(hass, owner, (('provider', 'new', (*revision, actor.id)),))
-    assert events == (['receipt', 'accounting', 'options'] if receipt_saved else ['receipt'])
+    monkeypatch.setattr(activation.wa_support, 'confirm_initial_use', confirm_wa)
+    prepare = AsyncMock()
+    host = NS(apply_provider_options=prepare)
+    hass = NS(data={'host': host}, config_entries=NS(async_update_entry=AsyncMock()))
+    result = await activation.activate(hass, object(), (('provider', 'new', (provider, receipt_saved)),))
+    assert 'automatic updates off' in result
+    save_receipt.assert_not_awaited()
+    confirm_wa.assert_not_awaited()
+    prepare.assert_not_awaited()
+    hass.config_entries.async_update_entry.assert_not_awaited()
 
 def test_new_home_monitor_reuses_preferences_and_existing_identity():
     from custom_components.fuel_prices_atlas.monitor_model import empty, mutate

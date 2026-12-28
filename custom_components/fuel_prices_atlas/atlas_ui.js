@@ -2022,7 +2022,7 @@ function fpaInstallAtlasUx(Panel){
     if(!item||item.provider!==provider||!['legacy','activation_incomplete','active'].includes(item.state))throw Error('invalid_preview');
     status.textContent=item.state==='active'?(item.routine_housekeeping_authorised?'Checkpoint is active; routine housekeeping is authorised.':'Checkpoint is active; routine housekeeping is not yet authorised.'):'Checkpoint status: '+(item.state==='legacy'?'not activated':'activation incomplete')+'.';
     this.el('p',`${item.pending} pending requests · ${item.hold?'a hold requires review':'no hold recorded'}.`,output);
-    this.el('p',item.legacy_retirement_marker===true?'Legacy retirement marker present: it authorises both recurring body housekeeping and accumulated legacy retirement. Review this existing authority before proceeding.':item.legacy_retirement_marker===false?'Legacy retirement marker absent: accumulated legacy retirement is not authorised by this marker.':'Legacy retirement marker status unavailable.',output);
+    this.el('p',item.legacy_retirement_marker===true?'Legacy retirement marker present: automatic checkpoint maintenance is held to protect existing data. Review the marker and storage before proceeding.':item.legacy_retirement_marker===false?'Legacy retirement marker absent: accumulated legacy retirement is not authorised by this marker.':'Legacy retirement marker status unavailable.',output);
     if(item.legacy_retirement_marker===true&&item.state!=='active')this.el('p','Checkpoint activation is held while this legacy marker is present. Review its effects and the separate legacy-retirement approval before any live operation.',output);
     this.el('p',item.recurring_body_marker===true?'Separate recurring-body marker present.':item.recurring_body_marker===false?'Separate recurring-body marker absent.':'Separate recurring-body marker status unavailable.',output);
     if(item.eligible_to_review===true&&typeof item.review_token==='string'){
@@ -2039,7 +2039,7 @@ function fpaInstallAtlasUx(Panel){
        output.replaceChildren();review=null;
        const result=response.storage_preview;
        status.textContent=result?.state==='active'&&result.routine_housekeeping_authorised===true?
-        (result.legacy_retirement_marker===true?'Checkpoint is active. The existing legacy marker also authorises accumulated legacy retirement; review its existing authority.':result.legacy_retirement_marker===false?'Checkpoint is active; routine housekeeping is authorised. Accumulated legacy retirement remains separately controlled.':'Checkpoint is active; legacy retirement marker status is unavailable. Review before proceeding.'):
+        (result.legacy_retirement_marker===true?'Checkpoint is active, but maintenance is held because the legacy marker is present.':result.legacy_retirement_marker===false?'Checkpoint is active; routine housekeeping is authorised. Accumulated legacy retirement remains separately controlled.':'Checkpoint is active; legacy retirement marker status is unavailable. Review before proceeding.'):
         'Operation outcome unavailable; review the checkpoint again.';
       }catch{if(valid(actionSerial,user,server)){review=null;output.replaceChildren();status.textContent='Checkpoint was not confirmed. Review its current status before trying again.';}}
       finally{busy=false;}

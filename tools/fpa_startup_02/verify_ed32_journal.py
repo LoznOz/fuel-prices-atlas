@@ -781,16 +781,45 @@ class RuntimeJournalTests(unittest.TestCase):
         combined=store.checkpoint_activation_preview()
         self.assertTrue(combined['legacy_retirement_marker'])
         self.assertTrue(combined['recurring_body_marker'])
-        self.assertTrue(combined['routine_housekeeping_authorised'])
+        self.assertFalse(combined['routine_housekeeping_authorised'])
 
-    def test_legacy_marker_alone_enables_both_retirement_authorities(self):
+    def test_legacy_marker_alone_holds_automatic_housekeeping(self):
         store=self.open('NSW',create=True)
         store.activate_checkpoint()
         store.authorise_retirement()
         preview=store.checkpoint_activation_preview()
         self.assertTrue(preview['legacy_retirement_marker'])
         self.assertFalse(preview['recurring_body_marker'])
-        self.assertTrue(preview['routine_housekeeping_authorised'])
+        self.assertFalse(preview['routine_housekeeping_authorised'])
+
+    def test_existing_broad_marker_cannot_retire_legacy_on_restart(self):
+        store=self.open('NSW',create=True)
+        request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
+        store.complete([request],'full','success',NOW,NOW)
+        store.activate_checkpoint();store.authorise_retirement()
+        charges=store.charges();events=sorted(str(p.relative_to(store.path)) for p in store.path.rglob('e-*.json'))
+        store.close();store=self.open('NSW')
+        deleted=[];store._unlink_private_artifact=lambda io,name:deleted.append(name)
+        self.assertFalse(store.maintain_checkpoint(NOW+timedelta(minutes=1)))
+        self.assertEqual(deleted,[])
+        self.assertEqual(sorted(str(p.relative_to(store.path)) for p in store.path.rglob('e-*.json')),events)
+        self.assertEqual(store.charges(),charges)
+        self.assertTrue(store.checkpoint_activation_preview()['legacy_retirement_marker'])
+
+    def test_broad_marker_holds_even_when_recurring_marker_exists(self):
+        store=self.open('NSW',create=True)
+        request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
+        store.complete([request],'full','success',NOW,NOW)
+        store.activate_checkpoint()
+        store.authorise_body_retirement(review_token=store.checkpoint_activation_preview()['review_token'])
+        store.authorise_retirement()
+        deleted=[];store._unlink_private_artifact=lambda io,name:deleted.append(name)
+        self.assertFalse(store.maintain_checkpoint(NOW+timedelta(minutes=1)))
+        self.assertEqual(deleted,[])
+        preview=store.checkpoint_activation_preview()
+        self.assertTrue(preview['legacy_retirement_marker'])
+        self.assertTrue(preview['recurring_body_marker'])
+        self.assertFalse(preview['routine_housekeeping_authorised'])
 
     def test_prepared_legacy_marker_blocks_activation_and_changes_review_token(self):
         store=self.open('NSW',create=True)
@@ -920,15 +949,15 @@ class RuntimeJournalTests(unittest.TestCase):
         # Only the file primitive is a seam here. Queue and activation remain
         # durable and reload through the real v2 store.
         store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
-        self.assertTrue(store.maintain_checkpoint(NOW))
-        self.assertFalse(any((store.path/('body-'+value+'.bin')).exists() for value in names[:2]))
+        self.assertFalse(store.maintain_checkpoint(NOW))
+        self.assertTrue(all((store.path/('body-'+value+'.bin')).exists() for value in names[:2]))
         self.assertTrue((store.path/('body-'+names[-1]+'.bin')).exists())
         self.assertFalse(store.maintain_checkpoint(NOW))
-        self.assertFalse(list(store.path.rglob('e-*.json')))
-        self.assertEqual(store.retirement_preview()['candidate'],0)
+        self.assertTrue(list(store.path.rglob('e-*.json')))
+        self.assertEqual(store.retirement_preview()['candidate'],2)
         self.assertEqual(len(store.charges()),3)
 
-    def test_retirement_retries_after_interrupted_head_commit_without_losing_charges(self):
+    def test_broad_marker_hold_survives_head_failure_and_restart_without_losing_charges(self):
         store=self.open('NSW',create=True)
         digest='d'*64
         cache=dict(type='OneGovCombined.v1',references=[],catalogues={},
@@ -945,18 +974,18 @@ class RuntimeJournalTests(unittest.TestCase):
         store.activate_checkpoint()
         store.authorise_retirement()
         store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
+        prior_events=len(list(store.path.rglob('e-*.json')))
         Disk.fail_head=True
-        with self.assertRaises(OSError):
-            store.maintain_checkpoint(NOW+timedelta(minutes=10))
-        Disk.fail_head=False
-        self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
+        try:self.assertFalse(store.maintain_checkpoint(NOW+timedelta(minutes=10)))
+        finally:Disk.fail_head=False
+        self.assertEqual(len(list(store.path.rglob('e-*.json'))),prior_events)
         self.assertEqual(len(store.charges()),9)
         store.close()
         store=self.open('NSW')
         store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
-        self.assertTrue(store.maintain_checkpoint(NOW+timedelta(minutes=10)))
-        self.assertEqual(len(list(store.path.rglob('e-*.json'))),4)
-        self.assertTrue(store.maintain_checkpoint(NOW+timedelta(minutes=10)))
+        self.assertFalse(store.maintain_checkpoint(NOW+timedelta(minutes=10)))
+        self.assertEqual(len(list(store.path.rglob('e-*.json'))),prior_events)
+        self.assertFalse(store.maintain_checkpoint(NOW+timedelta(minutes=10)))
         self.assertEqual(len(store.charges()),9)
         self.assertEqual(store.state()['cache'],cache)
 
@@ -1022,6 +1051,8 @@ class RuntimeJournalTests(unittest.TestCase):
 
     def test_qld_identity_retirement_uses_latest_committed_claims(self):
         store=self.open('QLD',create=True)
+        store.activate_checkpoint()
+        store.authorise_body_retirement(review_token=store.checkpoint_activation_preview()['review_token'])
         current,previous='b'*64,'a'*64
         for i,root in enumerate((previous,current)):
             at=NOW+timedelta(minutes=i)
@@ -1032,8 +1063,6 @@ class RuntimeJournalTests(unittest.TestCase):
             store._append('finish',at,requests=[request],operation='prices',outcome='success',
                           next_due=at.isoformat(),hold=None,cache=cache)
             (store.path/('body-'+root+'.bin')).write_bytes(b'synthetic')
-        store.activate_checkpoint()
-        store.authorise_retirement()
         store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
         store.maintain_checkpoint(NOW,identity_sources=frozenset([previous]))
         self.assertTrue((store.path/('body-'+previous+'.bin')).exists())
@@ -1043,7 +1072,7 @@ class RuntimeJournalTests(unittest.TestCase):
         self.assertFalse((store.path/('body-'+previous+'.bin')).exists())
         self.assertTrue((store.path/('body-'+current+'.bin')).exists())
 
-    def test_sustained_retirement_drains_legacy_and_bounds_replacement_files(self):
+    def test_sustained_recurring_retirement_preserves_legacy_and_bounds_new_files(self):
         store=self.open('QLD',create=True)
         store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
 
@@ -1061,9 +1090,10 @@ class RuntimeJournalTests(unittest.TestCase):
 
         for i in range(12):
             cycle(i,NOW-timedelta(days=150-i))
-        legacy_bytes=sum(p.stat().st_size for p in store.path.rglob('*') if p.is_file())
+        legacy_bodies=set(store.path.glob('body-*.bin'))
+        legacy_events=set(store.path.rglob('e-*.json'))
         store.activate_checkpoint()
-        store.authorise_retirement()
+        store.authorise_body_retirement(review_token=store.checkpoint_activation_preview()['review_token'])
         opens=[]
         for round_number in range(3):
             current=NOW+timedelta(days=round_number*100)
@@ -1076,12 +1106,9 @@ class RuntimeJournalTests(unittest.TestCase):
             state=store.state()
             opens.append(len(state['events']))
             self.assertEqual(len(list(store._journal_path().glob('checkpoint-*.json'))),2)
-            self.assertEqual(list(store.path.glob('body-*.bin')),[body])
-            self.assertFalse(list(store.path.rglob('e-*.json')))
-        total_bytes=sum(p.stat().st_size for root in (store.path,store._journal_path())
-                        for p in root.rglob('*') if p.is_file())
+            self.assertEqual(set(store.path.glob('body-*.bin')),legacy_bodies|{body})
+            self.assertEqual(set(store.path.rglob('e-*.json')),legacy_events)
         self.assertEqual(opens,[48,48,48])
-        self.assertLess(total_bytes,legacy_bytes//2)
         self.assertEqual(store.state()['events'].tip,192)
 
     def test_corrupt_v2_head_never_falls_back_to_legacy(self):
