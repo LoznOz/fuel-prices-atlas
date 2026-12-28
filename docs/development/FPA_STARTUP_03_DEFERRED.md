@@ -16,6 +16,11 @@ existing Help, compliance, native, package and matching review gates. No live
 provider requests or live HAOS changes are authorised.
 
 **28 December continuation — supersedes the earlier hold/format status below:**
+Native onboarding run 52252298667 failed: the synthetic helper searched for
+"confirm/acknowledge" while the actual source-use checkbox is labelled "I agree
+to comply with supplier terms and conditions". The unchanged product form is
+correct; the helper now targets its exact accessible name. Preserve the failure
+and rerun the affected exact-source native journey and browser gates.
 Full offline consolidation passed 1,638 Atlas tests and 21 subtests (nine
 Linux-only skips), plus 926 library tests; native Linux and package gates remain.
 The owner confirmed the native outcome as human-readable HA-local time with

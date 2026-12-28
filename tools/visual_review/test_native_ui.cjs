@@ -183,7 +183,7 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     const outcome=await waitFor(()=>last?.type==='create_entry'||['provider_use','wa_use'].includes(last?.step_id)?last:false,
      'explicit synthetic enablement or source review');
     if(outcome.type!=='create_entry'){
-     const consent=dialog().getByRole('checkbox',{name:/confirm|acknowledge/i});
+     const consent=dialog().getByRole('checkbox',{name:'I agree to comply with supplier terms and conditions',exact:true});
      if(!await consent.isChecked())await consent.press('Space');
      last=null;await submit();await step(form);
      const resumed=dialog().getByRole('checkbox',{name:'Enable automatic fuel-price updates'});
