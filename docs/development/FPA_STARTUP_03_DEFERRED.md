@@ -10,6 +10,15 @@ This text/capture count does not verify every link target, native schema variant
 readability, setting-specific completeness, or the later changed source.
 Those remain open until the corresponding source-bound checks and audit.
 
+**Interruption:** No installable candidate was proposed. The immediate technical
+blocker is unresolved native per-user instant formatting: current server-side
+formatting fails the requirement, while the standard native datetime selector
+does not convert instants to the client zone. The supported frontend/client
+presentation path and recipient-independent notification need implementation
+and verification; this is not a provider-policy or owner-approval blocker.
+Help/compliance reconciliation and final source-bound gates also remain.
+Next resume from local recovery continuation 162 and continue those tasks.
+
 **Continuation checkpoint:** Receipt-before-accounting is now covered for explicit
 QLD/VIC/NT and WA enablement, including a failed review save; 26 setup tests
 passed. The native UI journey was changed for paused setup but has not run in
