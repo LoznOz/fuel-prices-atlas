@@ -13,6 +13,20 @@ broader low-storage outcome. This does not justify legacy deletion or a new
 general-purpose cleanup framework. A narrow VIC fresh-data rule remains an
 engineering obligation requiring source-bound evidence and focused tests.
 
+**Fresh-store source-bound verification:** Windows local verification at the
+matching runtime/test fingerprint passed 1,658 Atlas cases with 24 native-only
+skips and 21 subtests, plus 926 library cases. Linux Contribution runtime
+52322483581 passed its complete 1,682-case collection and exported verified
+source-bound receipts. Isolated Linux acceptance 52322506181 passed all 43 native
+cases, including new-store preparation and restart for all five providers,
+WA missing-accounting refusal, interrupted intent recovery and Stats inventory.
+Its synthetic lifecycle made zero provider dispatches. The 14,000-file inventory
+recorded 55 slices and 5.10 ms maximum loop delay on a warm runner; physical HAOS
+and long-term growth remain unmeasured. G-01 through G-06 investigation passes
+after receipt and decision enrollment. Hosted browser jobs and exact-ZIP review
+are still required before candidate handover. Existing VIC body-growth hold and
+all live-operation approvals remain unchanged.
+
 An additional WA accounting safeguard holds first preparation if an existing WA
 operational cache slot is present but its routine store is missing. It does not
 create an empty accounting origin in that case. A completed fresh store whose

@@ -39,12 +39,12 @@
   ],
   "native_evidence": {
     "linux-posix": {
-      "file": "dev6-native-normalized-safeguards/native-atlas.json",
-      "sha256": "2a7f67a17350df543c2a6c8af8564829f2101582ff8cebfa7abb3d0bbf0175ee"
+      "file": "dev6-review-fresh-f41953e/native-atlas.json",
+      "sha256": "73b7f4207a5547b351584540526850a435bdb1a49bd8eb8495a502e9de2e2efe"
     },
     "linux-core": {
-      "file": "dev6-native-normalized-safeguards/native-atlas.json",
-      "sha256": "2a7f67a17350df543c2a6c8af8564829f2101582ff8cebfa7abb3d0bbf0175ee"
+      "file": "dev6-review-fresh-f41953e/native-atlas.json",
+      "sha256": "73b7f4207a5547b351584540526850a435bdb1a49bd8eb8495a502e9de2e2efe"
     },
     "linux-library": {
       "file": "dev6-native-normalized-safeguards/native-library.json",
@@ -78,15 +78,15 @@
     "nsw_tas_fuel"
   ],
   "privacy_evidence": {
-    "file": "dev6-review-safeguards/privacy-review.json",
-    "sha256": "39d6f76140a3664864c4d53e5fda26782afc90ecfc02a7c82d023a528b952cf5"
+    "file": "dev6-review-fresh-f41953e/privacy-review.json",
+    "sha256": "c84bc1cf111dcee812ec9696f786b934b588b821e45dd46f5a85d575f613fb08"
   },
   "adversarial_evidence": {
-    "file": "dev6-review-safeguards/adversarial-review.json",
-    "sha256": "ca1951a0e1fddd41d52e95702e54449a86b8c700cb7340455285131a239bbcea"
+    "file": "dev6-review-fresh-f41953e/adversarial-review.json",
+    "sha256": "186efd007143f06f6c217ff2e973edbc6acc38d45f6a08543ad846a06b6df669"
   },
   "metadata_evidence": {
-    "file": "dev6-review-safeguards/metadata-review.json",
-    "sha256": "61d0dd91595447e7dc49529d82fa98a02d1c0c7f7f7b77332b47ef0a4a1c3b5c"
+    "file": "dev6-review-fresh-f41953e/metadata-review.json",
+    "sha256": "6a435b55e2faa1558244199325ff95eb1f11ff0f164998fe3cc1a1e0094bac25"
   }
 }
