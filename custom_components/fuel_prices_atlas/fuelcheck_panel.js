@@ -814,7 +814,8 @@ class FpaFuelCheckReview extends HTMLElement {
   const section=this.el('details','',parent);section.className='stats-section usage-section';parent.insertBefore(section,parent.querySelector('[data-source-group=licences]'));
   this.el('summary','Provider API activity',section);
   const help=this.el('details','',section);help.className='usage-help';this.el('summary','Help',help);
-  this.el('p','Saved provider activity. API requests count local reservations before a request is sent; they may not equal confirmed HTTP transmissions. Responses and published prices are separate outcomes. Refresh reads saved accounting only.',help);
+  this.el('p','API requests count local reservations before a request is sent; they may not equal confirmed HTTP transmissions. Refresh reads saved accounting only. The FPA local limit is a protection and does not establish a provider allowance or quota.',help);
+  const helpPoints=this.el('ul','',help);for(const point of ['Totals include retained journal entries.','Daily rows cover 90 days.','API responses and price publication cycles are recorded separately.'])this.el('li',point,helpPoints);
   this.helpDocumentation(help,'PROVIDERS.md',true);
   const label=this.el('label','Provider',section),select=this.el('select','',label);select.setAttribute('aria-label','API usage provider');
   const status=this.el('p','Open to load local accounting history.',section);status.setAttribute('role','status');
@@ -823,17 +824,18 @@ class FpaFuelCheckReview extends HTMLElement {
    body.replaceChildren();const item=data?.providers.find(p=>p.provider===select.value);if(!item)return;
    const p=this.presentation(),number=v=>v===null||v===undefined?'Not recorded':p.number(v,0);
    status.textContent=({recorded:'Recorded usage',no_recorded_activity:'No recorded activity in the 90-day view',not_configured:'Not configured — no usage journal available',unknown:'Accounting evidence unavailable or requires review'})[item.status]||'Accounting status not established';
-   this.el('p',item.scope,body);this.el('p',item.coverage||'No totals can be established.',body);
+   this.el('p',item.scope,body);
+   if(item.coverage&&item.coverage!=='Totals cover retained journal evidence; daily rows cover 90 days. Responses and price publication cycles are separate recorded facts.')this.el('p',item.coverage,body);
    const metrics=this.el('div','',body);metrics.className='usage-metrics';
    for(const [label,value]of [['API requests',item.total_requests_charged],['Recorded HTTP responses',item.http_responses_recorded],['Price publications',item.successful_price_publications]]){const card=this.el('div','',metrics);this.el('span',label,card);this.el('strong',number(value),card);}
    const lines=(entries)=>{const list=this.el('dl','',body);list.className='usage-lines';for(const [caption,value] of entries){const row=this.el('div','',list);this.el('dt',caption+':',row);this.el('dd',number(value),row);}};
    lines([['API requests today',item.today],['This month',item.month],['Last 28 calendar days',item.last_28_days]]);
    if(item.http_responses_recorded!==null&&item.http_responses_recorded!==undefined)lines([['HTTP success responses',item.http_success_responses],['HTTP error responses',item.http_error_responses],['No response recorded',item.uncertain]]);
    const a=item.local_allowance;
-   this.el('p',a?`FPA local limit: ${number(a.limit)} reserved API requests ${a.classification==='rolling_31_day_local_ceiling'?'per rolling 31 days':'in its authorised period'}; ${number(a.remaining)} remaining. This is a local protection, not a provider entitlement.`:'FPA local limit: Not configured or not recorded.',body);
-   const state=({off:'Updates off',paused_for_review:'Paused for review',scheduled:'Routine updates on',local_limit_reached:'Local request limit reached',not_established:'Update status unknown'})[item.acquisition_status];
+   this.el('p',a?`FPA local limit: ${number(a.limit)} reserved API requests ${a.classification==='rolling_31_day_local_ceiling'?'per rolling 31 days':'in its authorised period'}; ${number(a.remaining)} remaining.`:'FPA local limit: Not configured or not recorded.',body);
+   const state=({off:'Provider updates are set OFF',paused_for_review:'Provider updates paused for review',scheduled:'Provider updates are set ON',local_limit_reached:'Local request limit reached',not_established:'Provider update status unknown'})[item.acquisition_status]||'Provider update status unknown';
    if(state)this.el('p',state+(item.refreshing_operation?` · Acquiring ${item.refreshing_operation}`:''),body);
-   if(item.next_recorded_due_at)this.el('p',(Date.parse(item.next_recorded_due_at)<Date.now()?'Recorded due time has passed: ':'Next recorded due time: ')+p.instant(item.next_recorded_due_at)+'. Dispatch remains subject to activation, spacing, holds and limits.',body);
+   if(item.next_recorded_due_at)this.el('p',(Date.parse(item.next_recorded_due_at)<Date.now()?'Recorded due time has passed: ':'Next recorded due time: ')+p.instant(item.next_recorded_due_at)+'.',body);
    this.el('h4','Recorded processing outcomes',body);
    if(item.recorded_outcomes===null||item.recorded_outcomes===undefined)this.el('p','Not recorded by this journal. Reservation counts do not establish processing success.',body);
    else{const entries=Object.entries(item.recorded_outcomes);if(!entries.length)this.el('p','No completed processing cycles recorded.',body);if(entries.length)this.usageTable(body,['Outcome','Count'],entries.map(([key,count])=>[key.replaceAll('_',' '),number(count)]));}

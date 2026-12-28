@@ -55,9 +55,11 @@ after separately approving that provider's live operation and verifying its
 backup and recovery plan. The review must be current and cannot proceed while
 the provider has a pending request, hold or active refresh. Activation enables
 routine housekeeping of eligible new data; it does not authorise removal of
-accumulated legacy data. A previously existing legacy retirement marker enables
-both kinds of retirement and is shown separately; activation is held for an
-inactive checkpoint while that marker is present. FPA checks at most one due
+accumulated legacy data. A previously existing legacy retirement marker is shown separately and no longer
+authorises automatic legacy deletion. Journal compaction can continue. Recurring
+body housekeeping requires its separate marker and verified pre-cutover roots;
+otherwise old bodies remain retained. Activation of an inactive checkpoint remains
+held while the broad marker is present. FPA checks at most one due
 provider on the existing one-minute timer, with at least five minutes between
 maintenance starts for the same provider. Active work, pending requests and
 holds can delay a turn. Failed or cancelled attempts also observe that interval;
@@ -185,6 +187,9 @@ remove records, reset allowances or interpret a missing handoff alone as proof.
 
 **Stats → Provider API activity** is administrator-only and loaded on demand.
 It distinguishes reservations, recorded responses and successful publications.
+Totals include retained journal entries and daily rows cover 90 days. FPA local
+limits are safeguards and do not establish a provider allowance or quota. The
+updates state describes the setting or a known hold, not a promise of dispatch.
 Refreshing this saved activity makes no provider request. Detailed accounting and
 safe startup-stage facts remain in technical diagnostics/logs. Outstanding work is
 not a proven deadlock; coroutine cancellation does not establish worker completion.

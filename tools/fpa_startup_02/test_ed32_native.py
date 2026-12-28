@@ -255,6 +255,15 @@ def test_native_broad_marker_holds_legacy_through_restart(record_property):
         path=Path(temporary)/'NSW'
         store=routine_storage.Store(path,'NSW','fixture-account','fixture-connection',1000,create=True)
         try:
+            cache=dict(type='OneGovCombined.v1',references=[],catalogues={},
+                evidence={'full':{'body_sha256':'a'*64}},
+                outcomes={member+':full':{'status':'accepted'} for member in ('NSW','TAS')})
+            def cycle(at):
+                request=store.reserve('full',at,timedelta(0))
+                store.handoff(request,at);store.response(request,200,at)
+                store._append('finish',at,requests=[request],operation='full',outcome='success',
+                    next_due=at.isoformat(),hold=None,cache=cache)
+            for i in range(12):cycle(NOW-timedelta(days=130-i))
             store.activate_checkpoint();store.authorise_retirement()
             day='2026-12-12';roots=[f'{i:064x}' for i in range(1,33)]
             directory=PrivateDirectory(store.path/day,create=True)
@@ -270,6 +279,8 @@ def test_native_broad_marker_holds_legacy_through_restart(record_property):
                 state['retirement']={'queue':roots,'protected':[],'identity':[]}
                 handle.checkpoint(anchor,store._checkpoint_projection(state),previous=head)
             finally:handle.close()
+            for i in range(11):cycle(NOW-timedelta(hours=12-i))
+            before=store.state();assert len(before['events'])==92
             async def verify():
                 nonlocal store
                 hass=HomeAssistant(temporary);host=Host(hass);entry=object()
@@ -293,6 +304,8 @@ def test_native_broad_marker_holds_legacy_through_restart(record_property):
                         assert all((store.path/day/('e-%09d.json'%i)).exists() for i in range(1,33))
                         state=await host.drained_io(store.state)
                         assert state['legacy_retirement']=={day:[1,32]} and state['retirement']['queue']==roots
+                        assert len(state['events'])==44 and state['events'].tip==92
+                        assert state['cache']==cache
                         preview=await host.drained_io(store.checkpoint_activation_preview)
                         assert preview['legacy_retirement_marker'] and not preview['routine_housekeeping_authorised']
                     return dict(passes=2,event_files=32,body_files=32,unlinked=0,

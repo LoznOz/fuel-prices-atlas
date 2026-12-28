@@ -2,6 +2,41 @@
 
 ## Dev6 safeguard continuation — impact before implementation
 
+**Owner continuation and Dev5 API activity feedback — impact before implementation:**
+Allow ordinary v2 journal compaction while treating the historical broad marker as
+no authority to delete legacy bodies or event files. Preserve accounting and
+crash consistency; validate restart, failed head switches, separate recurring-body
+authority, and no legacy unlinks with synthetic data. Update activity main text,
+Help bullets and truthful enabled/off/held/unknown labels, with isolated browser
+coverage and unchanged local limits. Native time uses the approved HA instance
+IANA zone, seconds and AM/PM; retain the existing frontend preference behavior
+where the HA frontend already supplies it, with no new preference system. Test
+midnight, noon, DST, interstate and invalid values; preserve UTC data. Finish
+existing Help, compliance, native, package and matching review gates. No live
+provider requests or live HAOS changes are authorised.
+
+**28 December continuation — supersedes the earlier hold/format status below:**
+Full offline consolidation passed 1,638 Atlas tests and 21 subtests (nine
+Linux-only skips), plus 926 library tests; native Linux and package gates remain.
+The owner confirmed the native outcome as human-readable HA-local time with
+seconds and AM/PM. The existing server presentation uses the HA IANA zone and
+passes six midnight, noon, DST, interstate and invalid-value cases; shared
+notifications use the same instance fallback. The already implemented frontend
+continues to use HA locale settings when supplied. No new preference system.
+The old broad marker now grants no automatic legacy deletion. Journal compaction
+continues independently; a separate recurring body marker only operates when
+pre-cutover roots are verified. Otherwise body retirement remains held, while
+legacy event files and bodies remain for the separately approved reset. Offline
+ED-32: 56 passed/43 subtests, plus the added head-failure and combined-marker
+cases passed independently; the changed native Core/Linux fixture remains due.
+Provider activity wording and Help bullets follow the supplied Dev5 screenshot;
+Chromium/WebKit focused tests cover ON/OFF/held/unknown and the local limit.
+The unchanged existing compliance and paused-setup focused suite passed 105;
+it does not alone prove every output or retention path. Full source-bound,
+physical storage, all-screen Help and public b6 acceptance remain outstanding.
+The native collection remains 28 cases, with the legacy deletion timing case
+replaced by the synthetic broad-marker protection and compaction case.
+
 **Reused Help capture evidence:** The existing verified `70c789b` Help
 manifest contains 50 current entries with desktop, tablet and phone captures;
 all 50 contain the Further assistance wording. Its 51st entry is the removed

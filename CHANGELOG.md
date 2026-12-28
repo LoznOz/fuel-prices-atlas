@@ -5,11 +5,13 @@
 This candidate is for controlled testing. Physical storage outcomes, public b6
 acceptance and the reviewed one-off reset remain open. No migration, provider
 request or deletion is authorised by the candidate; an existing broad retirement
-marker is preserved, but automatic maintenance is held pending separate review.
+marker is preserved; it does not authorise legacy deletion.
 
-- Hold automatic checkpoint maintenance when an existing broad legacy-retirement
-  marker is present, preserving the marker and all legacy records. This can delay
-  compaction and eventually hold acquisition until a separately reviewed recovery.
+- Hold legacy deletion under an existing broad retirement marker while allowing
+  ordinary journal compaction. Separately authorised recurring body housekeeping
+  requires verified pre-cutover roots; otherwise those bodies remain retained.
+- Simplify Provider API activity and move accounting scope to its Help bullets;
+  show truthful provider update and hold states.
 - Leave newly configured providers' updates off; review accounting and holds before
   explicitly enabling updates. Existing saved provider settings are not reset.
 

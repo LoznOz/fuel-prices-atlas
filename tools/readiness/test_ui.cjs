@@ -171,6 +171,8 @@ const out=process.argv[2],engine=process.argv[3]||'chromium';fs.mkdirSync(out,{r
  }
  }finally{await browser.close();fs.writeFileSync(path.join(out,'readiness-'+engine+'.json'),JSON.stringify(results,null,2));}
  await require('./test_backup_ui.cjs').backupJourneys(engine);
+ const activityFeedback=require('node:child_process').spawnSync(process.execPath,[path.join(__dirname,'../fpa_dev72/test_api_activity_feedback.cjs'),engine],{stdio:'inherit',env:process.env,timeout:120000});
+ assert.equal(activityFeedback.status,0,'Provider API activity feedback checks failed');
  if(process.platform==='linux'){
   const native=await require('../visual_review/test_native_ui.cjs').runNative({engine,out});
   console.log(JSON.stringify({scope:'genuine native HA dialogs',engine,status:'PASS',journeys:native}));

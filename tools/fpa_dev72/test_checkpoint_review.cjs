@@ -81,7 +81,7 @@ const engine=process.argv[2]||'chromium';
    assert.equal(await page.evaluate(()=>storageActions.filter(x=>x.operation==='storage_activate').length),2);
    await page.evaluate(()=>{window.previewLegacy=true;window.previewState='legacy';});
    await review.getByRole('button',{name:'Review checkpoint'}).click();
-   await review.getByText(/Legacy retirement marker present: it authorises both/).waitFor();
+   await review.getByText(/Legacy retirement marker present: automatic legacy deletion is held/).waitFor();
    await review.getByText(/Checkpoint activation is held while this legacy marker is present/).waitFor();
    assert.equal(await review.getByRole('button',{name:'Activate checkpoint'}).count(),0);
    assert.deepEqual(external,[]);

@@ -109,7 +109,7 @@ function fpaInstallMonitorUx(Panel){
      const label=row.provider==='NSW'?'NSW / ACT / TAS (shared)':row.provider;
      const review=row.last_marker_review;
      if(review&&typeof review.legacy_retirement_marker==='boolean'&&typeof review.recurring_body_marker==='boolean'&&review.reviewed_at){
-      this.el('p',label+' marker review at '+this.presentation().instant(review.reviewed_at)+': recurring-body marker '+(review.recurring_body_marker?'present':'absent')+'; legacy retirement marker '+(review.legacy_retirement_marker?'present (automatic maintenance held)':'absent')+'. This is the last review, not a live status.',output);
+      this.el('p',label+' marker review at '+this.presentation().instant(review.reviewed_at)+': recurring-body marker '+(review.recurring_body_marker?'present':'absent')+'; legacy retirement marker '+(review.legacy_retirement_marker?'present (legacy retirement held; journal compaction controlled separately)':'absent')+'. This is the last review, not a live status.',output);
      }else this.el('p',label+': housekeeping marker status unknown; review the checkpoint for current status.',output);
      if(row.coverage==='unavailable'||row.coverage==='not_measured'){this.el('p',label+': '+(row.coverage==='not_measured'?'not measured in this bounded scan':'measurement unavailable')+'.',output);continue;}
      this.el('p',label+' source-body files: '+(row.coverage==='partial'?'Partial scan; observed ':'')+number(row.files)+' files, '+size(row.logical_bytes)+' logical; '+size(row.allocated_bytes)+' allocated.',output);

@@ -515,6 +515,53 @@ class RuntimeJournalTests(unittest.TestCase):
                                                 operations=('full',)),expected)
         self.assertEqual(store.reserve('full',NOW,timedelta(0)),93)
 
+    def test_broad_marker_allows_compaction_without_legacy_deletion(self):
+        api=load('api_usage')
+        store=self.open('NSW',create=True)
+        raw='a'*64
+        cache=dict(type='OneGovCombined.v1',references=[],catalogues={},
+                   evidence={'full':{'body_sha256':raw}},
+                   outcomes={member+':full':{'status':'accepted'} for member in ('NSW','TAS')})
+
+        def cycle(at):
+            request=store.reserve('full',at,timedelta(0))
+            store.handoff(request,at)
+            store.response(request,200,at)
+            store._append('finish',at,requests=[request],operation='full',outcome='success',
+                          next_due=at.isoformat(),hold=None,cache=cache)
+
+        for i in range(12):
+            cycle(NOW-timedelta(days=130-i))
+        store.activate_checkpoint()
+        store.authorise_retirement()
+        legacy_files={p.relative_to(store.path):p.read_bytes() for p in store.path.rglob("e-*.json")}
+        store._unlink_private_artifact=lambda *args: self.fail("legacy artifact must not be deleted")
+        for i in range(11):
+            cycle(NOW-timedelta(hours=12-i))
+        before,charges=store.read_accounting()
+        expected=api.routine_projection(before,charges,now=NOW,zone='Australia/Sydney',operations=('full',))
+        expected_rolling=[row for row in charges if row[1]>NOW-timedelta(days=31)]
+        Disk.fail_head=True
+        try:
+            with self.assertRaises(OSError):store.maintain_checkpoint(NOW)
+        finally:Disk.fail_head=False
+        store.close();store=self.open('NSW')
+        self.assertEqual(store.charges(),charges)
+        self.assertEqual({p.relative_to(store.path):p.read_bytes() for p in store.path.rglob("e-*.json")},legacy_files)
+        store._unlink_private_artifact=lambda *args: self.fail("legacy artifact must not be deleted")
+        self.assertTrue(store.maintain_checkpoint(NOW))
+        store.close()
+        store=self.open('NSW')
+        after,new_charges=store.read_accounting()
+        self.assertEqual(len(after['events']),44)
+        self.assertEqual(after['events'].tip,92)
+        self.assertEqual(new_charges,expected_rolling)
+        self.assertEqual(after['cache'],cache)
+        self.assertEqual(api.routine_projection(after,new_charges,now=NOW,zone='Australia/Sydney',
+                                                operations=('full',)),expected)
+        self.assertEqual({p.relative_to(store.path):p.read_bytes() for p in store.path.rglob("e-*.json")},legacy_files)
+        self.assertEqual(store.reserve('full',NOW,timedelta(0)),93)
+
     def test_other_provider_checkpoint_preserves_its_cache_and_lifetime_usage(self):
         api=load('api_usage')
         doc={'body_sha256':'a'*64,'operation':'prices'}
@@ -781,7 +828,7 @@ class RuntimeJournalTests(unittest.TestCase):
         combined=store.checkpoint_activation_preview()
         self.assertTrue(combined['legacy_retirement_marker'])
         self.assertTrue(combined['recurring_body_marker'])
-        self.assertFalse(combined['routine_housekeeping_authorised'])
+        self.assertTrue(combined['routine_housekeeping_authorised'])
 
     def test_legacy_marker_alone_holds_automatic_housekeeping(self):
         store=self.open('NSW',create=True)
@@ -806,7 +853,7 @@ class RuntimeJournalTests(unittest.TestCase):
         self.assertEqual(store.charges(),charges)
         self.assertTrue(store.checkpoint_activation_preview()['legacy_retirement_marker'])
 
-    def test_broad_marker_holds_even_when_recurring_marker_exists(self):
+    def test_broad_marker_does_not_cancel_separate_recurring_authority(self):
         store=self.open('NSW',create=True)
         request=store.reserve('full',NOW,timedelta(0));store.handoff(request,NOW);store.response(request,200,NOW)
         store.complete([request],'full','success',NOW,NOW)
@@ -819,7 +866,7 @@ class RuntimeJournalTests(unittest.TestCase):
         preview=store.checkpoint_activation_preview()
         self.assertTrue(preview['legacy_retirement_marker'])
         self.assertTrue(preview['recurring_body_marker'])
-        self.assertFalse(preview['routine_housekeeping_authorised'])
+        self.assertTrue(preview['routine_housekeeping_authorised'])
 
     def test_prepared_legacy_marker_blocks_activation_and_changes_review_token(self):
         store=self.open('NSW',create=True)
@@ -895,6 +942,46 @@ class RuntimeJournalTests(unittest.TestCase):
             store.maintain_checkpoint(NOW+timedelta(minutes=5))
         self.assertEqual(sorted(store.path.rglob('e-*.json')),legacy)
 
+    def test_broad_marker_with_recurring_authority_keeps_pre_cutover_data(self):
+        store=self.open('NSW',create=True)
+        roots=['a'*64,'b'*64,'c'*64,'d'*64]
+        def publish(root,i):
+            at=NOW+timedelta(minutes=i)
+            request=store.reserve('full',at,timedelta(0))
+            store.handoff(request,at);store.response(request,200,at)
+            cache=dict(type='OneGovCombined.v1',references=[],catalogues={},
+                       evidence={'full':{'body_sha256':root}})
+            store._append('finish',at,requests=[request],operation='full',outcome='success',
+                          next_due=at.isoformat(),hold=None,cache=cache)
+            (store.path/('body-'+root+'.bin')).write_bytes(b'synthetic')
+        publish(roots[0],0);publish(roots[1],1)
+        store.activate_checkpoint()
+        legacy=sorted(store.path.rglob('e-*.json'))
+        store.authorise_body_retirement();store.authorise_retirement()
+        publish(roots[2],2);publish(roots[3],3)
+        store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
+        self.assertTrue(store.maintain_checkpoint(NOW+timedelta(minutes=4)))
+        self.assertTrue(all((store.path/('body-'+root+'.bin')).exists() for root in (roots[0],roots[1],roots[3])))
+        self.assertFalse((store.path/('body-'+roots[2]+'.bin')).exists())
+        self.assertEqual(sorted(store.path.rglob('e-*.json')),legacy)
+        self.assertEqual(len(store.charges()),4)
+        # A failed checkpoint head switch must not release pre-cutover bodies.
+        publish(roots[2],4);publish(roots[3],5)
+        Disk.fail_head=True
+        with self.assertRaises(OSError):
+            store.maintain_checkpoint(NOW+timedelta(minutes=6))
+        Disk.fail_head=False
+        self.assertTrue(all((store.path/('body-'+root+'.bin')).exists() for root in roots[:2]))
+        store.close();store=self.open('NSW')
+        store._unlink_private_artifact=lambda io,name:(io.path/name).unlink(missing_ok=True)
+        store.maintain_checkpoint(NOW+timedelta(minutes=6))
+        self.assertEqual(len(store.charges()),6)
+        self.assertTrue(all((store.path/('body-'+root+'.bin')).exists() for root in roots[:2]))
+        (store._journal_path()/journal.BODY_RETIREMENT).write_bytes(b'{}')
+        with self.assertRaisesRegex(ValueError,'routine_v2_body_retirement_authority_invalid'):
+            store.maintain_checkpoint(NOW+timedelta(minutes=5))
+        self.assertEqual(sorted(store.path.rglob('e-*.json')),legacy)
+
     def test_body_authority_rejects_existing_v2_without_legacy_classification(self):
         store=self.open('NSW',create=True)
         store.activate_checkpoint()
@@ -914,8 +1001,8 @@ class RuntimeJournalTests(unittest.TestCase):
             current.io.write_once(journal.BODY_RETIREMENT,encode(current.body_retirement_authority()))
         finally:
             current.close()
-        with self.assertRaisesRegex(ValueError,'routine_legacy_body_classification_missing'):
-            store.maintain_checkpoint(NOW)
+        self.assertFalse(store.maintain_checkpoint(NOW))
+        self.assertFalse(store.checkpoint_activation_preview()['routine_housekeeping_authorised'])
         self.assertEqual(len(store.charges()),0)
 
     def test_body_authority_is_not_created_for_pending_work(self):

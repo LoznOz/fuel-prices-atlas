@@ -200,7 +200,7 @@ class Store:
                     else:
                         # A historical broad marker is retained as evidence, but
                         # cannot authorise automatic legacy deletion in Dev6.
-                        enabled=body_retirement and not legacy_retirement
+                        enabled=body_retirement and 'legacy_body_roots' in state
                         result['routine_housekeeping_authorised']=enabled
                         result['eligible_to_review']=(not legacy_retirement and not enabled and 'legacy_body_roots' in state
                                                       and not state['pending'] and not state['hold'])
@@ -473,30 +473,22 @@ class Store:
                 return False
             try:
                 anchor,projection,tail,_,head=journal.load()
-                retire=journal.retirement_enabled()
+                journal.retirement_enabled()  # Validate the retained marker; it grants no deletion.
                 body_retire=journal.body_retirement_enabled()
-                # Old broad authority cannot grant deletion under the separate
-                # legacy-data approval boundary. Hold the whole pass; do not
-                # rewrite the marker, journal, bodies or accounting on upgrade.
-                if retire:
-                    return False
-                if len(tail)<32 and not retire and not body_retire:
+                # A historical broad marker grants no automatic legacy deletion.
+                # Compaction is independent; body retirement requires the
+                # separate recurring marker and verified pre-cutover roots.
+                if len(tail)<32 and not body_retire:
                     return False
                 state=self._state(tail,base=self._restore_projection(anchor,projection))
                 if state['pending'] or state['hold']:
                     return False
-                if body_retire and not retire and 'legacy_body_roots' not in state:
-                    raise StorageError('routine_legacy_body_classification_missing')
-                if retire or body_retire:
+                if body_retire and 'legacy_body_roots' in state:
                     if self.provider=='QLD' and state.get('retirement') is not None:
                         plan=release_identity_roots(state['retirement'],cache_roots(state['cache']),identity_sources)
                         state=dict(state,retirement=plan)
-                    protected=() if retire else state['legacy_body_roots']
                     state,retired=self._retire_bodies(state,identity_sources=identity_sources,
-                                                       extra_protected=protected,legacy_sorted=not retire)
-                    if retire:
-                        state,legacy_retired=self._retire_legacy_events(state)
-                        retired=retired or legacy_retired
+                        extra_protected=state['legacy_body_roots'],legacy_sorted=True)
                 else:
                     retired=False
                 if len(tail)<32 and not retired:
