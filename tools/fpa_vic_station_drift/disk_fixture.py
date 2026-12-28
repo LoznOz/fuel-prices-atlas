@@ -23,6 +23,14 @@ class DiskDirectory:
 
     def exists(self,name):return (self.path/name).exists()
 
+    def has_record(self,name):return self.exists(name)
+
+    def replace_record(self,name,raw):
+        scratch=self.path/('stage-'+name)
+        with self.lock:
+            scratch.write_bytes(raw)
+            scratch.replace(self.path/name)
+
     def read(self, name):return (self.path/name).read_bytes()
 
     def write_once(self, name, raw):

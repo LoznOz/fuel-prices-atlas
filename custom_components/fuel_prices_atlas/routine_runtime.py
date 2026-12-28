@@ -12,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from .const import DOMAIN
 from .routine_policy import KEY,OPTION,POLICIES,WINDOW,parse,utc
-from .routine_storage import Store,BudgetHold
+from .routine_storage import Store,BudgetHold,FRESH_INTENT
 from . import recovery_runtime as recovery
 from . import onegov_combined as combined,processing_diagnostics as diagnostic
 from . import admission_diagnostics as admission,admission_storage
@@ -318,18 +318,76 @@ class Host:
         operation='routine_open_directory';store=None
         try:
             entry=self.entry(p);root=Path(self.hass.config.path('.storage','fuel_prices_au_routine_v1'))
-            from .fuelcheck_storage import PrivateDirectory
+            from .fuelcheck_storage import PrivateDirectory,encode,decode,digest,StorageError
             parent=PrivateDirectory(root,create=first and not root.exists());parent.close()
             operation='routine_read_original_accounting'
             path=root/p;seed,value=self.seed(p)
+            legacy=(self.hass.data.get(FAMILY) if p=='NSW' else
+                    getattr(self.hass.data.get(INDEPENDENT),'stores',{}).get(p))
+            # WA's operational bodies are in two HA storage slots rather than
+            # the routine directory. Their presence makes a missing journal
+            # ambiguous even when the legacy seed and cache are empty.
+            def present(path):
+                try:path.lstat()
+                except FileNotFoundError:return False
+                return True
+            wa_slots=False
+            if p=='WA':
+                connection=entry.data['connection_id']
+                if type(connection) is not str or not connection or any(c in connection for c in '/\\:'):
+                    raise StorageError('routine_fresh_connection_invalid')
+                wa_slots=any(present(Path(self.hass.config.path('.storage',
+                    f'fuel_prices_atlas.wa_cache_{connection}_{slot}'))) for slot in (0,1))
             operation='routine_open_store'
             def initial_load(candidate,state):
                 nonlocal operation
                 operation='routine_restore_cache'
                 self.load(p,candidate,_initial_state=state)
-            store=Store(path,p,entry.data['account_id'],entry.data['connection_id'],options['rolling_limit'],
-                create=first and not path.exists(),seed=seed,compliance_controls=self.controls(p),
-                _initial_load=initial_load if not first else None)
+            fresh=legacy is None and value is None and not wa_slots and not seed
+            marker=f'{p}-fresh-housekeeping-intent.json';ready=f'{p}-fresh-housekeeping-ready.json'
+            parent=PrivateDirectory(root)
+            try:
+                with parent.locked():
+                    names=parent.names();intent=None;completed=False
+                    if marker in names:
+                        intent=decode(parent.read(marker))
+                        if (type(intent) is not dict or set(intent)!={'schema','provider','account','connection','ceiling'}
+                            or intent['schema']!='fpa.routine.parent-fresh.v1' or intent['provider']!=p
+                            or intent['account']!=entry.data['account_id'] or intent['connection']!=entry.data['connection_id']
+                            or type(intent['ceiling']) is not int or options['rolling_limit']>intent['ceiling']):
+                            raise StorageError('routine_fresh_parent_intent_invalid')
+                        completed=ready in names
+                        if completed and decode(parent.read(ready))!=dict(schema='fpa.routine.parent-ready.v1',intent=digest(encode(intent))):
+                            raise StorageError('routine_fresh_parent_ready_invalid')
+                        if completed and (not path.exists() or not path.with_name(p+'-journal-v2').exists()):
+                            raise StorageError('routine_fresh_completed_store_missing')
+                        if not completed and not fresh:
+                            raise StorageError('routine_fresh_parent_state_changed')
+                    elif ready in names:
+                        raise StorageError('routine_fresh_parent_intent_missing')
+                    elif first and fresh and not path.exists():
+                        if path.with_name(p+'-journal-v2').exists():raise StorageError('routine_fresh_journal_ambiguous')
+                        intent=dict(schema='fpa.routine.parent-fresh.v1',provider=p,account=entry.data['account_id'],
+                                    connection=entry.data['connection_id'],ceiling=options['rolling_limit'])
+                        parent.write_once(marker,encode(intent))
+                        if decode(parent.read(marker))!=intent:raise StorageError('routine_fresh_parent_intent_unverified')
+                    pending=intent is not None and not completed
+                    create=(first or pending) and not path.exists()
+                    if pending and create and path.with_name(p+'-journal-v2').exists():
+                        raise StorageError('routine_fresh_journal_ambiguous')
+                    store=Store(path,p,entry.data['account_id'],entry.data['connection_id'],options['rolling_limit'],
+                        create=create,seed=seed,compliance_controls=self.controls(p),
+                        _initial_load=initial_load if not first else None,auto_fresh=fresh,
+                        fresh_recovery=pending and not create)
+                    if intent is not None:
+                        exists=getattr(store.io,'exists',None)
+                        if not (exists(FRESH_INTENT) if exists else FRESH_INTENT in store.io.names()):
+                            raise StorageError('routine_fresh_intent_missing')
+                    if pending:
+                        confirmation=dict(schema='fpa.routine.parent-ready.v1',intent=digest(encode(intent)))
+                        parent.write_once(ready,encode(confirmation))
+                        if decode(parent.read(ready))!=confirmation:raise StorageError('routine_fresh_parent_ready_unverified')
+            finally:parent.close()
             if first and value is not None and p!='WA':
                 operation='routine_seed_cache'
                 store.seed_cache(value,self.clock())

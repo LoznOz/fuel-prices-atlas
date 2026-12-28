@@ -91,6 +91,68 @@ class RuntimeJournalTests(unittest.TestCase):
     def open(self, provider, **kwargs):
         return storage.Store(self.root / provider, provider, 'account', 'connection', 1000, **kwargs)
 
+    def test_fresh_all_providers_checkpoint_before_first_reservation_and_restart(self):
+        for provider in ('NSW','QLD','VIC','WA','NT'):
+            with self.subTest(provider=provider):
+                store=self.open(provider,create=True,auto_fresh=True)
+                self.assertTrue((store._journal_path()/journal.ACTIVE).exists())
+                self.assertTrue((store._journal_path()/journal.BODY_RETIREMENT).exists())
+                self.assertFalse((store._journal_path()/journal.RETIREMENT).exists())
+                self.assertEqual(store.state()['legacy_body_roots'],[])
+                request=store.reserve('prices',NOW,timedelta(0))
+                self.assertEqual(request,1)
+                store.close();store=self.open(provider,auto_fresh=True)
+                self.assertEqual(len(store.charges()),1)
+                self.assertIn(request,store.state()['pending'])
+                store.close()
+
+    def test_fresh_initialization_recovers_interrupted_durable_writes(self):
+        original=Disk.write_once
+        for index,name in enumerate((storage.FRESH_INTENT,'origin.json',journal.BODY_RETIREMENT,
+                                     journal.FENCE,journal.ACTIVE)):
+            with self.subTest(name=name):
+                provider=('NSW','QLD','VIC','WA','NT')[index]
+                failed=[]
+                def injected(directory,leaf,raw):
+                    original(directory,leaf,raw)
+                    if leaf==name and not failed:
+                        failed.append(True);raise OSError('interrupted after durable write')
+                Disk.write_once=injected
+                try:
+                    with self.assertRaises(OSError):self.open(provider,create=True,auto_fresh=True)
+                finally:Disk.write_once=original
+                store=self.open(provider,auto_fresh=True)
+                self.assertTrue((store._journal_path()/journal.ACTIVE).exists())
+                self.assertTrue((store._journal_path()/journal.BODY_RETIREMENT).exists())
+                self.assertEqual(store.state()['legacy_body_roots'],[])
+                store.close()
+
+    def test_existing_seeded_and_ambiguous_stores_are_not_automatically_migrated(self):
+        store=self.open('NSW',create=True)
+        store.close();store=self.open('NSW',auto_fresh=True)
+        self.assertFalse((store.path/storage.FRESH_INTENT).exists())
+        self.assertFalse(store._journal_path().exists());store.close()
+        store=self.open('QLD',create=True,seed=(('prices',NOW),),auto_fresh=True)
+        self.assertFalse((store.path/storage.FRESH_INTENT).exists())
+        self.assertFalse(store._journal_path().exists());store.close()
+        (self.root/'VIC-journal-v2').mkdir()
+        with self.assertRaisesRegex(ValueError,'routine_fresh_journal_ambiguous'):
+            self.open('VIC',create=True,auto_fresh=True)
+
+    def test_interrupted_fresh_head_switch_retries_and_unknown_data_holds(self):
+        Disk.fail_head=True
+        with self.assertRaises(OSError):self.open('NSW',create=True,auto_fresh=True)
+        Disk.fail_head=False
+        store=self.open('NSW',auto_fresh=True)
+        self.assertEqual(store.state()['legacy_body_roots'],[])
+        request=store.reserve('prices',NOW,timedelta(0))
+        marker=store._journal_path()/journal.BODY_RETIREMENT
+        marker.unlink();store.close()
+        with self.assertRaisesRegex(ValueError,'routine_fresh_incomplete_with_data'):
+            self.open('NSW',auto_fresh=True)
+        self.assertFalse(marker.exists())
+        self.assertEqual(request,1)
+
     def synthetic_legacy_verifier(self,store,*,enable=False):
         # The temporary development guard is enabled only for disposable test
         # files; no production caller or authority is created by this seam.

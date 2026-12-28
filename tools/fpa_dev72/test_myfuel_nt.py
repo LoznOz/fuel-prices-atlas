@@ -118,6 +118,8 @@ async def app(monkeypatch, synthetic_ha_config):
     fixture = Path(__file__).resolve().parents[1] / 'fpa_vic_station_drift' / 'disk_fixture.py'
     directory = run_path(str(fixture))['DiskDirectory']
     monkeypatch.setattr(routine_storage, 'PrivateDirectory', directory)
+    from custom_components.fuel_prices_atlas import routine_journal
+    monkeypatch.setattr(routine_journal,'Directory',directory)
     import custom_components.fuel_prices_atlas.fuelcheck_storage as storage
     monkeypatch.setattr(storage, 'PrivateDirectory', directory)
     loop_thread = get_ident()

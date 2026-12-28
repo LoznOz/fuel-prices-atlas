@@ -3,6 +3,7 @@ import asyncio
 from copy import deepcopy
 from datetime import timedelta
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from secrets import token_urlsafe
 
@@ -124,17 +125,25 @@ async def test_reconciliation_append_interruption_is_idempotent_on_restart(app,m
     assert len(restarted.stores['NT']._charges(state['events']))==1 and not feed.calls
 
 
-@pytest.mark.parametrize('change',['origin','corrupt_chain'])
+@pytest.mark.parametrize('change',['origin','corrupt_chain','corrupt_v2_head'])
 async def test_unverifiable_original_evidence_is_preserved_and_held(app,change):
     feed,entry,legacy,hass,factory=app
+    if change=='corrupt_chain':
+        # Preserve the legacy-v1 corruption witness alongside the new v2 case.
+        root=Path(hass.config.path('.storage','fuel_prices_au_routine_v1'))
+        root.mkdir()
+        old=await asyncio.to_thread(lambda:routine_storage.Store(root/'NT','NT',entry.data['account_id'],entry.data['connection_id'],100,create=True))
+        old.close()
     host=await factory(first=True)
     await reserve(host,'reference')
     store=host.stores['NT']
-    path=store.path/'origin.json' if change=='origin' else next(store.path.glob('*/e-*.json'))
+    path=(store.path/'origin.json' if change=='origin' else
+          store._journal_path()/'head.json' if change=='corrupt_v2_head' else next(store.path.glob('*/e-*.json')))
     original=path.read_bytes()
     value=json.loads(original)
     if change=='origin':value['account']='different-account'
-    else:value['previous']='invalid-chain'
+    elif change=='corrupt_chain':value['previous']='invalid-chain'
+    else:value['record']['digest']='invalid-chain'
     revised=json.dumps(value).encode()
     path.write_bytes(revised)
     await reconcile(host)
@@ -193,23 +202,29 @@ async def test_onegov_authentication_compound_or_unknown_outcome_is_not_resolved
     assert state['pending'] and state['events']==before and not feed.calls
 
 
-@pytest.mark.parametrize('failure',['before_write','after_write','readback'])
+@pytest.mark.parametrize('failure',['before_write','after_write','readback','readback_v1'])
 async def test_marked_handoff_must_complete_durable_readback_before_real_handler(app,monkeypatch,failure):
     feed,entry,legacy,hass,factory=app
+    if failure=='readback_v1':
+        root=Path(hass.config.path('.storage','fuel_prices_au_routine_v1'));root.mkdir()
+        old=await asyncio.to_thread(lambda:routine_storage.Store(root/'NT','NT',entry.data['account_id'],entry.data['connection_id'],100,create=True))
+        old.close()
     host=await factory(first=True)
     await step(feed,host)  # Existing token path is intentionally not attested.
     assert feed.calls==['token']
     store=host.stores['NT'];append=store._append
-    if failure=='readback':
+    if failure in ('readback','readback_v1'):
         directory=routine_storage.PrivateDirectory
         read=directory.read;failed=False
         prior_events=len(host.cached_states['NT']['events'])
         def interrupted_read(self,name):
             nonlocal failed
             raw=read(self,name)
-            if not failed and name.startswith('e-'):
-                event=json.loads(raw)['payload']
-                if event['kind']=='handoff' and event['request']>prior_events:
+            if not failed and (name.startswith('e-') or name=='head.json'):
+                value=json.loads(raw)
+                event=(value['payload'] if name.startswith('e-') else
+                       value['record']['tail'][-1][1]['payload'] if value['record']['tail'] else {})
+                if event.get('kind')=='handoff' and event['request']>prior_events:
                     failed=True;raise OSError('authored guarded readback interruption')
             return raw
         monkeypatch.setattr(directory,'read',interrupted_read)

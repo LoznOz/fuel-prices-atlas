@@ -91,8 +91,10 @@ private locations or backups.
 The unreleased Dev6 work consolidates location management, improves update and
 issue guidance, and adds an on-demand FPA storage measurement to Stats. That
 measurement describes its known locations and exclusions; Home Assistant Recorder
-is separate. Provider-scoped storage activation and housekeeping are under
-verification, with live migration and legacy deletion requiring separate approval.
+is separate. A genuinely new, empty routine store is prepared for housekeeping
+before its first acquisition; verification is underway. Existing or ambiguous
+stores are not automatically migrated, and live migration and legacy deletion
+require separate approval.
 Synthetic Linux/Home Assistant and browser checks supplement local Windows tests;
 the candidate and its physical outcomes are not yet accepted. The published beta
 remains v0.2.0b5. See the [changelog](CHANGELOG.md) and

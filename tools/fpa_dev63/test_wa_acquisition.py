@@ -359,6 +359,8 @@ async def test_operational_host_uses_fixed_rss_selector_and_restores_bounded_cac
     directory=run_path(str(fixture))['DiskDirectory']
     monkeypatch.setattr(routine_storage,'PrivateDirectory',directory)
     monkeypatch.setattr(fuelcheck_storage,'PrivateDirectory',directory)
+    from custom_components.fuel_prices_atlas import routine_journal
+    monkeypatch.setattr(routine_journal,'Directory',directory)
     monkeypatch.setattr(dispatcher,'async_dispatcher_send',lambda *_:None)
     slots={}
 
@@ -433,6 +435,8 @@ async def test_two_providers_acquire_with_independent_journals_and_restore(monke
     directory = run_path(str(Path(__file__).resolve().parents[1] / 'fpa_vic_station_drift' / 'disk_fixture.py'))['DiskDirectory']
     monkeypatch.setattr(routine_storage, 'PrivateDirectory', directory)
     monkeypatch.setattr(fuelcheck_storage, 'PrivateDirectory', directory)
+    from custom_components.fuel_prices_atlas import routine_journal
+    monkeypatch.setattr(routine_journal, 'Directory', directory)
     monkeypatch.setattr(dispatcher, 'async_dispatcher_send', lambda *_: None)
     slots = {}
     class AtomicFixture:

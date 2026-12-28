@@ -6,7 +6,9 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 import pytest
 
@@ -15,6 +17,125 @@ from custom_components.fuel_prices_atlas.routine_journal import HEAD
 
 pytestmark = pytest.mark.skipif(not sys.platform.startswith('linux'), reason='requires native Linux private storage')
 NOW = datetime(2026, 12, 12, tzinfo=UTC)
+
+
+@pytest.mark.parametrize('provider',('NSW','QLD','VIC','WA','NT'))
+def test_fresh_store_first_reservation_restart_compaction_and_stats(provider):
+    """No transport: exercise fresh authority and real POSIX store boundaries."""
+    from custom_components.fuel_prices_atlas.routine_policy import POLICIES
+    from custom_components.fuel_prices_atlas.routine_journal import ACTIVE,BODY_RETIREMENT,RETIREMENT
+    from custom_components.fuel_prices_atlas.storage_statistics import measure
+    from custom_components.fuel_prices_atlas.storage_inventory import Inventory
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-fresh-',dir=parent) as temporary:
+        storage=Path(temporary)/'.storage';storage.mkdir(mode=0o700)
+        routine=storage/'fuel_prices_au_routine_v1';routine.mkdir(mode=0o700)
+        path=routine/provider
+        ceiling=min(1000,POLICIES[provider]['maximum_ceiling'])
+        def opened(**kw):
+            return routine_storage.Store(path,provider,'fixture-account','fixture-connection',ceiling,**kw)
+        store=opened(create=True,auto_fresh=True)
+        try:
+            journal=store._journal_path()
+            assert (journal/ACTIVE).exists() and (journal/BODY_RETIREMENT).exists()
+            assert not (journal/RETIREMENT).exists()
+            assert store.state()['legacy_body_roots']==[]
+            operation=POLICIES[provider]['operations'][0]
+            for i in range(8):
+                at=NOW+timedelta(minutes=i)
+                request=store.reserve(operation,at,timedelta(0))
+                store.handoff(request,at);store.response(request,200,at)
+                store.complete([request],operation,'success',at,at)
+            assert len(store.charges())==8
+            assert measure({provider:store})['providers'][0]['coverage']=='complete'
+            assert store.maintain_checkpoint(at)
+            assert len(store.charges())==8
+            assert measure({provider:store})['providers'][0]['coverage']=='complete'
+            inventory=Inventory(str(storage))
+            try:
+                while not inventory.step():pass
+                summary=inventory.result()
+            finally:inventory.close()
+            assert summary['coverage']=='complete'
+            assert summary['files']>0 and summary['logical_bytes']>0
+            assert any(row['category'].startswith('Routine provider data') for row in summary['categories'])
+        finally:store.close()
+        store=opened(auto_fresh=True)
+        try:
+            assert len(store.charges())==8
+            assert store.state()['legacy_body_roots']==[]
+        finally:store.close()
+
+
+@pytest.mark.parametrize('provider',('NSW','QLD','VIC','WA','NT'))
+def test_host_fresh_provider_prepare_and_restart_before_dispatch(provider):
+    from homeassistant.core import HomeAssistant
+    from custom_components.fuel_prices_atlas.routine_policy import defaults
+    from custom_components.fuel_prices_atlas.routine_runtime import Host
+    from custom_components.fuel_prices_atlas.routine_journal import ACTIVE,BODY_RETIREMENT
+    async def scenario(temporary):
+        root=Path(temporary);(root/'.storage').mkdir()
+        hass=HomeAssistant(temporary);host=Host(hass)
+        host.entry=lambda p:SimpleNamespace(data={'account_id':'fixture-account','connection_id':'fixture-connection'})
+        host.seed=lambda p:((),None)
+        host.controls=lambda p:None
+        host.open_admission=lambda:None
+        started=time.monotonic();ticks=0
+        future=hass.async_add_executor_job(lambda:host.prepare(provider,defaults(provider),first=True))
+        while not future.done():
+            ticks+=1
+            await asyncio.sleep(.001)
+        store=await future
+        print(f'fresh {provider}: setup_ms={(time.monotonic()-started)*1000:.1f} loop_turns={ticks}')
+        assert ticks>0
+        try:
+            assert (store._journal_path()/ACTIVE).exists()
+            assert (store._journal_path()/BODY_RETIREMENT).exists()
+            assert not store.charges()
+            assert not host.cached_states[provider]['pending']
+        finally:await hass.async_add_executor_job(store.close)
+        host.stores.pop(provider)
+        store=await hass.async_add_executor_job(lambda:host.prepare(provider,defaults(provider)))
+        try:
+            assert not store.charges()
+            assert store.state()['legacy_body_roots']==[]
+        finally:
+            await hass.async_add_executor_job(store.close)
+            await hass.async_stop(force=True)
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-fresh-host-',dir=parent) as temporary:
+        asyncio.run(scenario(temporary))
+
+
+@pytest.mark.parametrize('provider',('WA','NT'))
+@pytest.mark.parametrize('suffix',('-fresh-housekeeping-intent.json','-fresh-housekeeping-ready.json'))
+def test_native_fresh_parent_interruption_recovers_without_dispatch(provider,suffix,monkeypatch):
+    from homeassistant.core import HomeAssistant
+    from custom_components.fuel_prices_atlas import fuelcheck_storage
+    from custom_components.fuel_prices_atlas.routine_policy import defaults
+    from custom_components.fuel_prices_atlas.routine_runtime import Host
+    original=fuelcheck_storage.PrivateDirectory.write_once
+    triggered=[]
+    def interrupted(directory,name,raw):
+        original(directory,name,raw)
+        if name==provider+suffix and not triggered:
+            triggered.append(True);raise OSError('synthetic interruption')
+    async def scenario(temporary):
+        root=Path(temporary);(root/'.storage').mkdir(mode=0o700)
+        hass=HomeAssistant(temporary);host=Host(hass)
+        host.entry=lambda p:SimpleNamespace(data={'account_id':'fixture-account','connection_id':'fixture-connection'})
+        host.seed=lambda p:((),None);host.controls=lambda p:None
+        monkeypatch.setattr(fuelcheck_storage.PrivateDirectory,'write_once',interrupted)
+        with pytest.raises(OSError,match='synthetic interruption'):
+            await hass.async_add_executor_job(lambda:host.prepare(provider,defaults(provider),first=True))
+        monkeypatch.setattr(fuelcheck_storage.PrivateDirectory,'write_once',original)
+        assert triggered
+        store=await hass.async_add_executor_job(lambda:host.prepare(provider,defaults(provider)))
+        try:
+            assert store.state()['legacy_body_roots']==[] and not store.charges()
+        finally:
+            await hass.async_add_executor_job(store.close)
+            await hass.async_stop(force=True)
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-fresh-interrupt-',dir=parent) as temporary:
+        asyncio.run(scenario(temporary))
 
 
 @contextmanager

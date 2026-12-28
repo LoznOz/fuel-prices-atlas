@@ -1,5 +1,84 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## Fresh-store automatic housekeeping — impact and verification scope
+
+**Current continuation supersedes the earlier recovery checkpoint below.** A
+local candidate implementation now binds a parent initialization intent and
+completion record to each genuinely new provider store, then creates and verifies
+the empty v2 checkpoint and recurring-body authority before dispatch. Recovery
+can finish after interruption before or after the provider directory is created;
+a completed but missing store, unknown artifacts, existing legacy source, seeded
+accounting or an existing WA cache is held from fresh classification. Existing
+stores are not migrated and the broad legacy marker does not authorise deletion.
+The parent records are retained with the provider's accounting; any future reset
+manifest must review them with that store. This extra durable parent binding is
+needed to distinguish an interrupted fresh directory creation from an unknown
+pre-existing empty directory. It introduces a provider-root lock during setup,
+not during ordinary housekeeping, and adds no provider request authority.
+
+The first complete Windows offline run passed 1,656 tests and 21 subtests with
+23 native-only skips; a subsequent WA path-validation correction requires an
+affected rerun and final-source full evidence. The distinct fresh-store tests
+cover five provider hosts, legacy-source refusal, WA existing cache, parent and
+local interruption, restart, and lost original refusal. The real POSIX/HA tests
+and visible Stats inventory/responsiveness checks have been added but have not
+yet run on Linux. Full source-bound, native, packaging and matching UI Review
+gates remain open. No candidate or physical storage acceptance is claimed.
+
+Owner direction: initialise genuinely new, empty provider stores for automatic
+checkpointing and ordinary bounded housekeeping before first acquisition,
+including WA. Existing, migrated, held, seeded or ambiguous stores must not be
+reclassified as fresh or implicitly migrated. Preserve provider authorization,
+accounting, legacy evidence and the independent approval boundaries. No live
+HAOS work, provider requests or general legacy-cleanup framework is authorised.
+
+Affected components: routine store creation and crash recovery, provider setup
+and restart, accounting, v2 checkpoint and body-retirement authorities, Stats,
+maintenance scheduling, documentation and the exact-source delivery gates.
+Verification must use isolated stores for all providers, including WA; exercise
+empty versus seeded/held/ambiguous inputs, interruption at each durable write,
+restart, first reservation and acquisition, compaction, protected body roots,
+Stats, timer responsiveness and unload/concurrent operations. Reuse unchanged
+provider evidence but run full and native source-bound gates for final delivery.
+
+Current finding: `first` in the options flow means options have not previously
+been saved; it does not by itself prove that account history or a store is new.
+The existing `seed()` can return inherited accounting or cached data. New-store
+initialisation must prove absence of both, verify the sibling v2 journal and
+recover interrupted writes without treating unknown existing files as empty.
+Neither the old broad retirement marker nor a fresh setup may authorise legacy
+deletion. The first existing options-save path currently creates the store, so
+setup and WA-specific routing must also be checked before choosing the trigger.
+
+**Recovery checkpoint, this continuation:** no runtime change or new candidate
+has been made. Current source remains `b6b3cee` with this register edit. The
+provisioned Python 3.14 validation environment was located;
+using the supported offline runner, `tests/test_dev6_first_setup_paused.py` and
+`tests/test_dev6_storage_statistics.py` passed 57 tests. These are baseline
+results, not evidence of automatic fresh-store setup. The earlier inaccessible
+Windows Store Python alias and a different environment without pytest were
+resolved by locating the retained validation environment.
+
+The WA options path currently prepares a store when enabling or resuming, not on
+a disabled first save; the ordinary flow's `first` flag is about options and
+may coexist with legacy accounting. `seed_retirement` does not create the same
+body queue for WA or VIC as NSW/QLD/NT, so their actual cache and retention paths
+need explicit end-to-end coverage. A safe recovery design must make initialization
+intent durable before any origin/checkpoint writes, bind it to the provider and
+account, refuse unknown artifacts or existing sibling authority, and ensure a
+crash cannot allow acquisition to resume through the v1 path. The exact proof
+and recovery algorithm, WA initialization, implementation, tests, source-bound
+candidate and matching UI Review remain outstanding. The existing b6b3cee ZIP
+and review are preserved; it does not satisfy this new objective.
+
+Interruption classification: execution/verification limitation; no owner or
+provider decision has been requested or identified as necessary. Next action is
+to implement and test that narrow fresh-only initialization, including injected
+interruptions and every provider, using the retained offline environment; then
+run the required source-bound gates. No live installation or network provider
+request was made. The separate reset-plan note now labels the old manual step as
+superseded by the owner direction, while preserving it as b6b3cee history.
+
 ## Dev6 safeguard continuation — impact before implementation
 
 **Owner continuation and Dev5 API activity feedback — impact before implementation:**

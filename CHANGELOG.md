@@ -7,6 +7,11 @@ acceptance and the reviewed one-off reset remain open. No migration, provider
 request or deletion is authorised by the candidate; an existing broad retirement
 marker is preserved; it does not authorise legacy deletion.
 
+- Prepare a provably new, empty routine store for checkpointing and recurring
+  housekeeping before its first acquisition, including WA. Existing or seeded
+  stores are not implicitly migrated. Provider updates remain separately enabled.
+  Fresh-store native and final-source acceptance remain in progress.
+
 - Hold legacy deletion under an existing broad retirement marker while allowing
   ordinary journal compaction. Separately authorised recurring body housekeeping
   requires verified pre-cutover roots; otherwise those bodies remain retained.

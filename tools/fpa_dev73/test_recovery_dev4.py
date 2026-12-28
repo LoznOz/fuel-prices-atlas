@@ -28,6 +28,8 @@ async def test_native_authorisation_records_one_bounded_recovery(monkeypatch, sy
     from homeassistant.helpers import dispatcher
     directory=run_path(str(Path(__file__).resolve().parents[1]/'fpa_vic_station_drift'/'disk_fixture.py'))['DiskDirectory']
     monkeypatch.setattr(routine_storage,'PrivateDirectory',directory)
+    from custom_components.fuel_prices_atlas import routine_journal
+    monkeypatch.setattr(routine_journal,'Directory',directory)
     monkeypatch.setattr(fuelcheck_storage,'PrivateDirectory',directory)
     notifications=[]
     monkeypatch.setattr(dispatcher,'async_dispatcher_send',lambda *args:notifications.append(args))

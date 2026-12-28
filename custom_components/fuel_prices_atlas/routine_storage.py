@@ -13,7 +13,7 @@ import re
 from .fuelcheck_storage import PrivateDirectory,encode,decode,digest,StorageError
 from . import provider_snapshots as sources,provider_compliance as compliance
 from .routine_sequence import CheckpointAnchor,EventView,checkpoint_bytes,numbered_events,read_checkpoint,sequence_tip
-from .routine_journal import ACTIVE,BODY_RETIREMENT,FENCE,HEAD,RETIREMENT,TAIL_LIMIT,MAX_BYTES,Journal
+from .routine_journal import ACTIVE,BODY_RETIREMENT,FENCE,HEAD,RETIREMENT,SLOTS,TAIL_LIMIT,MAX_BYTES,Journal
 from .routine_retirement import PublicationBatch,publication,seed_retirement,cache_roots,release_identity_roots
 from .routine_policy import POLICIES,WINDOW,utc
 
@@ -26,6 +26,7 @@ LEGACY_EVENT_BATCH_LIMIT=32
 _LEGACY_EVENT_PROOF_IMPLEMENTED=False
 MAX_LEGACY_EVENT_PROOFS=20_000
 MAX_LEGACY_EVENT_BYTES=1024*1024
+FRESH_INTENT='fresh-housekeeping-intent.json'
 
 
 def replay_may_have_caches(path):
@@ -47,7 +48,7 @@ def replay_may_have_caches(path):
 class BudgetHold(ValueError):pass
 
 class Store:
-    def __init__(self,path,provider,account,connection,ceiling,*,create=False,seed=None,compliance_controls=None,_initial_load=None):
+    def __init__(self,path,provider,account,connection,ceiling,*,create=False,seed=None,compliance_controls=None,_initial_load=None,auto_fresh=False,fresh_recovery=False):
         if provider not in POLICIES or type(ceiling) is not int or not 1<=ceiling<=POLICIES[provider]['maximum_ceiling']:
             raise StorageError('routine_scope_invalid')
         self.path=Path(path);self.provider=provider;self.compliance_controls=compliance_controls
@@ -55,19 +56,37 @@ class Store:
         self.expired_validation=None
         self._retirement_scan_cursor=0
         self.io=PrivateDirectory(path,create=create)
-        try:self._initialize(provider,account,connection,ceiling,create,seed,_initial_load)
+        try:self._initialize(provider,account,connection,ceiling,create,seed,_initial_load,auto_fresh,fresh_recovery)
         except BaseException:
             self.io.close();raise
 
-    def _initialize(self,provider,account,connection,ceiling,create,seed,_initial_load):
+    def _initialize(self,provider,account,connection,ceiling,create,seed,_initial_load,auto_fresh,fresh_recovery):
         with self.io.locked():
+            names=set(self.io.names())
+            expected=dict(schema='fpa.routine.origin.v1',provider=provider,account=account,connection=connection,
+                ceiling=ceiling,seed=[dict(operation=op,at=utc(at).isoformat()) for op,at in (seed or ())])
+            intent=None
+            if FRESH_INTENT in names:
+                intent=decode(self.io.read(FRESH_INTENT))
+                saved=intent.get('origin') if type(intent) is dict else None
+                if (type(saved) is not dict or intent!=dict(schema='fpa.routine.fresh-housekeeping.v1',origin=saved)
+                    or set(saved)!=set(expected) or any(saved[k]!=expected[k] for k in ('schema','provider','account','connection'))
+                    or saved['seed'] or expected['seed'] or type(saved['ceiling']) is not int or ceiling>saved['ceiling']):
+                    raise StorageError('routine_fresh_intent_invalid')
+            elif auto_fresh and (create or fresh_recovery) and not expected['seed'] and 'origin.json' not in names:
+                if self._journal_path().exists():raise StorageError('routine_fresh_journal_ambiguous')
+                if names-{'.family.lock','.fpa-checkpoint.lock','preflight.json'}:
+                    raise StorageError('routine_fresh_store_ambiguous')
+                intent=dict(schema='fpa.routine.fresh-housekeeping.v1',origin=expected)
+                self.io.write_once(FRESH_INTENT,encode(intent))
+                if decode(self.io.read(FRESH_INTENT))!=intent:raise StorageError('routine_fresh_intent_unverified')
             if 'origin.json' not in self.io.names():
-                if not create or any(n not in ('.family.lock','.fpa-checkpoint.lock','preflight.json') for n in self.io.names()):
+                if not (create or intent is not None) or any(n not in ('.family.lock','.fpa-checkpoint.lock','preflight.json',FRESH_INTENT) for n in self.io.names()):
                     raise StorageError('original_routine_origin_missing')
-                value=dict(schema='fpa.routine.origin.v1',provider=provider,account=account,connection=connection,
-                    ceiling=ceiling,seed=[dict(operation=op,at=utc(at).isoformat()) for op,at in (seed or ())])
-                self.io.write_once('origin.json',encode(value))
+                self.io.write_once('origin.json',encode(intent['origin'] if intent is not None else expected))
             self.origin=decode(self.io.read('origin.json'))
+            if intent is not None and self.origin!=intent['origin']:
+                raise StorageError('routine_fresh_origin_conflict')
             if (set(self.origin)!={'schema','provider','account','connection','ceiling','seed'}
                 or self.origin['schema']!='fpa.routine.origin.v1' or self.origin['provider']!=provider
                 or self.origin['account']!=account or self.origin['connection']!=connection):raise StorageError('routine_identity_conflict')
@@ -76,6 +95,8 @@ class Store:
             if ceiling>self.origin['ceiling']:raise StorageError('routine_authorization_cannot_expand')
             if seed is not None and self.origin['seed']!=[dict(operation=op,at=utc(at).isoformat()) for op,at in seed]:
                 raise StorageError('routine_original_accounting_changed')
+            self.ceiling=ceiling
+            if intent is not None:self._prepare_fresh_locked()
             if _initial_load is not None:
                 # Consume one complete replay synchronously while this original
                 # private-directory lock and owner binding remain held. No replay
@@ -90,12 +111,55 @@ class Store:
         else:
             self.scan()
 
+    def _prepare_fresh_locked(self):
+        """Finish a durable, empty-store initialization before allowing dispatch."""
+        path=self._journal_path()
+        state=self._state([])
+        state['legacy_body_roots']=[];state['legacy_retirement']={};state['legacy_event_proofs']=[]
+        plan=seed_retirement(self.provider,state)
+        if plan is not None:state['retirement']=plan
+        empty_projection=self._checkpoint_projection(state)
+        if self._has_fence():
+            journal=self._open_journal()
+            try:
+                body=journal.body_retirement_enabled()
+                if journal.has_record(ACTIVE) and body:
+                    self._confirm_active(journal)
+                    return
+                anchor,projection,tail,_,_=journal.load()
+                allowed={'origin.json',FRESH_INTENT,FENCE,'.family.lock','.fpa-checkpoint.lock','preflight.json'}
+                if (set(self.io.names())-allowed or journal.retirement_enabled() or anchor.tip or tail
+                    or projection!=empty_projection):
+                    raise StorageError('routine_fresh_incomplete_with_data')
+                if not body:journal.io.write_once(BODY_RETIREMENT,encode(journal.body_retirement_authority()))
+                if not journal.body_retirement_enabled():raise StorageError('routine_v2_body_retirement_authority_unverified')
+                self._confirm_active(journal)
+                return
+            finally:journal.close()
+        if set(self.io.names())-{'origin.json',FRESH_INTENT,'.family.lock','.fpa-checkpoint.lock','preflight.json'}:
+            raise StorageError('routine_fresh_store_ambiguous')
+        journal=Journal(path,self.origin,create=not path.exists())
+        try:
+            allowed={HEAD,*SLOTS,BODY_RETIREMENT,'.family.lock','.fpa-checkpoint.lock','preflight.json',
+                     *(('stage-'+name) for name in (HEAD,*SLOTS))}
+            if set(journal.io.names())-allowed:raise StorageError('routine_fresh_journal_ambiguous')
+            anchor=CheckpointAnchor(0,None);projection=empty_projection
+            if not journal.has_record(HEAD):journal.checkpoint(anchor,projection)
+            verified,stored,tail,_,_=journal.load()
+            if verified!=anchor or stored!=projection or tail:raise StorageError('routine_fresh_journal_ambiguous')
+            if not journal.body_retirement_enabled():journal.io.write_once(BODY_RETIREMENT,encode(journal.body_retirement_authority()))
+            if not journal.body_retirement_enabled():raise StorageError('routine_v2_body_retirement_authority_unverified')
+            self.io.write_once(FENCE,encode(self._fence()))
+            if decode(self.io.read(FENCE))!=self._fence():raise StorageError('routine_v2_fence_unverified')
+            self._confirm_active(journal)
+        finally:journal.close()
+
     def close(self):self.io.close()
 
     def scan(self,*,include_proofs=False):
         events=[];previous=None;proofs=[] if include_proofs else None
         for name in sorted(self.io.names()):
-            if name in ('origin.json','.family.lock','.fpa-checkpoint.lock','preflight.json'):continue
+            if name in ('origin.json','.family.lock','.fpa-checkpoint.lock','preflight.json',FRESH_INTENT):continue
             if re.fullmatch('body-[0-9a-f]{64}\\.bin',name):continue
             if not re.fullmatch(r'\d{4}-\d{2}-\d{2}',name):raise StorageError('unknown_routine_artifact')
             day=PrivateDirectory(self.path/name)

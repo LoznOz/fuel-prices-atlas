@@ -50,7 +50,11 @@ Try again after the update settles.
 
 Administrators can use **Storage checkpoint review** in Diagnostics & support
 to inspect a configured provider's checkpoint status. Reviewing makes no
-provider request and does not change stored data. Activate a checkpoint only
+provider request and does not change stored data. A new, empty routine provider
+store is prepared automatically before its first acquisition, including WA; no
+separate storage action is needed. This does not enable provider updates. If the
+store or inherited accounting is existing or ambiguous, automatic preparation
+does not migrate it. Activate a checkpoint for an existing store only
 after separately approving that provider's live operation and verifying its
 backup and recovery plan. The review must be current and cannot proceed while
 the provider has a pending request, hold or active refresh. Activation enables
