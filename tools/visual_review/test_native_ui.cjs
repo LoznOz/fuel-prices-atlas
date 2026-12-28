@@ -240,6 +240,22 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     await waitFor(()=>last?.type==='create_entry','native preferences saved');
     await dialog().getByText(/New provider connections are saved with automatic updates off/).waitFor();
     await finish();
+    // Inspect the actual local accounting view before any synthetic enable.
+    const beforeEnable=await waitFor(async()=>{
+     try{
+      const value=await page.evaluate(()=>document.querySelector('home-assistant').hass.callApi('POST','fuel_prices_atlas/fuelcheck_review',
+       {operation:'api_usage',payload:{time_zone:'Australia/Sydney'}}));
+      const rows=value?.providers||[],qld=rows.find(row=>row.provider==='qld_direct');
+      const wa=multiOnly?rows.find(row=>row.provider==='wa_fuelwatch'):null;
+      return qld&&(!multiOnly||wa)?{qld,wa}:false;
+     }catch{return false;}
+    },'fresh local accounting available before enabling',60000);
+    for(const row of [beforeEnable.qld,...(multiOnly?[beforeEnable.wa]:[])]){
+     assert.notEqual(row.status,'unknown','Fresh accounting cannot be unknown');
+     assert(row.total_requests_charged===0||(row.status==='not_configured'&&row.total_requests_charged===null),
+      'No reservation may precede explicit provider enablement');
+     assert.notEqual(row.acquisition_status,'scheduled','Fresh provider must not be scheduled');
+    }
     // Synthetic explicit enable follows the paused setup; real provider access
     // remains separately authorised and the test transport cannot leave CI.
     await enableSyntheticProvider('QLD — Fuel Price Reporting','QLD');
