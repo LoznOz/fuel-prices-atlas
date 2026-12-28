@@ -78,6 +78,10 @@ if it persists; do not remove catalogue files manually.
 
 NT housekeeping keeps both accepted and pending price cohorts and retains
 pre-cutover bodies unless separately authorised legacy retirement applies.
+WA's operational cache uses two slots. VIC retains ordinary superseded source
+bodies because its replay and identity dependencies are not yet covered by a
+general automatic body-retirement path. Its journal can still compact; retained
+VIC bodies may grow. Do not remove those bodies manually.
 
 ## Prices unavailable or stale
 

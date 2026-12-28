@@ -2,6 +2,17 @@
 
 ## Fresh-store automatic housekeeping — impact and verification scope
 
+**VIC body-growth limitation:** the fresh v2 checkpoint enables the existing
+timer and journal compaction, but `seed_retirement` creates recurring body
+queues only for NSW, QLD and NT. VIC retains ordinary superseded bodies unless
+the separate expired-validation case applies. Its replay receipts and identity
+references require protection; no generic safe deletion rule has been verified.
+WA normally uses two HA operational cache slots rather than a body queue.
+Therefore do not claim bounded VIC source-body growth or completion of the
+broader low-storage outcome. This does not justify legacy deletion or a new
+general-purpose cleanup framework. A narrow VIC fresh-data rule remains an
+engineering obligation requiring source-bound evidence and focused tests.
+
 **Current continuation supersedes the earlier recovery checkpoint below.** A
 local candidate implementation now binds a parent initialization intent and
 completion record to each genuinely new provider store, then creates and verifies

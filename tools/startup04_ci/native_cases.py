@@ -11,6 +11,9 @@ import pytest
 from custom_components.fuel_prices_atlas._private_posix import Directory,StorageError
 from custom_components.fuel_prices_atlas import routine_storage as routine
 from tools.fpa_startup_02.test_ed32_native import (
+    test_fresh_store_first_reservation_restart_compaction_and_stats,
+    test_host_fresh_provider_prepare_and_restart_before_dispatch,
+    test_native_fresh_parent_interruption_recovers_without_dispatch,
     test_native_v2_keeps_bounded_generations_and_restores_exact_accounting,
     test_post_ready_maintenance_uses_native_ha_executor,
     test_native_recurring_retirement_preserves_pre_cutover_body,

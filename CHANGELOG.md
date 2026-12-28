@@ -11,6 +11,8 @@ marker is preserved; it does not authorise legacy deletion.
   housekeeping before its first acquisition, including WA. Existing or seeded
   stores are not implicitly migrated. Provider updates remain separately enabled.
   Fresh-store native and final-source acceptance remain in progress.
+- VIC's ordinary superseded source bodies remain retained; their storage can grow.
+  WA's separate operational cache uses two slots. Physical savings remain unverified.
 
 - Hold legacy deletion under an existing broad retirement marker while allowing
   ordinary journal compaction. Separately authorised recurring body housekeeping
