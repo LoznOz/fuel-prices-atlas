@@ -37,6 +37,65 @@ physical storage, all-screen Help and public b6 acceptance remain outstanding.
 The native collection remains 28 cases, with the legacy deletion timing case
 replaced by the synthetic broad-marker protection and compaction case.
 
+**Current Dev6 criterion reconciliation — 28 December 2026:**
+
+This table updates the existing register without closing historical findings.
+Current code was checkpointed at `409fbe7d28eccded54cdd2c4d13d537f36bfbadd`;
+the register-only successor contains the same product bytes. The current offline
+Atlas lane is `d7c86f2c8ca57c6d6296ed7c3e35600b61c6d5eac9a9b0c5b32d8184376a374a`
+(1,638 passed, 21 subtests, nine native-only Windows skips) and the library lane
+is `45a56f0c4cd3fa02e44addd38d0126ad7b559c7f6e56d27396970ad12eb93ebe`
+(926 passed). Historical CI/browser/native evidence applies to `70c789b`, not
+a substitute for final-source gates. No synthetic evidence establishes owner
+or physical acceptance.
+
+| Criterion | Status | Evidence and remaining limitation |
+| --- | --- | --- |
+| ED-32 activation and protection | Implemented; locally verified | Token-bound preview and activation remain separately approved. Broad marker cannot trigger legacy unlink; synthetic restart and head-failure tests in verify_ed32_journal.py pass. Native and live confirmation pending. |
+| ED-32 ongoing reduction | Implemented; locally verified | Compaction continues with the broad marker; a distinct body marker plus verified roots controls new-body retirement. Existing missing roots hold body cleanup, not journal compaction. Physical reduction and growth remain unmeasured. |
+| ED-32 legacy backlog | Incomplete by owner direction | No general legacy-classification or cleanup workflow is promised. Legacy bodies/events remain protected for separately reviewed one-off reset; future upgrade cleanup remains separate. |
+| Whole-pass responsiveness | Implemented; partially verified | Prior native 70c789b evidence covers bounded batches and protected queues; changed broad-marker fixture and current-source Linux timings are pending. Physical latency is unmeasured. |
+| FPA-STORAGE-02 statistics | Implemented; partially verified | On-demand inventory gives known roots, logical/allocated bytes, categories and partial status; Recorder excluded. Counts by logical price, trends and reclaimed bytes remain incomplete; physical measurement/growth and owner acceptance pending. |
+| FPA-PROVIDER-COMPLIANCE-01 | Implemented; partially verified | Existing QLD/VIC/NT declarations and FuelCheck/WA operational adapters retained. test_dev6_compliance.py plus paused-setup cases: 105 passed on current source. Full retention and all-output notice coverage remain unverified; no new permission or live clearance inferred. |
+| FPA-UX-01 recovery interaction | Implemented; partially verified | Selected acknowledgement, duplicate and outcome journeys have offline/older native evidence. Complete lifecycle, notification-disabled and actual physical delay remain open. |
+| FPA-QLD-01 recovery | Implemented; partially verified | Existing bounded recovery, accounting and holds have offline tests; original physical exception cause remains unknown. No live provocation authorised. |
+| FPA-UI-DIAG-01 operational status | Implemented; partially verified | Selected state and accounting tests pass; complete provider/state/colour matrix and physical acceptance remain open. |
+| FPA-UI-DIAG-02 issue journey | Implemented; partially verified | Selected native and panel journeys exist; end-to-end notification through outcome and owner acceptance remain open. |
+| FPA-UI-DIAG-03 diagnostics readability | Implemented; partially verified | Structured support and selected copy/download paths exist; cross-surface precision and readability remain open. |
+| FPA-UI-DIAG-04 acknowledgement | Implemented; partially verified | Reminder/dismissal/restart have synthetic and prior native evidence; end-to-end comprehension and physical acceptance remain open. |
+| FPA-UI-DIAG-05 headings and Help | Implemented; partially verified | Selected issue and diagnostics corrections and prior captures exist; all-screen Help acceptance remains open. |
+| FPA-UI-DIAG-06 notification preferences | Implemented; partially verified | Preferences moved to Diagnostics with selected load/save journeys; permissions, discoverability and physical acceptance remain open. |
+| FPA-UI-DIAG-07 presentation defect | Implemented; partially verified | Icon positioning is corrected and synthetic browsers measured; original physical oval/checkbox cause and owner acceptance are not established. |
+| FPA-UI-DIAG-08 support guidance | Implemented; partially verified | Public issue links and sanitised export have focused tests; complete export and user journey remain open. |
+| FPA-UI-DATETIME-01 | Implemented; partially verified | Owner clarified human-readable local date/time with seconds; no per-browser preference project. Native HA instance IANA zone and AM/PM passed six midnight/noon/DST/interstate/invalid cases; existing frontend uses HA preferences when supplied and WA publication retains Perth semantics. Machine timestamps unchanged. All-screen and physical checks remain open. |
+| FPA-DIAG-01 diagnostics accuracy | Implemented; partially verified | Selected status, accounting and export paths have suite coverage; full native/panel/export matrix remains open. |
+| FPA-DIAG-02 fault/root-cause evidence | Implemented; partially verified | Selected correlation and privacy cases pass; full injected-failure/restart/subsequent-success matrix and historical QLD cause remain open. |
+| WA journey | Implemented; partially verified | Earlier 70c789b Chromium/WebKit journeys covered phone/tablet/desktop and today/tomorrow wording. Final-source UI CI and physical WA operation remain pending. |
+| FPA-UI-SOURCES-01 standard/advanced | Implemented; partially verified | Source states, delayed labels and selected responsive flows exist; exhaustive provider/hold/notice matrix and physical acceptance remain open. |
+| Update management and Help | Implemented; partially verified | Native and panel controls and selected Help are exercised; all provider variants and physical presentation remain open. |
+| Advanced defaults and restore | Implemented; partially verified | Reviewable unsaved drafts and preservation of accounting have focused tests; all provider combinations and physical save/cancel remain open. |
+| Advanced validation | Implemented; partially verified | Existing server limits and selected invalid-value cases are exercised; full field/provider/hold matrix remains open. |
+| Advanced usage estimate | Implemented; partially verified | Local draft estimates and shared FuelCheck/NT qualifications exist; WA and provider-specific exception matrix remain open. Estimate is not remaining quota. |
+| Advanced explanatory Help | Implemented; partially verified | Selected limit/settings explanations are covered; all controls and source-specific qualifications remain to verify. |
+| FPA-UI-HELP-01 coverage | Implemented; partially verified | Previous 70c789b manifest has 50 current entries with phone/tablet/desktop captures and Further assistance text. It does not establish every link, native schema, instruction or readability. Final exact-ZIP capture and owner review pending. |
+| FPA-UI-HELP-01 links | Implemented; partially verified | Local links in 10 user/contributor guides pass check_docs.py. Every external target and native Help screen has not been independently established. |
+| FPA-UI-LOCATIONS-01 | Implemented; partially verified | Four categories and Edit Locations have selected navigation, monitor and favourite tests; complete edit/delete/cancel, entity/history and physical acceptance remain open. |
+| Core location and mobile search | Implemented; partially verified | Home, saved/temporary and client-location/manual fallback flows have selected synthetic coverage; client isolation, denied/stale/inaccurate and Companion matrix remain open. |
+| External directions | Implemented; partially verified | Synthetic external handoff exists. Google/Waze/Apple device, fallback, isolation and return matrix remains open. |
+| FPA-GEO-SEARCH-01 | Incomplete or scope unresolved | Saved-station matching and manual map selection are labelled; general locality/address selection and b6 applicability remain unresolved; no geocoder authorised. |
+| FPA-UNCERTAIN-03 | Incomplete | Only attested pre-transport subset is wired; ambiguous, handed-off, compound and legacy work stays held. Full original scope remains unresolved. |
+| BETA-02 coverage/status | Implemented; partially verified | Selected FuelCheck/source availability paths covered; complete provider/state matrix and physical acceptance remain open. |
+| BETA-03 fresh setup | Implemented; partially verified | New connections remain off; blocked-socket tests cover five providers and 26 setup/review cases. Accounting review is an explicit owner procedure, not machine proof of human review. Changed actual HA journey and first-install/restart matrix remain pending; no live setup authorised. |
+| BETA-04 provider configuration | Implemented; partially verified | Selected forms and pause/restart coverage exist; all forms, permissions and retained-identity matrix plus physical acceptance remain open. |
+| BETA-05 public documentation | Implemented; partially verified | Current local guides and links checked; final public wording/screenshots remain tied to existing Overview decision. |
+| BETA-06 native HA operation | Implemented; partially verified | Prior source native boot/restart/reload/cancel and management witnesses retained; final-source native gate and full upgrade/identity/permission matrix remain open. |
+| FPA-ARCH-UNITS-01 | Implemented; partially verified | Library suite passed 926 current cases; selected measurement/series identity tests exist. Physical and remaining candidate-specific checks remain open. |
+| FPA-OVERVIEW-01 / FPA-DOCS-01 | Awaiting owner decision | Revision 9 and final public documentation remain separately controlled; this candidate grants no publication approval. |
+| BETA-07/08, ARCH-02–07, Phase 2 | Incomplete or later phase | Retain their recorded boundaries; detailed BETA-07/08 original criteria are unavailable and are not invented. |
+| Provider API activity Dev5 feedback | Implemented; locally verified | Main explanatory paragraph and two specified phrases removed; Help has three requested bullets and explains FPA limit versus provider allowance. ON/OFF/held/unknown states and meaningful uncertainty checked in Chromium and WebKit across three viewports. Reference supplied JPG; separately named (1).webp was not present in the owner-feedback folder. |
+| Final source/package and UI Review | Awaiting verification | Full offline suites pass at the current runtime fingerprint; source-bound Linux, exact-commit browser, G-01–G-06, deterministic ZIP and exact-ZIP capture/activation remain mandatory. Prior 70c789b ZIP and review preserved. |
+| Physical storage, reset and public b6 | Awaiting physical acceptance / separate approval | No physical savings, installation, reset, provider activation, legacy deletion or public release is authorised or claimed. Public b6 remains NO-GO. |
+
 **Reused Help capture evidence:** The existing verified `70c789b` Help
 manifest contains 50 current entries with desktop, tablet and phone captures;
 all 50 contain the Further assistance wording. Its 51st entry is the removed
