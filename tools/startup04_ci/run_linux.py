@@ -51,6 +51,16 @@ def storage_combined_facts(path):
     assert len(matches)==1
     return storage_combined(json.loads(matches[0]))
 
+def storage_broad_marker_hold_facts(path):
+    from tools.startup04_ci.export_evidence import storage_broad_marker_hold
+    matches=[]
+    for case in ET.parse(path).getroot().iter('testcase'):
+        if case.get('name')=='test_native_broad_marker_holds_legacy_through_restart':
+            matches.extend(p.get('value') for p in case.findall('./properties/property')
+                           if p.get('name')=='fpa_broad_marker_hold_v1')
+    assert len(matches)==1
+    return storage_broad_marker_hold(json.loads(matches[0]))
+
 def storage_large_queue_facts(path):
     from tools.startup04_ci.export_evidence import storage_large_queue
     matches=[]
@@ -193,10 +203,8 @@ def main():
         facts.append(verified_suite(root,'native',out))
         facts.append({'scope':'synthetic private-filesystem storage batches',
                       'storage_batch_measurements':storage_batch_facts(out/'native.xml')})
-        facts.append({'scope':'synthetic private-filesystem legacy event batches',
-                      'storage_legacy_event_batch_measurements':storage_legacy_event_batch_facts(out/'native.xml')})
-        facts.append({'scope':'synthetic combined body and legacy event retirement',
-                      'storage_combined_measurement':storage_combined_facts(out/'native.xml')})
+        facts.append({'scope':'synthetic broad-marker hold through restart',
+                      'storage_broad_marker_hold':storage_broad_marker_hold_facts(out/'native.xml')})
         facts.append({'scope':'synthetic large protected storage queue',
                       'storage_large_queue_measurement':storage_large_queue_facts(out/'native.xml')})
         facts.append({'scope':'synthetic large protected storage queue without allocation tracing',

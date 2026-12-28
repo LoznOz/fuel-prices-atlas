@@ -62,7 +62,7 @@ const engine=process.argv[2]||'chromium';
    assert.match(await section.innerText(),/shared hard-linked files excluded/);
    await section.getByText(/Partial scan; observed 2 files, 1\.02 kB \(1,024 bytes\) logical/).waitFor();
    assert.match(await section.innerText(),/WA: measurement unavailable/);
-   assert.match(await section.innerText(),/legacy retirement marker present \(enables both retirement authorities\)/);
+   assert.match(await section.innerText(),/legacy retirement marker present \(automatic maintenance held\)/);
    assert.match(await section.innerText(),/WA: housekeeping marker status unknown/);
    assert.match(await section.innerText(),/Recorder, backups/);
    assert.equal(await page.evaluate(()=>storageCalls),1);

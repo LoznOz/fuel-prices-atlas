@@ -172,6 +172,26 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
    // The expanded entry also owns saved-place rows with their own Configure
    // and Menu buttons. Target the actual titled header, not all descendants.
    async function entryRow(title){await page.goto(origin+'/config/integrations/integration/fuel_prices_atlas');const row=page.locator('ha-config-entry-row').filter({hasText:title}).locator('ha-row-item').filter({hasText:title}).first();await row.waitFor();return row;}
+   async function enableSyntheticProvider(title,provider){
+    const row=await entryRow(title);last=null;
+    await row.getByRole('button',{name:'Configure',exact:true}).click();await step('provider_settings');
+    await dialog().getByText('Automatic fuel-price updates',{exact:true}).click();
+    const form=provider==='WA'?'wa_dormant':'routine_updates';await step(form);
+    const toggle=dialog().getByRole('checkbox',{name:'Enable automatic fuel-price updates'});
+    assert.equal(await toggle.isChecked(),false,'New provider must start paused');
+    await toggle.press('Space');last=null;await submit();
+    const outcome=await waitFor(()=>last?.type==='create_entry'||['provider_use','wa_use'].includes(last?.step_id)?last:false,
+     'explicit synthetic enablement or source review');
+    if(outcome.type!=='create_entry'){
+     const consent=dialog().getByRole('checkbox',{name:/confirm|acknowledge/i});
+     if(!await consent.isChecked())await consent.press('Space');
+     last=null;await submit();await step(form);
+     const resumed=dialog().getByRole('checkbox',{name:'Enable automatic fuel-price updates'});
+     assert.equal(await resumed.isChecked(),true,'Confirmed source review retains the unsaved enable draft');
+     last=null;await submit();await waitFor(()=>last?.type==='create_entry','explicit provider enable saved');
+    }
+    await finish();
+   }
    async function verifyPanelAndDiagnostics(titles){
     const diagnosticEntries=(await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'}))
      .filter(entry=>titles.includes(entry.title));
@@ -218,9 +238,12 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     await step('consumer_defaults');
     await dialog().locator('ha-selector-number input[type=number]').fill('35');await submit();
     await waitFor(()=>last?.type==='create_entry','native preferences saved');
-    await dialog().getByText(/Automatic fuel price updates are enabled for QLD/).waitFor();
-    if(multiOnly)await dialog().getByText(/Automatic fuel price updates are enabled for .*WA/).waitFor();
+    await dialog().getByText(/New provider connections are saved with automatic updates off/).waitFor();
     await finish();
+    // Synthetic explicit enable follows the paused setup; real provider access
+    // remains separately authorised and the test transport cannot leave CI.
+    await enableSyntheticProvider('QLD — Fuel Price Reporting','QLD');
+    if(multiOnly)await enableSyntheticProvider('Western Australia — FuelWatch RSS Connection','WA');
     if(multiOnly){
      const entries=await waitFor(async()=>{const v=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});return v.length===3&&v.every(e=>e.state==='loaded')?v:false;},'both provider entries and owner loaded');
      assert(entries.some(e=>e.title==='QLD — Fuel Price Reporting'));
@@ -271,7 +294,7 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     }
     assert.equal(await page.getByRole('link',{name:'Fuel Prices Atlas',exact:true}).count(),0);
     results.push({device,journey:'native first Home sensor prices with interface disabled',outcome:'PASS'});
-    results.push({device,journey:'native provider and preference save with initial activation',outcome:'PASS'});
+    results.push({device,journey:'native provider setup starts paused and requires explicit enablement',outcome:'PASS'});
    }
    let row;
    if(includes('backup')){

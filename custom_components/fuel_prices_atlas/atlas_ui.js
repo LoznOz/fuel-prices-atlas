@@ -2038,8 +2038,8 @@ function fpaInstallAtlasUx(Panel){
        if(!valid(actionSerial,user,server))return;
        output.replaceChildren();review=null;
        const result=response.storage_preview;
-       status.textContent=result?.state==='active'&&result.routine_housekeeping_authorised===true?
-        (result.legacy_retirement_marker===true?'Checkpoint is active, but maintenance is held because the legacy marker is present.':result.legacy_retirement_marker===false?'Checkpoint is active; routine housekeeping is authorised. Accumulated legacy retirement remains separately controlled.':'Checkpoint is active; legacy retirement marker status is unavailable. Review before proceeding.'):
+       status.textContent=result?.state==='active'?
+        (result.legacy_retirement_marker===true?'Checkpoint is active, but maintenance is held because the legacy marker is present.':result.legacy_retirement_marker===false&&result.routine_housekeeping_authorised===true?'Checkpoint is active; routine housekeeping is authorised. Accumulated legacy retirement remains separately controlled.':'Checkpoint is active; routine housekeeping was not confirmed. Review before proceeding.'):
         'Operation outcome unavailable; review the checkpoint again.';
       }catch{if(valid(actionSerial,user,server)){review=null;output.replaceChildren();status.textContent='Checkpoint was not confirmed. Review its current status before trying again.';}}
       finally{busy=false;}

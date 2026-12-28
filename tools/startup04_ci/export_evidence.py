@@ -31,6 +31,15 @@ def storage_combined(value):
         assert type(value[key]) in (int,float) and math.isfinite(value[key]) and 0<=value[key]<=86400000
     return dict(value)
 
+def storage_broad_marker_hold(value):
+    """Export only the fixed synthetic hold witness and bounded timing facts."""
+    assert type(value) is dict and set(value)=={'passes','event_files','body_files','unlinked','elapsed_ms','max_loop_delay_ms'}
+    assert all(type(value[key]) is int for key in ('passes','event_files','body_files','unlinked'))
+    assert (value['passes'],value['event_files'],value['body_files'],value['unlinked'])==(2,32,32,0)
+    for key in ('elapsed_ms','max_loop_delay_ms'):
+        assert type(value[key]) in (int,float) and math.isfinite(value[key]) and 0<=value[key]<=86400000
+    return dict(value)
+
 def storage_large_queue(value):
     """Export only the fixed synthetic fixture and its bounded numeric facts."""
     assert type(value) is dict and set(value)=={'protected_roots','checkpoint_bytes','unlinked','elapsed_ms','max_loop_delay_ms','lock_wait_ms','python_peak_bytes'}
@@ -109,6 +118,9 @@ def export(source,destination,commit):
             if 'storage_combined_measurement' in row:
                 assert 'storage_combined_measurement' not in result
                 result['storage_combined_measurement']=storage_combined(row['storage_combined_measurement'])
+            if 'storage_broad_marker_hold' in row:
+                assert 'storage_broad_marker_hold' not in result
+                result['storage_broad_marker_hold']=storage_broad_marker_hold(row['storage_broad_marker_hold'])
             if 'storage_large_queue_measurement' in row:
                 assert 'storage_large_queue_measurement' not in result
                 result['storage_large_queue_measurement']=storage_large_queue(row['storage_large_queue_measurement'])

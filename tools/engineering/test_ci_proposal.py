@@ -247,6 +247,27 @@ def test_combined_retirement_receipt_is_fixed_and_private(tmp_path):
     properties.clear();ET.ElementTree(suite).write(xml,encoding='utf-8')
     with pytest.raises(AssertionError):coordinator.storage_combined_facts(xml)
 
+def test_broad_marker_hold_receipt_is_fixed_and_private(tmp_path):
+    import xml.etree.ElementTree as ET
+    row=dict(passes=2,event_files=32,body_files=32,unlinked=0,elapsed_ms=15.0,max_loop_delay_ms=1.0)
+    suite=ET.Element('testsuite');case=ET.SubElement(suite,'testcase',name='test_native_broad_marker_holds_legacy_through_restart')
+    properties=ET.SubElement(case,'properties')
+    ET.SubElement(properties,'property',name='fpa_broad_marker_hold_v1',value=json.dumps(row))
+    xml=tmp_path/'native.xml';ET.ElementTree(suite).write(xml,encoding='utf-8')
+    coordinator=module('run_linux');assert coordinator.storage_broad_marker_hold_facts(xml)==row
+    source=tmp_path/'raw-held';source.mkdir()
+    report={'status':'PASS','role':'atlas','python':'3.14.10','kernel':'synthetic','machine':'synthetic',
+            'network':'loopback','limitations':[], 'facts':[{'storage_broad_marker_hold':row,'private':'SECRET'}]}
+    (source/'native-review.json').write_text(json.dumps(report))
+    exporter=module('export_evidence');exported=exporter.export(source,tmp_path/'safe-held','a'*40)
+    assert exported['storage_broad_marker_hold']==row
+    assert 'SECRET' not in (tmp_path/'safe-held'/'review.json').read_text()
+    for bad in (dict(row,private='SECRET'),dict(row,unlinked=1),dict(row,event_files=31),dict(row,elapsed_ms=float('nan'))):
+        with pytest.raises(AssertionError):exporter.storage_broad_marker_hold(bad)
+    properties.clear();ET.ElementTree(suite).write(xml,encoding='utf-8')
+    with pytest.raises(AssertionError):coordinator.storage_broad_marker_hold_facts(xml)
+
+
 def test_untraced_large_queue_receipt_is_fixed_and_private(tmp_path):
     import xml.etree.ElementTree as ET
     row=dict(protected_roots=245000,checkpoint_bytes=32830468,unlinked=32,elapsed_ms=100.0,

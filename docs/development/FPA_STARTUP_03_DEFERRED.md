@@ -2,6 +2,29 @@
 
 ## Dev6 safeguard continuation — impact before implementation
 
+**Reused Help capture evidence:** The existing verified `70c789b` Help
+manifest contains 50 current entries with desktop, tablet and phone captures;
+all 50 contain the Further assistance wording. Its 51st entry is the removed
+Dev5 `settings.favourites` label; Dev6 has `settings.favourite-stations`.
+This text/capture count does not verify every link target, native schema variant,
+readability, setting-specific completeness, or the later changed source.
+Those remain open until the corresponding source-bound checks and audit.
+
+**Continuation checkpoint:** Receipt-before-accounting is now covered for explicit
+QLD/VIC/NT and WA enablement, including a failed review save; 26 setup tests
+passed. The native UI journey was changed for paused setup but has not run in
+Core. The native broad-marker fixture and portable collector now report a
+restart hold instead of obsolete legacy-deletion timings; their offline receipt
+validation tests passed 59, but native Linux execution is still required. The
+new storage status wording passed isolated Chromium and WebKit checks.
+Native date/time is unresolved: the HA frontend stores per-user preferences,
+but local device zone and system hour format are client-only; backend-formatted
+flow text cannot infer them. Shared notifications also have no single viewer.
+Complete a supported presentation design and real Core tests rather than claim
+instance-zone English formatting meets the user preference requirement. Help
+completeness and each provider use/retention path remain unverified. Previous
+ZIP and UI Review are preserved and are not approved for installation.
+
 **In-progress evidence:** the old broad-marker deletion and automatic first
 activation were reproduced in offline fixtures. The current development source
 holds all automatic maintenance for a store with a broad legacy marker; it
@@ -14,12 +37,8 @@ New setup completion leaves new connections off, and five local credential-save
 paths passed synthetic blocked-socket tests. Revised onboarding plus pause tests
 passed 53; storage statistics and advanced controls passed 89. These are focused
 local tests, not proof of the full no-request setup or explicit accounting review.
-Important outstanding: reconcile the previous receipt-before-accounting test
-coverage with explicit later enablement; native/browser setup tests still expect
-automatic initial activation; native legacy performance evidence collector
-expects deletion under the old broad marker and must be redesigned to report
-the new held outcome without weakening privacy or synthetic coverage. Native
-per-user time semantics, Help and compliance remain open. No candidate build,
+Native/browser setup and revised native evidence collection require real Core/Linux
+verification. Native per-user time semantics, Help and compliance remain open. No candidate build,
 live HAOS change, provider request, migration or deletion was performed.
 
 Owner requires the existing broad-marker retirement to be held, fresh provider

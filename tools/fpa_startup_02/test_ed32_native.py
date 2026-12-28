@@ -245,95 +245,61 @@ def test_native_batch_comparison_uses_real_private_locks_and_fsync(monkeypatch,r
         finally:store.close()
 
 
-def test_native_legacy_event_batch_comparison(monkeypatch,record_property):
-    """Measure whole synthetic passes, including private locks and fsync."""
-    import json,statistics,time
+def test_native_broad_marker_holds_legacy_through_restart(record_property):
+    """A previously authorised broad marker cannot delete during scheduled maintenance."""
+    import json,time
     from homeassistant.core import HomeAssistant
     from custom_components.fuel_prices_atlas.routine_runtime import Host,lock_wait
     from custom_components.fuel_prices_atlas.fuelcheck_storage import PrivateDirectory
-    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-ed32-events-',dir=parent) as temporary:
-        store=routine_storage.Store(Path(temporary)/'NSW','NSW','fixture-account','fixture-connection',1000,create=True)
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-ed32-held-',dir=parent) as temporary:
+        path=Path(temporary)/'NSW'
+        store=routine_storage.Store(path,'NSW','fixture-account','fixture-connection',1000,create=True)
         try:
             store.activate_checkpoint();store.authorise_retirement()
-            day='2026-12-12';count=3*sum((8,16,32,64))
+            day='2026-12-12';roots=[f'{i:064x}' for i in range(1,33)]
             directory=PrivateDirectory(store.path/day,create=True)
             try:
-                for index in range(1,count+1):directory.write_once('e-%09d.json'%index,b'{}')
+                for index in range(1,33):directory.write_once('e-%09d.json'%index,b'{}')
             finally:directory.close()
+            for root in roots:store.io.write_once('body-'+root+'.bin',b'synthetic')
             handle=store._open_journal()
             try:
                 anchor,projection,tail,_,head=handle.load()
                 state=store._state(tail,base=store._restore_projection(anchor,projection))
-                state['legacy_retirement']={day:[1,count]}
+                state['legacy_retirement']={day:[1,32]}
+                state['retirement']={'queue':roots,'protected':[],'identity':[]}
                 handle.checkpoint(anchor,store._checkpoint_projection(state),previous=head)
             finally:handle.close()
-            async def compare():
+            async def verify():
+                nonlocal store
                 hass=HomeAssistant(temporary);host=Host(hass);entry=object()
-                host.stores['NSW']=store;host.owner=entry;host.running=True;host.clock=lambda:NOW
-                measurements=[];removed=0
+                host.owner=entry;host.running=True;host.clock=lambda:NOW
+                started=time.perf_counter();lags=[]
                 try:
-                    for batch in (8,16,32,64):
-                        monkeypatch.setattr(routine_storage,'LEGACY_EVENT_BATCH_LIMIT',batch)
-                        durations=[];lags=[]
-                        for _ in range(3):
-                            host._maintenance_last={};started=time.perf_counter()
-                            async def run_pass():
-                                async with lock_wait(hass,'routine_async_lock',host.lock):
-                                    await host.drained_io(host.maintain_storage,entry)
-                            task=asyncio.create_task(run_pass())
-                            while not task.done():
-                                probe=time.perf_counter();await asyncio.sleep(.01)
-                                lags.append(max(0,(time.perf_counter()-probe-.01)*1000))
-                            await task;durations.append((time.perf_counter()-started)*1000)
-                        removed+=3*batch
-                        assert all(not (store.path/day/('e-%09d.json'%i)).exists() for i in range(1,removed+1))
-                        measurements.append(dict(batch=batch,passes=3,unlinked=3*batch,
-                            median_ms=statistics.median(durations),max_ms=max(durations),max_loop_delay_ms=max(lags,default=0)))
-                    assert (await host.drained_io(store.state))['legacy_retirement']=={}
-                    # Exercise both retirement classes together: they share one
-                    # pass, checkpoint and HA lock, not independent budgets.
-                    roots=[f'{i:064x}' for i in range(1,33)]
-                    def prepare_combined():
-                        directory=PrivateDirectory(store.path/day)
-                        try:
-                            for i in range(count+1,count+33):directory.write_once('e-%09d.json'%i,b'{}')
-                        finally:directory.close()
-                        for root in roots:store.io.write_once('body-'+root+'.bin',b'x'*1024)
-                        handle=store._open_journal()
-                        try:
-                            anchor,projection,tail,_,head=handle.load()
-                            state=store._state(tail,base=store._restore_projection(anchor,projection))
-                            state['legacy_retirement']={day:[count+1,count+32]}
-                            state['retirement']={'queue':roots,'protected':[],'identity':[]}
-                            handle.checkpoint(anchor,store._checkpoint_projection(state),previous=head)
-                        finally:handle.close()
-                    await host.drained_io(prepare_combined)
-                    monkeypatch.setattr(routine_storage,'LEGACY_EVENT_BATCH_LIMIT',32)
-                    host._maintenance_last={};acquired=asyncio.Event()
-                    async def combined_pass():
-                        async with lock_wait(hass,'routine_async_lock',host.lock):
-                            acquired.set();await host.drained_io(host.maintain_storage,entry)
-                    async def competing():
-                        started=time.perf_counter()
-                        async with lock_wait(hass,'routine_async_lock',host.lock):
-                            return (time.perf_counter()-started)*1000
-                    started=time.perf_counter();task=asyncio.create_task(combined_pass());lags=[]
-                    await acquired.wait();competitor=asyncio.create_task(competing())
-                    while not task.done():
-                        probe=time.perf_counter();await asyncio.sleep(.01)
-                        lags.append(max(0,(time.perf_counter()-probe-.01)*1000))
-                    await task;elapsed=(time.perf_counter()-started)*1000;lock_ms=await competitor
-                    assert all(not (store.path/('body-'+root+'.bin')).exists() for root in roots)
-                    assert all(not (store.path/day/('e-%09d.json'%i)).exists() for i in range(count+1,count+33))
-                    state=await host.drained_io(store.state)
-                    assert state['legacy_retirement']=={} and state['retirement']['queue']==[]
-                    combined=dict(body_files=32,event_files=32,elapsed_ms=elapsed,
-                                  max_loop_delay_ms=max(lags,default=0),lock_wait_ms=lock_ms)
-                    return measurements,combined
+                    for attempt in range(2):
+                        if attempt:
+                            store.close()
+                            store=routine_storage.Store(path,'NSW','fixture-account','fixture-connection',1000)
+                        host.stores['NSW']=store;host._maintenance_last={}
+                        async def run_pass():
+                            async with lock_wait(hass,'routine_async_lock',host.lock):
+                                await host.drained_io(host.maintain_storage,entry)
+                        task=asyncio.create_task(run_pass())
+                        while not task.done():
+                            probe=time.perf_counter();await asyncio.sleep(.01)
+                            lags.append(max(0,(time.perf_counter()-probe-.01)*1000))
+                        await task
+                        assert all((store.path/('body-'+root+'.bin')).exists() for root in roots)
+                        assert all((store.path/day/('e-%09d.json'%i)).exists() for i in range(1,33))
+                        state=await host.drained_io(store.state)
+                        assert state['legacy_retirement']=={day:[1,32]} and state['retirement']['queue']==roots
+                        preview=await host.drained_io(store.checkpoint_activation_preview)
+                        assert preview['legacy_retirement_marker'] and not preview['routine_housekeeping_authorised']
+                    return dict(passes=2,event_files=32,body_files=32,unlinked=0,
+                                elapsed_ms=(time.perf_counter()-started)*1000,max_loop_delay_ms=max(lags,default=0))
                 finally:await hass.async_stop(force=True)
-            measurements,combined=asyncio.run(compare())
-            record_property('fpa_legacy_event_batch_v1',json.dumps(measurements,allow_nan=False,separators=(',',':')))
-            record_property('fpa_storage_combined_v1',json.dumps(combined,allow_nan=False,separators=(',',':')))
+            result=asyncio.run(verify())
+            record_property('fpa_broad_marker_hold_v1',json.dumps(result,allow_nan=False,separators=(',',':')))
         finally:store.close()
 
 
