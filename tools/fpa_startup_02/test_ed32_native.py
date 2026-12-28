@@ -100,6 +100,14 @@ def test_host_fresh_provider_prepare_and_restart_before_dispatch(provider):
             assert store.state()['legacy_body_roots']==[]
         finally:
             await hass.async_add_executor_job(store.close)
+        host.stores.pop(provider)
+        marker=store._journal_path()/BODY_RETIREMENT
+        marker.unlink()
+        try:
+            with pytest.raises(ValueError,match='routine_fresh_completed_authority_missing'):
+                await hass.async_add_executor_job(lambda:host.prepare(provider,defaults(provider)))
+            assert not marker.exists()
+        finally:
             await hass.async_stop(force=True)
     with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-fresh-host-',dir=parent) as temporary:
         asyncio.run(scenario(temporary))

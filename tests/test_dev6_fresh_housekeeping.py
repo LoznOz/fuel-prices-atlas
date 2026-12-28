@@ -127,6 +127,22 @@ def test_completed_fresh_store_is_not_recreated_if_original_disappears(tmp_path,
     assert not path.exists() and path.with_name('held-original').exists()
 
 
+def test_completed_store_missing_body_authority_is_held_before_first_request(tmp_path,monkeypatch):
+    monkeypatch.setattr(routine_runtime,'Store',isolated.storage.Store)
+    monkeypatch.setattr(fuelcheck_storage,'PrivateDirectory',isolated.Disk)
+    (tmp_path/'.storage').mkdir()
+    hass=SimpleNamespace(data={},config=SimpleNamespace(path=lambda *parts:str(tmp_path.joinpath(*parts))))
+    host=routine_runtime.Host(hass)
+    host.entry=lambda p:SimpleNamespace(data={'account_id':'account','connection_id':'connection'})
+    host.seed=lambda p:((),None);host.controls=lambda p:None
+    store=host.prepare('NT',defaults('NT'),first=True)
+    marker=store._journal_path()/isolated.journal.BODY_RETIREMENT
+    store.close();host.stores.pop('NT');marker.unlink()
+    with pytest.raises(ValueError,match='routine_fresh_completed_authority_missing'):
+        host.prepare('NT',defaults('NT'))
+    assert not marker.exists()
+
+
 def test_pending_parent_intent_never_adopts_an_existing_origin(tmp_path,monkeypatch):
     monkeypatch.setattr(routine_runtime,'Store',isolated.storage.Store)
     monkeypatch.setattr(fuelcheck_storage,'PrivateDirectory',isolated.Disk)

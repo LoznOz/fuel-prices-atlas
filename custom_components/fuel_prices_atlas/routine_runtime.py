@@ -319,6 +319,7 @@ class Host:
         try:
             entry=self.entry(p);root=Path(self.hass.config.path('.storage','fuel_prices_au_routine_v1'))
             from .fuelcheck_storage import PrivateDirectory,encode,decode,digest,StorageError
+            from .routine_journal import ACTIVE,BODY_RETIREMENT,FENCE
             parent=PrivateDirectory(root,create=first and not root.exists());parent.close()
             operation='routine_read_original_accounting'
             path=root/p;seed,value=self.seed(p)
@@ -363,6 +364,9 @@ class Host:
                             raise StorageError('routine_fresh_parent_ready_invalid')
                         if completed and (not path.exists() or not path.with_name(p+'-journal-v2').exists()):
                             raise StorageError('routine_fresh_completed_store_missing')
+                        if completed and not all(present(item) for item in
+                            (path/FENCE,path.with_name(p+'-journal-v2')/ACTIVE,path.with_name(p+'-journal-v2')/BODY_RETIREMENT)):
+                            raise StorageError('routine_fresh_completed_authority_missing')
                         if not completed and not fresh:
                             raise StorageError('routine_fresh_parent_state_changed')
                     elif ready in names:

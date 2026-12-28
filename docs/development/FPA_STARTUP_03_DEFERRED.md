@@ -15,8 +15,12 @@ engineering obligation requiring source-bound evidence and focused tests.
 
 An additional WA accounting safeguard holds first preparation if an existing WA
 operational cache slot is present but its routine store is missing. It does not
-create an empty accounting origin in that case. The isolated WA/fresh regression
-passed 42 cases; the corresponding native filesystem case is selected for CI.
+create an empty accounting origin in that case. A completed fresh store whose
+fence, active checkpoint or body authority disappears is also held, including
+before its first request; it is not silently reauthorised. The isolated WA/fresh
+regression passed 43 cases; corresponding native filesystem cases are selected
+for CI. A source-bound full verification interrupted by this correction is retained
+as incomplete, not treated as a pass for the changed source.
 
 **Current continuation supersedes the earlier recovery checkpoint below.** A
 local candidate implementation now binds a parent initialization intent and
