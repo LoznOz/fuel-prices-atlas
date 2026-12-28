@@ -20,6 +20,12 @@ new storage status wording passed isolated Chromium and WebKit checks.
 Native date/time is unresolved: the HA frontend stores per-user preferences,
 but local device zone and system hour format are client-only; backend-formatted
 flow text cannot infer them. Shared notifications also have no single viewer.
+The installed Core native datetime selector was inspected: it renders separate
+locale-aware date/time inputs but treats its value as a wall clock, so it is not
+by itself an instant-to-user-zone formatter. The frontend preference is stored
+under the per-user `language` key, but browser local zone and system hour cycle
+are not supplied in native flow data. A safe implementation must account for
+these cases and the recipient-independent notification separately.
 Complete a supported presentation design and real Core tests rather than claim
 instance-zone English formatting meets the user preference requirement. Help
 completeness and each provider use/retention path remain unverified. Previous
