@@ -56,8 +56,8 @@
   "component_notices": {},
   "expected_collections": {
     "library": "facda61ba351f891c5879e5340b8f874e613e4ed5dae4c3731a14f163e467cf7",
-    "atlas": "c492883cbde36b5adc2ac04934a03281d9309d990dbed56d0485c135968814ed",
-    "native": "99825309eacae59917c24ed9308779d1725ac03c8883983d822dac0eced0ed75"
+    "atlas": "3fbaa616963ef5013aac49a4fca011cd2961b30a4ff0be7bf722d8e24547a65f",
+    "native": "9de59db1c397ef6254b8ac116f9d7411101defc18edf43de1a68487a399d0e1c"
   },
   "expected_fixture_profiles": {
     "library": [
