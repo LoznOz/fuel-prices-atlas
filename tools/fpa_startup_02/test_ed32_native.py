@@ -138,6 +138,27 @@ def test_native_fresh_parent_interruption_recovers_without_dispatch(provider,suf
         asyncio.run(scenario(temporary))
 
 
+def test_native_wa_cache_without_accounting_is_held():
+    from homeassistant.core import HomeAssistant
+    from custom_components.fuel_prices_atlas.routine_policy import defaults
+    from custom_components.fuel_prices_atlas.routine_runtime import Host
+    async def scenario(temporary):
+        root=Path(temporary);storage=root/'.storage';storage.mkdir(mode=0o700)
+        slot=storage/'fuel_prices_atlas.wa_cache_fixture-connection_0'
+        slot.write_bytes(b'synthetic-old-cache')
+        hass=HomeAssistant(temporary);host=Host(hass)
+        host.entry=lambda p:SimpleNamespace(data={'account_id':'fixture-account','connection_id':'fixture-connection'})
+        host.seed=lambda p:((),None);host.controls=lambda p:None
+        try:
+            with pytest.raises(ValueError,match='wa_original_routine_accounting_missing'):
+                await hass.async_add_executor_job(lambda:host.prepare('WA',defaults('WA'),first=True))
+            assert slot.read_bytes()==b'synthetic-old-cache'
+            assert not (storage/'fuel_prices_au_routine_v1'/'WA').exists()
+        finally:await hass.async_stop(force=True)
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-wa-hold-',dir=parent) as temporary:
+        asyncio.run(scenario(temporary))
+
+
 @contextmanager
 def private_fixture_parent():
     """Use the established ephemeral CI parent without changing host ACLs."""

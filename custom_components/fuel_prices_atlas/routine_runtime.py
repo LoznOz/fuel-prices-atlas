@@ -338,6 +338,8 @@ class Host:
                     raise StorageError('routine_fresh_connection_invalid')
                 wa_slots=any(present(Path(self.hass.config.path('.storage',
                     f'fuel_prices_atlas.wa_cache_{connection}_{slot}'))) for slot in (0,1))
+                if wa_slots and not path.exists():
+                    raise StorageError('wa_original_routine_accounting_missing')
             operation='routine_open_store'
             def initial_load(candidate,state):
                 nonlocal operation

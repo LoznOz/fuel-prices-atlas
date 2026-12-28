@@ -59,11 +59,11 @@ def test_wa_existing_operational_slot_is_not_classified_as_fresh(tmp_path,monkey
     host=routine_runtime.Host(hass)
     host.entry=lambda p:SimpleNamespace(data={'account_id':'account','connection_id':'connection'})
     host.seed=lambda p:((),None);host.controls=lambda p:None
-    store=host.prepare('WA',defaults('WA'),first=True)
-    assert not (store.path/isolated.storage.FRESH_INTENT).exists()
-    assert not store._journal_path().exists()
+    with pytest.raises(ValueError,match='wa_original_routine_accounting_missing'):
+        host.prepare('WA',defaults('WA'),first=True)
+    assert not (private/'fuel_prices_au_routine_v1'/'WA').exists()
+    assert not (private/'fuel_prices_au_routine_v1'/'WA-journal-v2').exists()
     assert (private/'fuel_prices_atlas.wa_cache_connection_0').read_bytes()==b'old cache'
-    store.close()
 
 
 def test_wa_invalid_connection_does_not_probe_outside_storage(tmp_path,monkeypatch):

@@ -13,6 +13,11 @@ broader low-storage outcome. This does not justify legacy deletion or a new
 general-purpose cleanup framework. A narrow VIC fresh-data rule remains an
 engineering obligation requiring source-bound evidence and focused tests.
 
+An additional WA accounting safeguard holds first preparation if an existing WA
+operational cache slot is present but its routine store is missing. It does not
+create an empty accounting origin in that case. The isolated WA/fresh regression
+passed 42 cases; the corresponding native filesystem case is selected for CI.
+
 **Current continuation supersedes the earlier recovery checkpoint below.** A
 local candidate implementation now binds a parent initialization intent and
 completion record to each genuinely new provider store, then creates and verifies
