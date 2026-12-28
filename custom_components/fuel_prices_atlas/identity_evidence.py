@@ -21,6 +21,7 @@ def retained(cache, identities):
         if store is not None:
             state=routine.cached_states.get(provider) or store.state()
             evidence.extend((store,event.get('cache') or {}) for event in reversed(state['events']))
+            evidence.append((store,{'documents':list(reversed(state.get('identity_documents',())))}))
         finite=getattr(cache.host,'stores',{}).get(provider)
         if finite is not None:
             with finite.io.locked():
@@ -31,6 +32,9 @@ def retained(cache, identities):
             docs=meta.get('documents',())
             if not docs:continue
             for e in docs:
+                if provider=='QLD' and (e.get('operation')!='stations' or not any(
+                        i[1]=='qld_fpps.sites.v1.'+str(e.get('body_sha256')) for i in wanted.values())):
+                    continue
                 signature=(e.get('body_sha256'),e.get('operation'))
                 if signature in seen:continue
                 seen.add(signature)

@@ -35,6 +35,61 @@ def source_information(notices):
     }
 
 
+def operational_status(host, state):
+    """Read loaded WA facts for presentation; never plan, reconcile or acquire.
+
+    A recorded retry deadline is only a lower bound for one selector. It is not
+    the next daily publication/download time, so no next update is invented.
+    """
+    engine = host.wa_engine
+    active = bool(host.running and engine is not None and not engine.closed
+                  and engine.client is not None and engine.lock.locked())
+    raw = engine.status if engine is not None else None
+    configured = host.options('WA')['enabled']
+    cache = state.get('cache') is not None
+    fetch = 'acquired' if cache else 'not_fetched'
+    reason, action, review = 'scheduled', 'wait', False
+    explanation = 'FuelWatch daily selections are saved; FPA checks for the next eligible selection.' if cache else 'FPA is waiting for an eligible daily selection.'
+    if host.errors.get('WA'):
+        fetch, reason, action, review = 'unavailable', 'integrity_review_required', 'hold', True
+        explanation = 'FuelWatch storage or configuration needs review before another update.'
+    elif state.get('pending') and not active:
+        fetch, reason, action, review = 'acquisition_failed', 'uncertain_request', 'hold', True
+        explanation = 'A FuelWatch request stopped without a confirmed outcome. Its charge is retained.'
+    elif state.get('hold') or raw in ('storage_review', 'storage_or_admission_review', 'admission_or_transport_review', 'conflicting_selection'):
+        fetch, reason, action, review = 'acquisition_failed', 'integrity_review_required', 'hold', True
+        explanation = 'FuelWatch acquisition or saved evidence needs review before another update.'
+    elif active:
+        fetch, reason = 'updating', 'acquisition_in_progress'
+        explanation = 'A FuelWatch update is in progress.'
+    elif not configured or raw in ('off', 'acquisition_disabled'):
+        fetch, reason, action = 'acquisition_disabled', 'operator_disabled', 'none'
+        explanation = 'FuelWatch automatic updates are not active.'
+    elif raw == 'clock_review':
+        fetch, reason, action, review = 'acquisition_failed', 'clock_untrusted', 'hold', True
+        explanation = 'Recorded FuelWatch request times conflict with the clock.'
+    elif raw == 'local_allowance_exhausted':
+        reason, action, review = 'budget_constrained', 'hold', True
+        explanation = 'The local FuelWatch request allowance cannot cover another update.'
+    elif raw == 'uncertain_dispatch':
+        fetch, reason, action, review = 'acquisition_failed', 'uncertain_request', 'hold', True
+        explanation = 'A FuelWatch request stopped without a confirmed outcome. Its charge is retained.'
+    elif raw in ('retryable_http', 'empty_selection'):
+        fetch = 'acquisition_failed'
+        explanation = 'The latest FuelWatch selection did not supply usable prices. FPA will recheck within the existing restrictions.'
+    elif raw in (None, 'enabled', 'due'):
+        reason = 'not_started'
+        explanation = 'FPA is checking the FuelWatch daily update schedule.'
+    elif raw not in ('success', 'awaiting_publication_or_cache_eligible', 'polling_spacing', 'server_cooldown'):
+        fetch, reason, action, review = 'unavailable', 'integrity_review_required', 'hold', True
+        explanation = 'FuelWatch reported an unrecognised acquisition state; review diagnostics.'
+    return {'fetch_status': fetch, 'state': reason, 'action': action,
+            'acquisition_in_progress': active, 'operator_intervention_required': review,
+            'next_permitted_attempt': None, 'next_evaluation_at': None,
+            'next_operation': None, 'mode': 'normal', 'message': explanation,
+            'schedule_explanation': 'The next download time depends on daily publication, cached selections and request restrictions; no exact time is established.'}
+
+
 def _bound_receipt(value, entry):
     if type(value) is not dict or set(value) != {
         'revision', 'account_id', 'connection_id', 'owner_id', 'confirmed_at',
@@ -87,6 +142,31 @@ async def attach_entry(hass, entry):
             reviews.pop(entry.entry_id)
 
     entry.async_on_unload(unload)
+
+
+async def confirm_initial_use(hass, entry, owner_id):
+    """Persist the same bound receipt as the ordinary FuelWatch review."""
+    from .provider_options import LOCK
+
+    async with hass.data.setdefault(LOCK, asyncio.Lock()):
+        reviews = hass.data.get(REVIEW_KEY, {})
+        state = reviews.get(entry.entry_id)
+        if (len(reviews) != 1 or state is None or state['status'] != 'confirmation_required'
+                or entry.data.get('service') != SERVICE):
+            raise ValueError('fuelwatch_connection_changed')
+        owner = await hass.auth.async_get_owner()
+        if owner is None or not owner.is_active or owner.id != owner_id:
+            raise ValueError('provider_owner_changed')
+        await write_receipt(hass, entry, {
+            'revision': REVIEW_REVISION, 'account_id': entry.data['account_id'],
+            'connection_id': entry.data['connection_id'], 'owner_id': owner_id,
+            'confirmed_at': datetime.now(UTC).isoformat(),
+        })
+        owner = await hass.auth.async_get_owner()
+        if (reviews.get(entry.entry_id) is not state or owner is None
+                or not owner.is_active or owner.id != owner_id):
+            raise ValueError('fuelwatch_connection_changed')
+        state['status'] = 'personal_use_confirmed'
 
 
 async def confirmation_step(flow, user_input=None):
@@ -179,13 +259,19 @@ async def attach(hass,installation):
 
 async def options_step(flow,user_input=None):
     import voluptuous as vol
-    from .routine_policy import KEY,OPTION,POLICIES,parse
+    from .routine_policy import KEY,OPTION,POLICIES,parse,defaults
+    from .routine_options import native_input, advanced_fields, advanced_defaults, accounting_summary, reset_draft, validation_error
     entry=flow.config_entry
     current=parse('WA',entry.options.get(OPTION))
     current['enabled']=current['enabled'] and entry.options.get(WA_ENABLE_OPTION) is True
     errors={}
     if user_input is not None:
         try:
+            reset=reset_draft('WA',current,user_input)
+            if reset is not None:
+                flow._routine_review_draft=reset
+                return await options_step(flow)
+            user_input = native_input('WA', user_input, getattr(flow, '_routine_review_draft', None) or current)
             if type(user_input) is not dict or set(user_input)-{'enabled','price_minutes','rolling_limit','resume_after_review'}:
                 raise ValueError('invalid_routine_options')
             resume=user_input.get('resume_after_review',False)
@@ -208,13 +294,12 @@ async def options_step(flow,user_input=None):
                     await host.apply_provider_options('WA',value,first=not existing,resume=resume,
                         await_update=settings!=dict(entry.options))
                 return flow.async_create_entry(title='',data=settings)
-        except (ValueError,TypeError,OSError):errors['base']='routine_configuration_rejected'
-    explanation=('FuelWatch normally needs seven daily requests with the supported product mappings. '
-        'A cold cache can require a current-day bootstrap. The rolling allowance is local. '
-        'Saving with updates off schedules no requests.')
+        except (ValueError,TypeError,OSError):errors['base']=validation_error('WA',user_input) or 'routine_configuration_rejected'
     current = getattr(flow, '_routine_review_draft', current)
+    explanation=accounting_summary('WA',current)+' Saving with updates off schedules no requests.'
     return flow.async_show_form(step_id='wa_dormant',errors=errors,
-        description_placeholders={'permission_gap':PERMISSION_GAP,'estimate':explanation},
+        description_placeholders={'permission_gap':PERMISSION_GAP,'estimate':explanation,
+            'default_rolling_limit':str(defaults('WA')['rolling_limit'])},
         data_schema=vol.Schema({vol.Required('enabled',default=current['enabled']):bool,
-            vol.Required('resume_after_review',default=current.get('resume_after_review', False)):bool,
-            vol.Required('rolling_limit',default=current['rolling_limit']):vol.All(int,vol.Range(min=1,max=POLICIES['WA']['maximum_ceiling']))}))
+            vol.Optional('advanced', default=advanced_defaults('WA',current)): advanced_fields('WA', current),
+            vol.Optional('restore_defaults',default=False):bool}))

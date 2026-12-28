@@ -18,13 +18,13 @@ STAGES=('preflight','acquisition','response_document','clock_validation','cache_
 EXCEPTIONS=('ValueError','TypeError','KeyError','JSONDecodeError','UnicodeDecodeError',
  'RecursionError','TimeoutError','StorageError','BudgetHold','NSWFuelApiClientError',
  'NSWFuelApiClientDataError','NSWFuelApiClientAuthError','NSWFuelApiClientConnectionError',
- 'NSWFuelApiClientRateLimitError','OtherException')
+ 'NSWFuelApiClientRateLimitError','NSWFuelApiClientLocalProcessingError','OtherException')
 CODES=('success','partial_jurisdiction_retained','jurisdiction_data_rejected',
  'unsupported_combined_shape','unsupported_reference_shape','invalid_reference_catalogue',
  'invalid_reference_fuels','unattributable_combined_row','source_integrity_mismatch',
  'routine_clock_conflict','routine_stopped_before_publication','response_json_invalid',
  'response_document_invalid','authentication_rejected','transport_or_http_failure',
- 'cache_load_failed','unexpected_processing_error','diagnostic_unavailable')
+ 'cache_load_failed','local_processing_timeout','unexpected_processing_error','diagnostic_unavailable')
 
 
 def kind(value):
@@ -113,6 +113,7 @@ def failure(operation,stage,error,shape=None):
     elif name in ('JSONDecodeError','UnicodeDecodeError','RecursionError'):code='response_json_invalid'
     elif name=='NSWFuelApiClientDataError':code='response_document_invalid'
     elif name=='NSWFuelApiClientAuthError':code='authentication_rejected'
+    elif name=='NSWFuelApiClientLocalProcessingError':code='local_processing_timeout'
     elif name in ('NSWFuelApiClientConnectionError','NSWFuelApiClientRateLimitError','TimeoutError'):code='transport_or_http_failure'
     elif stage=='cache_load':code='cache_load_failed'
     elif stage=='response_document':code='response_document_invalid'

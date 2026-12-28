@@ -72,10 +72,12 @@ class Attempt:
         self.engine = engine
         self.request_id = None
         self.status = None
+        self.handed_off = False
         self.server_not_before = None
 
     async def handoff(self, at):
         await self.engine.io(self.engine.store.handoff, self.request_id, at)
+        self.handed_off = True
 
     def active(self):
         return self.engine.active()
@@ -115,6 +117,8 @@ class Engine:
         self.journal_state = None
         self.client = None
         self.closed = False
+        self.preflight_review_required = False
+        self.preflight_review_guard = None
         self.lock = asyncio.Lock()
         self.status = 'off'
 
@@ -132,6 +136,14 @@ class Engine:
     async def tick(self):
         if self.closed or self.lock.locked():
             return
+        if self.preflight_review_required:
+            from . import provider_compliance as compliance
+            try:compliance.require_legacy_transport_guard('WA',self.preflight_review_guard)
+            except compliance.ComplianceError:
+                self.status='admission_or_transport_review'
+                return
+            self.preflight_review_required=False
+            self.preflight_review_guard=None
         async with self.lock:
             self.status = self.authorization()
             try:
@@ -178,7 +190,7 @@ class Engine:
                 candidate = await self.io(snapshots.build, 'WA', proposed)
                 fresh = any(row.envelope == document.envelope for row in candidate.rows)
                 if fresh:
-                    value = await self.cache.stage(state['cache'], proposed) if self.cache is not None else proposed
+                    value = await self.cache.stage(state['cache'], proposed,guard=self.active) if self.cache is not None else proposed
                     if await self.finish(attempt, operation, 'success', value=value) and self.active():
                         self.snapshot = candidate
                 else:
@@ -190,12 +202,28 @@ class Engine:
             except asyncio.CancelledError:
                 self.stop()
                 raise
-            except AcquisitionError:
+            except AcquisitionError as error:
+                if self.active() and attempt.request_id is None and error.code=='not_authorized':
+                    from . import provider_compliance as compliance
+                    try:compliance.require_legacy_transport_guard('WA',getattr(client,'_legacy_compliance_guard',None))
+                    except compliance.ComplianceError:
+                        self.preflight_review_required=True
+                        self.preflight_review_guard=getattr(client,'_legacy_compliance_guard',None)
+                        self.status='admission_or_transport_review'
                 if self.active() and attempt.request_id is not None:
+                    from .failure_evidence import describe
+                    processing=describe('WA',operation,'acquisition',error)
+                    processing['request_id']=attempt.request_id
+                    if processing['http_status'] is None:processing['http_status']=attempt.status
+                    processing['last_verified_stage']=('headers_received' if attempt.status is not None else
+                        'handoff' if attempt.handed_off else 'reservation')
+                    import logging
+                    try:logging.getLogger(__name__).warning('FPA acquisition failure: %s',processing)
+                    except Exception:pass
                     if attempt.status in RETRYABLE_HTTP:
-                        await self.finish(attempt, operation, 'retryable_http')
+                        await self.finish(attempt, operation, 'retryable_http',processing_diagnostic=processing)
                     else:
-                        await self.finish(attempt, operation, 'admission_or_transport_review', hold='wa_acquisition_review')
+                        await self.finish(attempt, operation, 'admission_or_transport_review', hold='wa_acquisition_review',processing_diagnostic=processing)
             except (ValueError, OSError):
                 self.status = 'storage_or_admission_review'
             finally:

@@ -118,6 +118,8 @@ async def app(monkeypatch, synthetic_ha_config):
     fixture = Path(__file__).resolve().parents[1] / 'fpa_vic_station_drift' / 'disk_fixture.py'
     directory = run_path(str(fixture))['DiskDirectory']
     monkeypatch.setattr(routine_storage, 'PrivateDirectory', directory)
+    from custom_components.fuel_prices_atlas import routine_journal
+    monkeypatch.setattr(routine_journal,'Directory',directory)
     import custom_components.fuel_prices_atlas.fuelcheck_storage as storage
     monkeypatch.setattr(storage, 'PrivateDirectory', directory)
     loop_thread = get_ident()
@@ -401,6 +403,11 @@ async def test_wrong_scope_held_and_last_good_retained(app):
     assert host.cached_states['NT']['hold'] == 'request_rejected'
     assert host.cached_states['NT']['cycles'][-1]['processing_diagnostic']['last_verified_stage'] == 'download_completed'
     assert host.cached_states['NT']['cycles'][-1]['processing_diagnostic']['reason_code'] == 'nt_outlet_scope_conflict'
+    activity,recovery=support.routine_facts(host,())
+    report=support.project({'NT':{}},versions={},activity=activity,recovery=recovery)
+    failure=report['background_updates_recovery']['NT']['last_processing_failure']
+    assert failure['reason_code']=='nt_outlet_scope_conflict'
+    assert 'returned outlet set differed' in failure['observed_condition']
     feed.advance(minutes=720)
     await step(feed, host)
     assert len(feed.calls) == 6
@@ -412,6 +419,9 @@ async def test_server_backoff_survives_restart_and_auth_rejection_holds(app):
     host = await factory(first=True)
     feed.override['token'] = (429, {'Retry-After': '1200'}, b'')
     await step(feed, host)
+    evidence=host.cached_states['NT']['cycles'][-1]['processing_diagnostic']['failure_evidence']
+    assert evidence['reason_code']=='rate_limited' and evidence['http_status']==429
+    assert evidence['operation']=='token' and evidence['request_id']==1
     assert host.consumer_states()['NT']['nt_batch_progress']['state'] == 'recovery_pending'
     assert host.consumer_states()['NT']['nt_batch_progress']['expected_price_batches'] is None
     await host.io(host.close)
@@ -427,6 +437,24 @@ async def test_server_backoff_survives_restart_and_auth_rejection_holds(app):
     state = repr(host.cached_states['NT'])
     assert 'private authentication body' not in state and feed.password not in state
     await host.io(host.close)
+
+
+async def test_empty_nt_response_records_specific_safe_cause(app):
+    feed,_,_,_,factory=app
+    host=await factory(first=True)
+    try:
+        feed.override['prices']=(200,{},b'')
+        await step(feed,host,3)
+        cycle=host.cached_states['NT']['cycles'][-1]
+        assert cycle['outcome']=='response_size_rejected'
+        assert cycle['processing_diagnostic']['reason_code']=='response_body_empty'
+        activity,recovery=support.routine_facts(host,())
+        report=support.project({'NT':{}},versions={},activity=activity,recovery=recovery)
+        failure=report['background_updates_recovery']['NT']['last_processing_failure']
+        assert failure['reason_code']=='response_body_empty'
+        assert report['background_updates_recovery']['NT']['last_verified_acquisition']['stage']=='headers_received'
+    finally:
+        await host.io(host.close)
 
 
 @pytest.mark.parametrize('cancel', [False, True])

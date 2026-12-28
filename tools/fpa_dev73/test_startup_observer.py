@@ -232,7 +232,7 @@ async def test_populated_WA_slot_restoration_is_read_only_and_reports_decode(ins
     from tools.fpa_dev63.test_fuelwatch_rss import document,rss,item
     hass,_=instance;cache=WA(hass,'authored-diagnostic-slot')
     source=document(rss(*(item(station='Authored '+str(i)) for i in range(250))))
-    pointer=await cache.stage(None,(source,))
+    pointer=await cache.stage(None,(source,),guard=lambda:True)
     with d.phase(hass,'component',root=True) as (obs,_):
         obs.slow=0
         restored=await cache.restore(pointer)

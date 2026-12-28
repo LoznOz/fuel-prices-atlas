@@ -50,6 +50,7 @@ WHY={
     'legacy_deadline_unattributed':'a saved deadline whose origin the older journal did not record',
     'retry_after':"the server's Retry-After instruction",
     'local_refresh_backoff':'the recorded local refresh backoff',
+    'manual_retry_cooldown':'the minimum interval between user-authorised attempts',
     'budget_reopening':'the recorded accounting window',
 }
 
@@ -161,6 +162,11 @@ class Facts:
     local_publication:LocalPublication|None=None
     expired_validation_through:datetime|None=None
     preserve_recovery_budget:bool=False
+    manual_authorized:bool=False
+    manual_not_before:datetime|None=None
+    manual_validation_reviewed:bool=False
+    manual_authentication_reviewed:bool=False
+    manual_processing_reviewed:bool=False
 
 @dataclass(frozen=True)
 class Constraint:
@@ -248,7 +254,7 @@ def evaluate(policy,facts,now):
     if not facts.enabled:return result('operator_disabled',message='Updates are off. No recovery request will be made.')
     if not policy.operational:return result('unsupported',message='This source has no active background connector. No recovery is scheduled.')
     if not facts.consent:return result('consent_required',message='Acquisition consent is missing or withdrawn.')
-    if facts.authentication_hold or last and last.outcome is Outcome.AUTH:
+    if facts.authentication_hold or last and last.outcome is Outcome.AUTH and not facts.manual_authentication_reviewed:
         return result('authentication_failure',message='Access requires review; automatic authentication retries are stopped.')
     if facts.pending:return result('uncertain_request',message='A prior reserved request is unresolved and remains charged. Review is required.')
     if not facts.clock_trusted or any(utc(a.at)>now for a in attempts):
@@ -267,10 +273,10 @@ def evaluate(policy,facts,now):
         operation=policy.price_operation
         state=health
     else:
-        if used>=policy.max_recovery_attempts:return result('retry_limit_reached',message='The finite recovery allowance for this missing-price episode is exhausted; no rollover or restart replenishes it.')
-        if last and last.outcome is Outcome.INTERNAL:return result('processing_review_required',message='An internal processing error needs correction; repeating provider requests is unlikely to help.')
+        if used>=policy.max_recovery_attempts and not facts.manual_authorized:return result('retry_limit_reached',message='The finite recovery allowance for this missing-price episode is exhausted; no rollover or restart replenishes it.')
+        if last and last.outcome is Outcome.INTERNAL and not facts.manual_processing_reviewed:return result('processing_review_required',message='An internal processing error needs correction; repeating provider requests is unlikely to help.')
         failed=[a for a in episode if a.outcome in (Outcome.VALIDATION,Outcome.PUBLICATION)]
-        if len(failed)>=2:
+        if len(failed)>=2 and not facts.manual_validation_reviewed:
             a,b=failed[-2:]
             if a.operation==b.operation and a.body_fingerprint and a.body_fingerprint==b.body_fingerprint and a.validation_code and a.validation_code==b.validation_code:
                 return result('repeated_validation_failure',message='The same retained response failed the same validation twice. Diagnose it before another download.')
@@ -308,6 +314,8 @@ def evaluate(policy,facts,now):
         ('consent_starts_at','operator_authorisation',facts.consent_starts_at),
         ('legacy_deadline_unattributed','saved_deadline_provenance_unresolved',facts.legacy_unattributed_not_before)):
         if value is not None:constraints.append(Constraint(code,authority,utc(value)))
+    if facts.manual_authorized and facts.manual_not_before is not None:
+        constraints.append(Constraint('manual_retry_cooldown','fpa_local_policy',utc(facts.manual_not_before)))
     for a in attempts:
         if a.server_not_before is not None:constraints.append(Constraint('retry_after','recorded_server_instruction',utc(a.server_not_before)))
     # Only a known FPA failed-refresh deadline is replaced by recovery, never a

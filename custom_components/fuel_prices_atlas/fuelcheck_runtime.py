@@ -63,7 +63,20 @@ class Host:
         from homeassistant.helpers.aiohttp_client import async_get_clientsession
         # The approved HA config-entry foundation alone owns credential storage.
         from .provider_transport import OneDispatchSession
-        factory=self.client_factory or (lambda values:NSWFuelApiClient(OneDispatchSession(async_get_clientsession(self.hass)),values['client_id'],values['client_secret']))
+        from .core_bridge import core_module
+        budget=core_module('network_budget')
+        def default_factory(values):
+            client=None
+            def current_authority():
+                session=self.scheduler.session
+                return (not self._closed and self.authorization and not self.requires_review
+                        and getattr(session,'enabled',False) is True
+                        and getattr(session,'client',None) is client)
+            client=NSWFuelApiClient(OneDispatchSession(
+                budget.Session(async_get_clientsession(self.hass)),provider='NSW',
+                legacy_compliance_guard=current_authority),values['client_id'],values['client_secret'])
+            return client
+        factory=self.client_factory or default_factory
         return factory(credentials)
     def restore_connection(self,entry):
         if entry.data['account_id']!=self.ledger.budget.account_reference:raise ValueError('account_scope_conflict')

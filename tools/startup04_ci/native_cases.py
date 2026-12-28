@@ -10,6 +10,22 @@ import uuid
 import pytest
 from custom_components.fuel_prices_atlas._private_posix import Directory,StorageError
 from custom_components.fuel_prices_atlas import routine_storage as routine
+from tools.fpa_startup_02.test_ed32_native import (
+    test_fresh_store_first_reservation_restart_compaction_and_stats,
+    test_host_fresh_provider_prepare_and_restart_before_dispatch,
+    test_native_fresh_parent_interruption_recovers_without_dispatch,
+    test_native_wa_cache_without_accounting_is_held,
+    test_native_v2_keeps_bounded_generations_and_restores_exact_accounting,
+    test_post_ready_maintenance_uses_native_ha_executor,
+    test_native_recurring_retirement_preserves_pre_cutover_body,
+    test_native_batch_comparison_uses_real_private_locks_and_fsync,
+    test_native_large_protected_queue_reports_whole_pass,
+    test_native_storage_statistics_use_pinned_directory_without_changing_it,
+    test_native_nt_retirement_preserves_current_pending_and_legacy,
+    test_native_broad_marker_holds_legacy_through_restart,
+    test_native_one_time_legacy_events_preserve_accounting_on_head_failure,
+)
+from tools.fpa_dev73.test_issues import instance, test_home_assistant_timer_delivers_explicit_reminder
 
 @pytest.fixture
 def case():
@@ -17,6 +33,74 @@ def case():
     home=Path(os.environ['HOME']).resolve();assert home.parent==Path('/var/lib') and home.name.startswith('fpa-startup04-')
     path=home/uuid.uuid4().hex;path.mkdir(mode=0o700)
     return path
+
+def test_native_storage_inventory_covers_known_roots_and_excludes_links(case,record_property):
+    import asyncio
+    import json
+    import time
+    import tracemalloc
+    from custom_components.fuel_prices_atlas.storage_inventory import Inventory
+    storage=case/'.storage';storage.mkdir()
+    routine=storage/'fuel_prices_au_routine_v1'/'QLD';routine.mkdir(parents=True)
+    journal=routine/'journal';journal.mkdir()
+    body=routine/('body-'+'a'*64+'.bin');body.write_bytes(b'synthetic-body')
+    (journal/'e-1.json').write_bytes(b'{}')
+    (storage/'fuel_prices_atlas.identity_fixture').write_bytes(b'identity')
+    (storage/'home-assistant_v2.db').write_bytes(b'recorder')
+    scan=Inventory(str(storage))
+    while not scan.step():pass
+    result=scan.result()
+    assert result['coverage']=='complete' and result['files']==3
+    assert result['logical_bytes']==len(b'synthetic-body{}identity')
+    assert isinstance(result['allocated_bytes'],int)
+    os.link(body,routine/'shared')
+    (routine/'outside').symlink_to(storage/'home-assistant_v2.db')
+    scan=Inventory(str(storage))
+    while not scan.step():pass
+    result=scan.result()
+    assert result['coverage']=='partial' and result['files']==2
+    assert set(result['issues'])=={'shared hard-linked files excluded','links or special files excluded'}
+    assert (storage/'home-assistant_v2.db').read_bytes()==b'recorder'
+    bulk=case/'bulk'/'.storage'/'fuel_prices_au_routine_v1'/'QLD'/'journal'
+    bulk.mkdir(parents=True)
+    for index in range(14000):
+        (bulk/('e-%09d.json'%index)).touch()
+    async def measure():
+        from homeassistant.core import HomeAssistant
+        from custom_components.fuel_prices_atlas.routine_runtime import Host
+        hass=HomeAssistant(str(case/'bulk'));host=Host(hass)
+        scan=Inventory(str(case/'bulk'/'.storage'));lags=[];slices=[];waits=[];running=True
+        async def heartbeat():
+            while running:
+                started=time.monotonic();await asyncio.sleep(.01)
+                lags.append(max(0,(time.monotonic()-started-.01)*1000))
+        async def contender():
+            while running:
+                started=time.monotonic();await host.drained_io(lambda:None)
+                waits.append((time.monotonic()-started)*1000)
+                await asyncio.sleep(.01)
+        probe=asyncio.create_task(heartbeat());competitor=asyncio.create_task(contender());started=time.monotonic()
+        try:
+            while True:
+                tick=time.monotonic();finished=await host.drained_io(scan.step)
+                slices.append((time.monotonic()-tick)*1000)
+                if finished:break
+                await asyncio.sleep(0)
+            elapsed=(time.monotonic()-started)*1000
+            result=scan.result()
+        finally:
+            running=False;await probe;await competitor
+            await host.drained_io(scan.close);await hass.async_stop(force=True)
+        assert result['coverage']=='complete' and result['files']==14000
+        return {'files':14000,'slices':len(slices),'elapsed_ms':elapsed,
+                'max_slice_ms':max(slices),'max_loop_delay_ms':max(lags,default=0),
+                'max_io_wait_ms':max(waits,default=0)}
+    tracemalloc.start()
+    try:
+        observation=asyncio.run(measure())
+        observation['python_peak_bytes']=tracemalloc.get_traced_memory()[1]
+    finally:tracemalloc.stop()
+    record_property('fpa_inventory_workload_v2',json.dumps(observation,allow_nan=False,separators=(',',':')))
 
 def test_native_owner_mode_and_roundtrip(case):
     with Directory(str(case)) as directory:
