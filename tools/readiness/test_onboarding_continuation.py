@@ -1,6 +1,7 @@
 """Source-bound native flow continuation never grants or dispatches acquisition."""
 from types import SimpleNamespace as NS
 from unittest.mock import AsyncMock
+import asyncio
 
 import pytest
 from homeassistant.config_entries import FlowType
@@ -11,6 +12,9 @@ from custom_components.fuel_prices_atlas.data import runtime
 from custom_components.fuel_prices_atlas.fuelcheck_connection import DEFINITION as FAMILY
 from custom_components.fuel_prices_atlas.provider_runtime import DEFINITIONS
 from custom_components.fuel_prices_atlas.nt_runtime import DEFINITION as NT
+
+async def executor(function, *args):
+    return await asyncio.to_thread(function, *args)
 
 
 @pytest.mark.asyncio
@@ -65,7 +69,7 @@ async def test_legacy_development_flow_does_not_start_unrequested_followup():
 async def test_continuation_preserves_coverage_without_repeating_country(monkeypatch, region):
     definition = next(d for d in (FAMILY, *DEFINITIONS, NT) if region in d.regions)
     entry = NS(entry_id='provider', data={'kind': 'provider', 'service': definition.service})
-    hass = NS(data={}, config_entries=NS(async_get_entry=lambda identity: entry))
+    hass = NS(data={}, async_add_executor_job=executor, config_entries=NS(async_get_entry=lambda identity: entry))
     runtime(hass).definitions = (definition,)
     flow = NS(hass=hass, async_abort=lambda **kw: dict(type='abort', **kw))
     async def begin(value):
@@ -97,7 +101,7 @@ async def test_invalid_continuation_never_looks_up_or_acquires(data):
 
 @pytest.mark.asyncio
 async def test_removed_provider_or_changed_registration_cannot_resume():
-    hass = NS(data={}, config_entries=NS(async_get_entry=lambda identity: None))
+    hass = NS(data={}, async_add_executor_job=executor, config_entries=NS(async_get_entry=lambda identity: None))
     runtime(hass).definitions = (FAMILY,)
     flow = NS(hass=hass,
               async_abort=lambda **kw: dict(type='abort', **kw))
@@ -109,7 +113,7 @@ async def test_removed_provider_or_changed_registration_cannot_resume():
 @pytest.mark.asyncio
 async def test_duplicate_owner_hold_is_preserved(monkeypatch):
     entry = NS(entry_id='provider', data={'kind': 'provider', 'service': FAMILY.service})
-    hass = NS(data={}, config_entries=NS(async_get_entry=lambda identity: entry))
+    hass = NS(data={}, async_add_executor_job=executor, config_entries=NS(async_get_entry=lambda identity: entry))
     runtime(hass).definitions = (FAMILY,)
     flow = NS(hass=hass, async_abort=lambda **kw: dict(type='abort', **kw))
     monkeypatch.setattr(consumer_flow, 'begin', AsyncMock(return_value={

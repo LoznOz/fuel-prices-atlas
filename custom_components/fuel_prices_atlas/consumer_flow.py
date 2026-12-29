@@ -161,10 +161,13 @@ async def resume_setup(flow, data):
             or data['country'] not in model.COUNTRIES
             or data['jurisdiction'] not in model.JURISDICTIONS
             or type(data['coverage']) is not list or not data['coverage']
-            or any(type(code) is not str or code not in supported_coverage(flow)
+            or any(type(code) is not str
                    for code in data['coverage'])
             or len(set(data['coverage'])) != len(data['coverage'])
             or data['jurisdiction'] not in data['coverage']):
+        return flow.async_abort(reason='unsupported_schema')
+    supported = await flow.hass.async_add_executor_job(supported_coverage, runtime(flow.hass).definitions)
+    if any(code not in supported for code in data['coverage']):
         return flow.async_abort(reason='unsupported_schema')
     entry = flow.hass.config_entries.async_get_entry(data['connection_entry_id'])
     definition = runtime(flow.hass).definition(entry.data.get('service')) if entry else None
@@ -185,9 +188,9 @@ async def resume_setup(flow, data):
     return await plan_connections(flow)
 
 
-def supported_coverage(flow):
+def supported_coverage(definitions):
     from .provider_onboarding import catalog
-    return {code for item in catalog(runtime(flow.hass).definitions)
+    return {code for item in catalog(definitions)
             for code in item['regions'] if code in model.JURISDICTIONS}
 
 
@@ -227,7 +230,7 @@ async def plan_connections(flow):
 @observe('country_step')
 async def country_step(flow, user_input=None):
     errors = {}
-    supported = supported_coverage(flow)
+    supported = await flow.hass.async_add_executor_job(supported_coverage, runtime(flow.hass).definitions)
     if user_input is not None:
         if (type(user_input) is not dict or set(user_input) != {'country', 'jurisdictions'}
                 or type(user_input['country']) is not str

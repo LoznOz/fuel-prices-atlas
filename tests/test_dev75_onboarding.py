@@ -17,6 +17,32 @@ from tools.fpa_dev75.reconcile_help import reconcile
 
 REGISTERED=(FAMILY,*DEFINITIONS,NT)
 
+@pytest.mark.asyncio
+async def test_country_setup_loads_guides_once_off_the_event_loop(monkeypatch):
+    """Cold and repeated native country steps preserve the cached catalogue."""
+    import asyncio
+    from pathlib import Path
+    from threading import get_ident
+    loop_thread=get_ident(); reads=[]; original=Path.read_text
+    def observed(path,*args,**kwargs):
+        if path.name=='provider_onboarding.json':reads.append(get_ident())
+        return original(path,*args,**kwargs)
+    monkeypatch.setattr(Path,'read_text',observed)
+    onboarding.guides.cache_clear()
+    async def executor(function,*args):return await asyncio.to_thread(function,*args)
+    hass=NS(data={},config=NS(country='AU'),async_add_executor_job=executor)
+    runtime(hass).definitions=REGISTERED
+    flow=NS(hass=hass,_consumer_country=None,_consumer_previous=None,
+            async_show_form=lambda **kwargs:kwargs)
+    try:
+        first=await consumer_flow.country_step(flow)
+        second=await consumer_flow.country_step(flow)
+        assert first['step_id']==second['step_id']=='consumer_country'
+        assert len(reads)==1 and reads[0]!=loop_thread
+        assert onboarding.guides.cache_info().hits>0
+    finally:
+        onboarding.guides.cache_clear()
+
 def test_nsw_request_estimate_is_qualified_and_shows_shared_scope():
     text=accounting_summary('NSW',defaults('NSW'))
     assert '806 scheduled requests' in text

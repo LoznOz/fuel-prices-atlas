@@ -39,6 +39,7 @@ function collectNativeResults(out, engine, journey, revision) {
 }
 
 async function runNative({engine='chromium',out,journey='all',deviceOnly=null,multiOnly=false}){
+ if(journey==='onboarding')process.env.FPA_TEST_ONBOARDING_BLOCKING='1';
  if(deviceOnly===null){
   fs.mkdirSync(out,{recursive:true});
   const resultPath=path.join(out,'native-'+engine+'-results.json');
@@ -214,6 +215,18 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
    await page.goto(origin+'/config/integrations/dashboard');await page.getByRole('textbox',{name:'Username',exact:true}).fill(credentials.username);await page.getByRole('textbox',{name:'Password',exact:true}).fill(credentials.password);await page.getByRole('button',{name:'Log in',exact:true}).click();await page.getByRole('button',{name:'Add integration',exact:true}).waitFor();
    const before=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});assert.equal(before.length,0,'Each device starts from an independent genuine HA installation');
    {
+    if(process.env.FPA_TEST_ONBOARDING_BLOCKING==='1'){
+     assert.match(fs.readFileSync(logPath,'utf8'),/FPA native onboarding blocking detector enabled/);
+     const initial=await pollStatus();assert.equal(initial.onboarding_cache.misses,0,'Guide must be cold before first setup');
+     await add();await cancel();
+     const first=await pollStatus();assert.equal(first.onboarding_cache.misses,1,'First setup must load the guide once');
+     await add();await cancel();
+     const second=await pollStatus();assert.equal(second.onboarding_cache.misses,1,'Repeat setup must reuse the cached guide');
+     assert(second.onboarding_cache.hits>first.onboarding_cache.hits,'Repeat setup must use the guide cache');
+     assert(!/Detected blocking call[^\n]*provider_onboarding\.py/.test(fs.readFileSync(logPath,'utf8')),
+      'Home Assistant detected event-loop blocking in the onboarding guide');
+     results.push({device,journey:'fresh and repeated native setup with HA blocking detector',outcome:'PASS'});
+    }
     stage=device+' guided setup';await add();await chooseQueensland();await step('credentials');
     const token=nativeInput('subscriber_token');
     const acknowledgement=dialog().getByRole('checkbox',{name:'I confirm the provider conditions above'});
