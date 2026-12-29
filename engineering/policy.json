@@ -39,12 +39,12 @@
   ],
   "native_evidence": {
     "linux-posix": {
-      "file": "dev6-review-fresh-f41953e/native-atlas.json",
-      "sha256": "73b7f4207a5547b351584540526850a435bdb1a49bd8eb8495a502e9de2e2efe"
+      "file": "dev6-vicfresh-gates/native-atlas.json",
+      "sha256": "531d2be6f47583b29afb35cc5819baed11dff9e868e147a4477726ef031f153a"
     },
     "linux-core": {
-      "file": "dev6-review-fresh-f41953e/native-atlas.json",
-      "sha256": "73b7f4207a5547b351584540526850a435bdb1a49bd8eb8495a502e9de2e2efe"
+      "file": "dev6-vicfresh-gates/native-atlas.json",
+      "sha256": "531d2be6f47583b29afb35cc5819baed11dff9e868e147a4477726ef031f153a"
     },
     "linux-library": {
       "file": "dev6-native-normalized-safeguards/native-library.json",
@@ -78,15 +78,15 @@
     "nsw_tas_fuel"
   ],
   "privacy_evidence": {
-    "file": "dev6-review-fresh-f41953e/privacy-review.json",
-    "sha256": "c84bc1cf111dcee812ec9696f786b934b588b821e45dd46f5a85d575f613fb08"
+    "file": "dev6-vicfresh-gates/privacy-review.json",
+    "sha256": "f79bd502056cc89b90e47dfb363bb401a63999392d75f5dcd5d7a9390fbfc067"
   },
   "adversarial_evidence": {
-    "file": "dev6-review-fresh-f41953e/adversarial-review.json",
-    "sha256": "186efd007143f06f6c217ff2e973edbc6acc38d45f6a08543ad846a06b6df669"
+    "file": "dev6-vicfresh-gates/adversarial-review.json",
+    "sha256": "7889e37f8b8b10e3adc94216d0a7cd946a2e83aa8f506f05ecbee9a3106d6698"
   },
   "metadata_evidence": {
-    "file": "dev6-review-fresh-f41953e/metadata-review.json",
-    "sha256": "6a435b55e2faa1558244199325ff95eb1f11ff0f164998fe3cc1a1e0094bac25"
+    "file": "dev6-vicfresh-gates/metadata-review.json",
+    "sha256": "2426d9144f8172c00f6797a5d7c011a31be9f83c7f9c822768423f9ce22269ea"
   }
 }

@@ -4,6 +4,17 @@
 
 ### Current implementation and remaining verification
 
+The corrected isolated Linux acceptance run 52480462060 passed all 45 native
+cases, including real private-file corruption, interrupted receipt removal,
+restart, accounting, Stats before/after and event-loop progress. The matching
+runtime/test fingerprint also passed the complete hosted contribution run
+52480852955, including Chromium and WebKit; its commit adds only the reviewed
+owner-decision record to the native source. Full local lanes passed 1,671 Atlas
+cases plus 21 subtests (26 Linux-only skips) and 926 library cases. The
+checksum-verified and locally restored receipts pass investigation gates
+G-01 through G-06. Exact final-package review, physical HAOS storage outcomes,
+the owner-operated installation decision and public b6 remain outstanding.
+
 Native run 52479830021 passed the new retirement, partial-interruption,
 restart, accounting and event-loop assertions, then failed its combined Stats
 file/byte comparison. The authored price bodies were only a few bytes each;
