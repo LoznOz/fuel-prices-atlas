@@ -30,9 +30,10 @@ def test_vic_fresh_retirement_tracks_success_and_protects_failed_shared_roots():
     batch.apply(cache(0,1),accepted(2,cache(1,2)))
     assert batch.result()['queue']==[roots[0]]
     batch.apply(cache(1,2),{'outcome':'processing_or_transport_failure','hold':None,'cache':None,
-                            'processing_diagnostic':{'response_envelope':{'body_sha256':roots[0]}}},failure_proven=True)
+                            'processing_diagnostic':{'response_envelope':{'body_sha256':roots[0]},
+                              'source_envelopes':{'stations':{'body_sha256':roots[1]}}}},failure_proven=True)
     result=batch.result()
-    assert result['queue']==[] and result['protected']==[roots[0]] and result['uncertain'] is False
+    assert result['queue']==[] and result['protected']==roots[:2] and result['uncertain'] is False
     batch.apply(cache(1,2),{'outcome':'cancelled','hold':None,'cache':None})
     assert batch.result()['uncertain'] is True
 

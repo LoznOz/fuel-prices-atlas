@@ -559,7 +559,7 @@ class Store:
                     receipt_retired=False
                     if self.provider=='VIC':
                         try:state,receipt_retired=self._retire_vic_receipt(state)
-                        except (ValueError,TypeError,KeyError):
+                        except (ValueError,TypeError,KeyError,RecursionError,OverflowError):
                             # An invalid receipt holds retirement, not the
                             # independently safe accounting checkpoint.
                             plan=state.get('retirement') or {}
@@ -567,8 +567,15 @@ class Store:
                             state=dict(state,retirement=dict(plan,uncertain=True))
                             receipt_retired=True
                             _LOGGER.warning('VIC receipt retirement held: lifecycle evidence requires review')
-                    state,body_retired=self._retire_bodies(state,identity_sources=identity_sources,
-                        extra_protected=state['legacy_body_roots'],legacy_sorted=True)
+                    try:
+                        state,body_retired=self._retire_bodies(state,identity_sources=identity_sources,
+                            extra_protected=state['legacy_body_roots'],legacy_sorted=True)
+                    except (ValueError,TypeError,KeyError,RecursionError,OverflowError):
+                        plan=state.get('retirement') or {}
+                        if self.provider!='VIC' or plan.get('scope')!='vic_fresh_v1':raise
+                        state=dict(state,retirement=dict(plan,uncertain=True))
+                        body_retired=True
+                        _LOGGER.warning('VIC body retirement held: original evidence requires review')
                     retired=receipt_retired or body_retired
                 else:
                     retired=False
@@ -700,7 +707,8 @@ class Store:
         request=queue[0]
         if type(request) is not int or request<=0:raise StorageError('vic_receipt_retirement_invalid')
         from . import vic_lifecycle
-        parent=PrivateDirectory(self.path.parent/'VIC-lifecycle')
+        try:parent=PrivateDirectory(self.path.parent/'VIC-lifecycle')
+        except OSError as error:raise StorageError('vic_receipt_directory_unavailable') from error
         try:
             with parent.locked():
                 # The committed checkpoint proves this was a closed success.
@@ -737,7 +745,30 @@ class Store:
     def _remove_superseded_body(self,root):
         if re.fullmatch('[0-9a-f]{64}',root) is None:
             raise StorageError('routine_body_retirement_root_invalid')
-        self._unlink_private_artifact(self.io,'body-'+root+'.bin')
+        name='body-'+root+'.bin'
+        if self.provider!='VIC':
+            self._unlink_private_artifact(self.io,name);return
+        if os.name!='posix':raise StorageError('routine_body_retirement_unsupported')
+        from ._private_posix import _version
+        directory=self.io.directory
+        if not directory.exists(name):return  # An earlier interrupted pass unlinked it.
+        fd=directory._open_read(name)
+        try:
+            before=directory._regular(fd,name)
+            if before.st_size>MAX_BYTES:raise StorageError('vic_body_retirement_size_invalid')
+            digestor=hashlib.sha256();total=0
+            while True:
+                chunk=os.read(fd,1024*1024)
+                if not chunk:break
+                total+=len(chunk)
+                if total>MAX_BYTES:raise StorageError('vic_body_retirement_size_invalid')
+                digestor.update(chunk)
+            if (_version(before)!=_version(directory._regular(fd,name)) or total!=before.st_size
+                    or digestor.hexdigest()!=root):
+                raise StorageError('vic_body_retirement_integrity')
+            directory.check()
+            os.unlink(name,dir_fd=directory.fd);os.fsync(directory.fd);directory.check()
+        finally:os.close(fd)
 
     @staticmethod
     def _unlink_private_artifact(io,name):

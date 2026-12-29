@@ -219,6 +219,8 @@ def test_vic_failed_receipt_proof_requires_bound_evidence(tmp_path,monkeypatch):
     vic_lifecycle.append(store,2,'failure_observed',NOW,{'failed_stage':'preflight',
                           'failure_code':'preflight_failed','exception_type':'other'})
     assert vic_lifecycle.retirement_failure_proven(store,{'requests':[2]})
+    monkeypatch.setattr(vic_lifecycle,'read',lambda *args:(_ for _ in ()).throw(RecursionError()))
+    assert not vic_lifecycle.retirement_failure_proven(store,cycle)
 
 
 def failed_metadata_cycle(store):

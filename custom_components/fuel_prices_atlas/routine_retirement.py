@@ -7,6 +7,27 @@ _EMBEDDED_ROOT=re.compile(r'[0-9a-fA-F]{64,}')
 LEGACY_CLASSIFICATION_NODE_LIMIT=1_000_000
 LEGACY_CLASSIFICATION_TEXT_LIMIT=32*1024*1024
 
+def _vic_diagnostic_roots(value):
+    """Boundedly retain every hash named by failed VIC diagnostic evidence."""
+    roots=set();stack=[value];visited=0;text_size=0
+    while stack:
+        item=stack.pop();visited+=1
+        if visited>10000:return None
+        if isinstance(item,dict):
+            if len(item)*2+len(stack)+visited>10000:return None
+            stack.extend(item.keys());stack.extend(item.values())
+        elif isinstance(item,(list,tuple)):
+            if len(item)+len(stack)+visited>10000:return None
+            stack.extend(item)
+        elif isinstance(item,str):
+            text_size+=len(item)
+            if text_size>1024*1024:return None
+            for match in _EMBEDDED_ROOT.finditer(item):
+                if len(match.group())!=64:return None
+                roots.add(match.group().lower())
+        elif item is not None and type(item) not in (int,float,bool):return None
+    return roots
+
 def classify_legacy_prices(provider,state,legacy_roots,*,expected_tip=None,protected_sources=None):
     """Classify only proven price-only roots from the complete cutover journal.
 
@@ -238,7 +259,9 @@ class PublicationBatch:
                 # Failed or incomplete phase recording can leave an additional
                 # body not named by the finish diagnostic. Do not assume a
                 # single diagnostic hash exhausts its lifecycle evidence.
-                if isinstance(root,str) and _ROOT.fullmatch(root) is not None:self.protected.add(root)
+                referenced=_vic_diagnostic_roots(diagnostic)
+                if referenced is None:self.uncertain=True
+                else:self.protected.update(referenced)
                 if not failure_proven:self.uncertain=True
             if cache is not None:
                 active=cache_roots(cache);old=cache_roots(previous)

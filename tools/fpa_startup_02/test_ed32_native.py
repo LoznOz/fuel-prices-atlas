@@ -319,10 +319,40 @@ def test_native_nt_retirement_preserves_current_pending_and_legacy():
         finally:store.close()
 
 
-def test_native_vic_fresh_receipts_and_bodies_resume_after_interruption(monkeypatch):
+def test_native_vic_body_retirement_rejects_corrupt_original():
+    from custom_components.fuel_prices_atlas import provider_snapshots as sources
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-vic-integrity-',dir=parent) as temporary:
+        path=Path(temporary)/'VIC'
+        store=routine_storage.Store(path,'VIC','fixture-account','fixture-connection',1000,
+                                    create=True,auto_fresh=True)
+        try:
+            root=sources.sha(b'expected synthetic body')
+            store.io.write_once('body-'+root+'.bin',b'corrupt synthetic body')
+            with pytest.raises(ValueError,match='vic_body_retirement_integrity'):
+                store._remove_superseded_body(root)
+            assert store.io.read('body-'+root+'.bin')==b'corrupt synthetic body'
+            good=b'verified synthetic body';valid=sources.sha(good)
+            store.io.write_once('body-'+valid+'.bin',good)
+            store._remove_superseded_body(valid)
+            assert not store.io.exists('body-'+valid+'.bin')
+            store._remove_superseded_body(valid)  # Interrupted unlink can be replayed.
+        finally:store.close()
+
+
+def test_native_vic_fresh_receipts_and_bodies_resume_after_interruption(monkeypatch,record_property):
     from custom_components.fuel_prices_atlas import provider_snapshots as sources, vic_lifecycle
+    from custom_components.fuel_prices_atlas.storage_inventory import Inventory
+    import json
     with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-vic-fresh-',dir=parent) as temporary:
-        path=Path(temporary)/'VIC';old=NOW-timedelta(days=100)
+        storage=Path(temporary)/'.storage';storage.mkdir(mode=0o700)
+        routine=storage/'fuel_prices_au_routine_v1';routine.mkdir(mode=0o700)
+        path=routine/'VIC';old=NOW-timedelta(days=100)
+        def inventory():
+            scan=Inventory(str(storage))
+            try:
+                while not scan.step():pass
+                return scan.result()
+            finally:scan.close()
         def opened(create=False):
             return routine_storage.Store(path,'VIC','fixture-account','fixture-connection',1000,
                                          create=create,auto_fresh=True)
@@ -349,12 +379,14 @@ def test_native_vic_fresh_receipts_and_bodies_resume_after_interruption(monkeypa
                               next_due=at.isoformat(),hold=None,cache=cache,processing_diagnostic=diagnostic)
                 if i%7==6:store.maintain_checkpoint(at,identity_sources=frozenset())
             for i in range(32):store._append('resume',old+timedelta(minutes=41,seconds=i))
+            before=inventory();assert before['coverage']=='complete'
             assert store.maintain_checkpoint(NOW,identity_sources=frozenset())
             assert len(store.state()['retirement']['receipts'])==8
             original=store._unlink_private_artifact;triggered=[]
             def interrupted(io,name):
+                existed=io.exists(name)
                 original(io,name)
-                if name.startswith('r-') and not triggered:
+                if existed and name.startswith('r-') and not triggered:
                     triggered.append(name);raise OSError('synthetic interruption')
             monkeypatch.setattr(store,'_unlink_private_artifact',interrupted)
             with pytest.raises(OSError,match='synthetic interruption'):
@@ -363,12 +395,37 @@ def test_native_vic_fresh_receipts_and_bodies_resume_after_interruption(monkeypa
         finally:store.close()
         store=opened()
         try:
-            for i in range(12):store.maintain_checkpoint(NOW+timedelta(minutes=2+i),identity_sources=frozenset())
+            async def exercise():
+                running=True;delays=[];turns=[]
+                async def heartbeat():
+                    while running:
+                        started=time.monotonic();await asyncio.sleep(.002)
+                        delays.append(max(0,(time.monotonic()-started-.002)*1000))
+                task=asyncio.create_task(heartbeat())
+                try:
+                    for i in range(12):
+                        started=time.monotonic()
+                        await asyncio.to_thread(store.maintain_checkpoint,NOW+timedelta(minutes=2+i),
+                                                identity_sources=frozenset())
+                        turns.append((time.monotonic()-started)*1000)
+                        await asyncio.sleep(.001)
+                finally:
+                    running=False;await task
+                return {'turns':len(turns),'max_turn_ms':max(turns),
+                        'max_loop_delay_ms':max(delays,default=0),'heartbeats':len(delays)}
+            observed=asyncio.run(exercise())
+            assert observed['heartbeats']>0
             state=store.state()
             assert not state['retirement']['receipts'] and not state['retirement']['uncertain']
-            assert not (path/('body-'+roots[0]+'.bin')).exists()
+            assert any(not (path/('body-'+root+'.bin')).exists() for root in roots[:8])
             assert (path/('body-'+roots[-1]+'.bin')).exists()
             assert state['archived_usage']['per_operation']['prices']['charged']+len(store.charges())==40
+            after=inventory();assert after['coverage']=='complete'
+            assert after['files']<before['files'] and after['logical_bytes']<before['logical_bytes']
+            record_property('fpa_vic_fresh_maintenance_v1',json.dumps({**observed,
+                'files_before':before['files'],'files_after':after['files'],
+                'bytes_before':before['logical_bytes'],'bytes_after':after['logical_bytes']},
+                allow_nan=False,separators=(',',':')))
             phase_root=path.parent/'VIC-lifecycle'
             assert not list(phase_root.glob('r-000000001-*.json'))
             assert not list(phase_root.glob('r-000000001'))

@@ -10,14 +10,17 @@ the retained journal, current/pending cache, identity snapshot and replay
 receipts protect references. Compaction considers at most eight closed cycles
 per pass, validates their request-bound lifecycle phases, and queues only
 verified successful receipts. An ambiguous failure or missing/conflicting
-phase evidence holds VIC retirement. Proven failed originals are protected;
-accounting compaction is independent. A bounded saved-identity snapshot is
+phase evidence holds VIC retirement. Proven failed originals and hashes in
+their supporting diagnostics are protected; accounting compaction is
+independent. A bounded saved-identity snapshot is
 taken under the existing monitor and registry locks. If it is unavailable or
 over its limit, body retirement is held.
 
 New VIC phase receipts share one private directory and lock, allowing one
 closed receipt and one obsolete body to be removed per maintenance pass without
-removing lock files. Receipt removal and body removal are restartable after
+removing lock files. Each body is rehashed through its pinned file descriptor;
+corrupt or changed originals are held and accounting compaction continues.
+Receipt removal and body removal are restartable after
 interruption; the committed queue remains the authority. Current, pending,
 replay, identity and uncertain evidence remain retained. Existing stores and
 their legacy receipt directories do not acquire this fresh-only scope. An older

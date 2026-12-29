@@ -1425,6 +1425,35 @@ def test_vic_invalid_receipt_holds_retirement_without_blocking_checkpoint(tmp_pa
     finally:store.close()
 
 
+def test_vic_missing_receipt_directory_is_classified_for_safe_hold(tmp_path,monkeypatch):
+    store=object.__new__(storage.Store)
+    store.path=tmp_path/'VIC';store._vic_flat_lifecycle=True
+    state={'retirement':{'scope':'vic_fresh_v1','queue':[],'protected':[],
+                         'uncertain':False,'receipts':[1]}}
+    monkeypatch.setattr(storage,'os',SimpleNamespace(name='posix'))
+    monkeypatch.setitem(sys.modules,PACKAGE+'.vic_lifecycle',SimpleNamespace())
+    with unittest.TestCase().assertRaisesRegex(ValueError,'vic_receipt_directory_unavailable'):
+        store._retire_vic_receipt(state)
+    assert state['retirement']['receipts']==[1]
+
+
+def test_vic_invalid_body_holds_retirement_without_blocking_checkpoint(tmp_path,monkeypatch):
+    store=storage.Store(tmp_path/'VIC','VIC','account','connection',1000,create=True,auto_fresh=True)
+    handle=store._open_journal()
+    try:
+        anchor,projection,tail,_,head=handle.load()
+        state=store._state(tail,base=store._restore_projection(anchor,projection))
+        state['retirement']=dict(state['retirement'],queue=['a'*64])
+        handle.checkpoint(anchor,store._checkpoint_projection(state),previous=head)
+    finally:handle.close()
+    for i in range(32):store._append('resume',NOW+timedelta(seconds=i))
+    monkeypatch.setattr(store,'_retire_bodies',lambda *args,**kwargs:(_ for _ in ()).throw(RecursionError('corrupt body')))
+    assert store.maintain_checkpoint(NOW+timedelta(minutes=1),identity_sources=frozenset())
+    assert store.state()['retirement']['uncertain'] is True
+    assert store.state()['retirement']['queue']==['a'*64]
+    store.close()
+
+
 def test_sustained_large_queue_allows_async_loop_progress(tmp_path):
     import asyncio,os,time,tracemalloc
     store=storage.Store(tmp_path/'NSW','NSW','account','connection',1000,create=True)

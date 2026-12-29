@@ -138,7 +138,7 @@ def compact_prefix(store, state, now):
                            and phases['download_completed']['envelope']==diagnostic.get('response_envelope')
                            and all(phases['validation_completed'].get(k)==diagnostic.get(k)
                                    for k in ('reason_code','accepted_records','rejected_records')))
-                except (OSError,ValueError,KeyError,TypeError):valid=False
+                except (OSError,ValueError,KeyError,TypeError,RecursionError,OverflowError):valid=False
             if valid:receipts.append(requests[0])
             elif (cycle.get('outcome')!='success' and
                   vic_lifecycle.retirement_failure_proven(store,cycle)):

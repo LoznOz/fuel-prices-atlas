@@ -157,7 +157,7 @@ def retirement_failure_proven(store,cycle):
     requests=cycle.get('requests') or []
     if len(requests)!=1:return False
     try:phases=read(store,requests[0])
-    except (OSError,ValueError,TypeError,KeyError):return False
+    except (OSError,ValueError,TypeError,KeyError,RecursionError,OverflowError):return False
     diagnostic=cycle.get('processing_diagnostic') or {}
     envelope=diagnostic.get('response_envelope')
     if (diagnostic.get('original_retained') is True
@@ -168,7 +168,7 @@ def retirement_failure_proven(store,cycle):
     failure=phases.get('failure_observed') or {}
     stage=failure.get('failed_stage')
     return (stage in ('preflight','connection_or_headers','response_metadata')
-            and failure.get('failure_code')==stage+'_failed'
+            and failure.get('failure_code') in (stage+'_failed','timeout')
             and set(phases)<={'failure_observed','headers_uncommitted'})
 
 
