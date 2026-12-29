@@ -11,6 +11,14 @@ actual Home Assistant flow and blocking-operation detection, exercise first and
 repeat setup with offline data, then run affected flow and source/package gates.
 No live HAOS access or provider requests are authorised for this correction.
 
+The correction runs both native country selection and resumed setup catalogue
+resolution on the HA executor; the panel catalogue already used that executor.
+The existing `lru_cache` and the onboarding JSON definitions are unchanged.
+Affected offline onboarding, compliance and CI-preparation checks pass 174 cases,
+including one cold
+worker-thread read followed by cache reuse. The real HA blocking-detector
+journey and final candidate gates remain pending at this checkpoint.
+
 ## VIC fresh-data retirement continuation — protected-reference guard
 
 ### Current implementation and remaining verification
