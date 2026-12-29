@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased working continuation — not a new candidate
+
+- Hold queued VIC body retirement while independent lifecycle and identity
+  references cannot be ruled out. Journal compaction remains separate; VIC
+  original-body growth remains unresolved and physical savings unverified.
+
 ## Unreleased — v0.2.0b6.dev6 controlled test candidate
 
 This candidate is for controlled testing. Physical storage outcomes, public b6

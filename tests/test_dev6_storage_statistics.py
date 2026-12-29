@@ -14,6 +14,36 @@ from custom_components.fuel_prices_atlas import routine_storage
 from test_settings_backup import Request
 
 
+def test_vic_retirement_holds_an_unverified_shared_lifecycle_body(monkeypatch):
+    """A replay queue alone cannot prove that another VIC receipt is absent."""
+    root='a'*64
+    store=object.__new__(routine_storage.Store)
+    store.provider='VIC';store._retirement_scan_cursor=0
+    removed=[]
+    monkeypatch.setattr(store,'_remove_superseded_body',removed.append)
+    state={'cache':None,'identity_documents':[],
+           'retirement':{'queue':[root],'protected':[]}}
+    after,changed=store._retire_bodies(state)
+    assert not changed
+    assert after==state
+    assert removed==[]
+
+
+def test_vic_retirement_hold_is_bounded_and_survives_store_recreation():
+    class Queue:
+        def __bool__(self): return True
+        def __iter__(self): raise AssertionError('held VIC queue must not be scanned')
+        def __len__(self): raise AssertionError('held VIC queue must not be counted')
+    queue=Queue()
+    state={'retirement':{'queue':queue,'protected':[]}}
+    for _ in range(2):
+        store=object.__new__(routine_storage.Store)
+        store.provider='VIC'
+        after,changed=store._retire_bodies(state)
+        assert after is state and changed is False
+        assert after['retirement']['queue'] is queue
+
+
 def test_nt_retirement_preserves_current_pending_and_held_cohorts():
     from custom_components.fuel_prices_atlas.routine_retirement import PublicationBatch,publication,seed_retirement,retirement_preview
     roots=[f'{number:064x}' for number in range(6)]

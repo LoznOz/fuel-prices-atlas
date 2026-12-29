@@ -1,5 +1,43 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## VIC fresh-data retirement continuation — protected-reference guard
+
+Impact: VIC routine storage, replay and lifecycle originals, diagnostics,
+identity, crash recovery and accounting; no acquisition-policy change. The
+required rule must apply only to provably fresh data, retain any shared,
+failed, active, replay, identity or uncertain reference, and bound the whole
+maintenance pass. Existing journal checkpoint and retirement machinery and the
+fresh-store origin binding remain the intended foundation; this is not a
+legacy-cleanup project.
+
+An isolated regression demonstrated that the existing VIC replay retirement
+queue can remove a queued root without checking independent lifecycle receipts
+for another reference to that content hash. A provisional guard now holds VIC
+body retirement rather than making that unsupported assumption. It leaves the
+queue unchanged, performs no queue scan, and leaves normal journal compaction
+independent. This is a conservative safety fix, **not** a VIC growth fix.
+The new direct test first failed on the original code and passed with the guard;
+the focused VIC/storage lane passed 35 tests, fresh-store/inventory lane 20,
+and ED-32/storage lane 94 plus 53 subtests. The additional hold/recreation
+test proves an opaque queue is neither iterated nor changed; it is not a native
+restart, interruption or whole-pass workload measurement.
+
+The unresolved proof is that old successful receipt references may be retired
+without losing active/failed/replay/identity evidence, including when content
+hashes are shared. Prefix compaction archives journal events but does not
+retire request-bound lifecycle receipts. A bounded incremental proof needs a
+durable recovery boundary that remains valid if acquisition or a crash occurs
+between slices. Before implementing removal, specify and test those transitions
+and their treatment of incomplete or corrupt receipts. Retain uncertain bodies.
+Then verify complete isolated first acquisition, restart, interruptions, long
+workload and Stats; run source-bound full/native/package/review gates before a
+new candidate. No claims of bounded VIC growth or physical acceptance are made.
+
+This continuation lives in `codex/fpa-dev6-vic-fresh-retention` based on
+`909a24f`; the prior candidate and matching review remain preserved. Current
+work is uncommitted and not an installable candidate. No live HAOS, provider,
+migration or deletion action was performed.
+
 ## Fresh-store automatic housekeeping — impact and verification scope
 
 **VIC body-growth limitation:** the fresh v2 checkpoint enables the existing

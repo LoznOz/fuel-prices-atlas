@@ -581,6 +581,11 @@ class Store:
         plan=state.get('retirement')
         if plan is None or not plan['queue']:
             return state,False
+        # VIC's replay closure can enqueue a hash shared with independent
+        # lifecycle or identity evidence. Until their absence is established,
+        # retain the queue and body; journal compaction remains independent.
+        if self.provider=='VIC':
+            return state,False
         if legacy_sorted:
             # The restored legacy-root array was verified strictly sorted below.
             # Search only the bounded candidate window without copying it all.
