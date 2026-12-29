@@ -151,6 +151,76 @@ def test_cache_metadata_is_committed_with_generation_and_restored(store):
     restored.close()
 
 
+def test_fresh_vic_lifecycle_uses_shared_private_directory(tmp_path,monkeypatch):
+    from custom_components.fuel_prices_atlas import vic_lifecycle
+    from tools.fpa_vic_station_drift.disk_fixture import DiskDirectory
+    monkeypatch.setattr(fuelcheck_storage,'PrivateDirectory',DiskDirectory)
+    store=SimpleNamespace(path=tmp_path/'VIC',origin={'provider':'VIC','connection':'synthetic'},
+                          _vic_flat_lifecycle=True)
+    document=documents()[-1]
+    vic_lifecycle.append(store,1,'download_completed',NOW,
+                         {'byte_count':len(document.body),'envelope':document.envelope.public()})
+    vic_lifecycle.append(store,1,'body_persisted',NOW,{})
+    phases=vic_lifecycle.read(store,1)
+    assert phases['download_completed']['envelope']==document.envelope.public()
+    assert 'body_persisted' in phases
+    directory=tmp_path/'VIC-lifecycle'
+    assert (directory/'r-000000001-download-completed.json').is_file()
+    assert not (directory/'r-000000001').exists()
+    assert vic_lifecycle.read(store,2)=={}
+
+
+def test_fresh_vic_receipt_retirement_resumes_after_partial_removal(tmp_path,monkeypatch):
+    from custom_components.fuel_prices_atlas import vic_lifecycle
+    from tools.fpa_vic_station_drift.disk_fixture import DiskDirectory
+    monkeypatch.setattr(fuelcheck_storage,'PrivateDirectory',DiskDirectory)
+    monkeypatch.setattr(routine_storage,'PrivateDirectory',DiskDirectory)
+    store=object.__new__(routine_storage.Store)
+    store.path=tmp_path/'VIC';store.origin={'provider':'VIC','connection':'synthetic'}
+    store._vic_flat_lifecycle=True
+    document=documents()[-1]
+    vic_lifecycle.append(store,1,'download_completed',NOW,
+                         {'byte_count':len(document.body),'envelope':document.envelope.public()})
+    vic_lifecycle.append(store,1,'body_persisted',NOW,{})
+    state={'retirement':{'scope':'vic_fresh_v1','queue':[],'protected':[],
+                         'uncertain':False,'receipts':[1]}}
+    monkeypatch.setattr(routine_storage,'os',SimpleNamespace(name='posix'))
+    removed=[]
+    def interrupted(io,name):
+        path=io.path/name
+        if path.exists():
+            path.unlink();removed.append(name)
+            if len(removed)==1:raise OSError('interrupted receipt retirement')
+    monkeypatch.setattr(store,'_unlink_private_artifact',interrupted)
+    with pytest.raises(OSError,match='interrupted receipt retirement'):
+        store._retire_vic_receipt(state)
+    assert state['retirement']['receipts']==[1]
+    monkeypatch.setattr(store,'_unlink_private_artifact',lambda io,name:(io.path/name).unlink(missing_ok=True))
+    after,changed=store._retire_vic_receipt(state)
+    assert changed and after['retirement']['receipts']==[]
+    assert vic_lifecycle.read(store,1)=={}
+
+
+def test_vic_failed_receipt_proof_requires_bound_evidence(tmp_path,monkeypatch):
+    from custom_components.fuel_prices_atlas import vic_lifecycle
+    from tools.fpa_vic_station_drift.disk_fixture import DiskDirectory
+    monkeypatch.setattr(fuelcheck_storage,'PrivateDirectory',DiskDirectory)
+    store=SimpleNamespace(path=tmp_path/'VIC',origin={'provider':'VIC','connection':'synthetic'},
+                          _vic_flat_lifecycle=True)
+    document=documents()[-1];envelope=document.envelope.public()
+    cycle={'requests':[1],'processing_diagnostic':{'original_retained':True,
+           'retention_verification':'persistent_readback_sha256','response_envelope':envelope}}
+    assert not vic_lifecycle.retirement_failure_proven(store,cycle)
+    vic_lifecycle.append(store,1,'download_completed',NOW,
+                         {'byte_count':len(document.body),'envelope':envelope})
+    vic_lifecycle.append(store,1,'body_persisted',NOW,{})
+    assert vic_lifecycle.retirement_failure_proven(store,cycle)
+    assert not vic_lifecycle.retirement_failure_proven(store,{**cycle,'requests':[1,2]})
+    vic_lifecycle.append(store,2,'failure_observed',NOW,{'failed_stage':'preflight',
+                          'failure_code':'preflight_failed','exception_type':'other'})
+    assert vic_lifecycle.retirement_failure_proven(store,{'requests':[2]})
+
+
 def failed_metadata_cycle(store):
     from custom_components.fuel_prices_atlas import vic_lifecycle, vic_validation_evidence
     old = old_cache()

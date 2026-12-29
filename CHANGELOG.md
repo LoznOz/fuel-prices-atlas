@@ -2,12 +2,14 @@
 
 ## Unreleased working continuation — not a new candidate
 
-- Hold queued VIC body retirement while independent lifecycle and identity
-  references cannot be ruled out. Journal compaction remains separate; VIC
-  original-body growth remains unresolved and physical savings unverified.
+- Hold legacy or uncertain VIC body retirement while independent lifecycle and
+  identity references cannot be ruled out. Journal compaction remains separate.
 - Hold fresh VIC accounting creation if its routine store is missing or its
   initialization is incomplete while separate VIC lifecycle or replay evidence
   exists. Completed stores can reopen with their own evidence.
+- Add bounded recurring retirement for verified superseded VIC data from a
+  genuinely new store, retaining current, replay, identity and uncertain data.
+  Source-bound native verification and physical acceptance remain outstanding.
 
 ## Unreleased — v0.2.0b6.dev6 controlled test candidate
 

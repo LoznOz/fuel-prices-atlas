@@ -2,6 +2,37 @@
 
 ## VIC fresh-data retirement continuation — protected-reference guard
 
+### Current implementation and remaining verification
+
+Fresh VIC origins now establish a separate retirement scope before their first
+request. Superseded cache roots enter the existing durable checkpoint plan;
+the retained journal, current/pending cache, identity snapshot and replay
+receipts protect references. Compaction considers at most eight closed cycles
+per pass, validates their request-bound lifecycle phases, and queues only
+verified successful receipts. An ambiguous failure or missing/conflicting
+phase evidence holds VIC retirement. Proven failed originals are protected;
+accounting compaction is independent. A bounded saved-identity snapshot is
+taken under the existing monitor and registry locks. If it is unavailable or
+over its limit, body retirement is held.
+
+New VIC phase receipts share one private directory and lock, allowing one
+closed receipt and one obsolete body to be removed per maintenance pass without
+removing lock files. Receipt removal and body removal are restartable after
+interruption; the committed queue remains the authority. Current, pending,
+replay, identity and uncertain evidence remain retained. Existing stores and
+their legacy receipt directories do not acquire this fresh-only scope. An older
+build does not understand the new flat fresh-store receipt layout, so rollback
+after new acquisitions requires a separately reviewed recovery plan; do not
+silently downgrade or discard accounting.
+
+Local affected verification passed 159 cases and 53 subtests, including
+synthetic generation rollover, a failed checkpoint switch, receipt interruption,
+identity and replay holds. The native POSIX case is enrolled for real private
+locks, fsync, restart and interrupted receipt removal. Final-source full,
+native, package and review gates and physical storage acceptance remain open.
+An unresolved lifecycle or identity hold can retain data indefinitely; it is
+not reported as successful retirement. No live changes or requests were made.
+
 ### Historical original-byte consumers and retention boundary
 
 `Store.load_cache` rereads and validates the current VIC accepted and pending

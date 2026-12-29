@@ -78,10 +78,17 @@ if it persists; do not remove catalogue files manually.
 
 NT housekeeping keeps both accepted and pending price cohorts and retains
 pre-cutover bodies unless separately authorised legacy retirement applies.
-WA's operational cache uses two slots. VIC retains ordinary superseded source
-bodies because its replay and identity dependencies are not yet covered by a
-general automatic body-retirement path. Its journal can still compact; retained
-VIC bodies may grow. Do not remove those bodies manually.
+WA's operational cache uses two slots. A genuinely new VIC store retains its
+current and pending originals and the sources needed for identity and recovery.
+After the retained journal window, housekeeping can remove verified obsolete
+originals and closed successful phase receipts. A missing or uncertain lifecycle
+record, an unresolved failure, replay or unavailable identity snapshot holds
+retirement; its journal can still compact. Such a hold can persist and storage
+can grow. Existing VIC stores are not classified as fresh or automatically
+migrated. Do not remove those bodies manually. Physical savings remain unverified.
+After a fresh store has acquired VIC data, do not roll back to an older build
+without reviewing recovery: older builds do not understand the new request
+receipt layout. Keep a complete backup and preserve the accounting store.
 
 ## Prices unavailable or stale
 

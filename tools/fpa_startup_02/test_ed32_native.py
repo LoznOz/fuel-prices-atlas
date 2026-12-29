@@ -319,6 +319,62 @@ def test_native_nt_retirement_preserves_current_pending_and_legacy():
         finally:store.close()
 
 
+def test_native_vic_fresh_receipts_and_bodies_resume_after_interruption(monkeypatch):
+    from custom_components.fuel_prices_atlas import provider_snapshots as sources, vic_lifecycle
+    with private_fixture_parent() as parent, TemporaryDirectory(prefix='fpa-vic-fresh-',dir=parent) as temporary:
+        path=Path(temporary)/'VIC';old=NOW-timedelta(days=100)
+        def opened(create=False):
+            return routine_storage.Store(path,'VIC','fixture-account','fixture-connection',1000,
+                                         create=create,auto_fresh=True)
+        store=opened(True);roots=[]
+        try:
+            for i in range(40):
+                at=old+timedelta(minutes=i);raw=f'synthetic-price-{i}'.encode();root=sources.sha(raw)
+                roots.append(root)
+                envelope=sources.Envelope('VIC','prices',root,at,at,'trusted_transport').public()
+                request=store.reserve('prices',at,timedelta(0))
+                store.handoff(request,at);store.response(request,200,at)
+                store.io.write_once('body-'+root+'.bin',raw)
+                for phase,details in (
+                    ('download_completed',{'byte_count':len(raw),'envelope':envelope}),
+                    ('body_persisted',{}),
+                    ('validation_completed',{'reason_code':'vic_snapshot_accepted','accepted_records':1,'rejected_records':0}),
+                    ('publication_completed',{}),
+                ):vic_lifecycle.append(store,request,phase,at,details)
+                cache={'type':'VIC.Coherent.v1','accepted':[{'body_sha256':root}],'pending':[]}
+                diagnostic={'original_retained':True,'retention_verification':'persistent_readback_sha256',
+                            'response_envelope':envelope,'reason_code':'vic_snapshot_accepted',
+                            'accepted_records':1,'rejected_records':0}
+                store._append('finish',at,requests=[request],operation='prices',outcome='success',
+                              next_due=at.isoformat(),hold=None,cache=cache,processing_diagnostic=diagnostic)
+                if i%7==6:store.maintain_checkpoint(at,identity_sources=frozenset())
+            for i in range(32):store._append('resume',old+timedelta(minutes=41,seconds=i))
+            assert store.maintain_checkpoint(NOW,identity_sources=frozenset())
+            assert len(store.state()['retirement']['receipts'])==8
+            original=store._unlink_private_artifact;triggered=[]
+            def interrupted(io,name):
+                original(io,name)
+                if name.startswith('r-') and not triggered:
+                    triggered.append(name);raise OSError('synthetic interruption')
+            monkeypatch.setattr(store,'_unlink_private_artifact',interrupted)
+            with pytest.raises(OSError,match='synthetic interruption'):
+                store.maintain_checkpoint(NOW+timedelta(minutes=1),identity_sources=frozenset())
+            assert triggered and (path/('body-'+roots[0]+'.bin')).exists()
+        finally:store.close()
+        store=opened()
+        try:
+            for i in range(12):store.maintain_checkpoint(NOW+timedelta(minutes=2+i),identity_sources=frozenset())
+            state=store.state()
+            assert not state['retirement']['receipts'] and not state['retirement']['uncertain']
+            assert not (path/('body-'+roots[0]+'.bin')).exists()
+            assert (path/('body-'+roots[-1]+'.bin')).exists()
+            assert state['archived_usage']['per_operation']['prices']['charged']+len(store.charges())==40
+            phase_root=path.parent/'VIC-lifecycle'
+            assert not list(phase_root.glob('r-000000001-*.json'))
+            assert not list(phase_root.glob('r-000000001'))
+        finally:store.close()
+
+
 def test_native_batch_comparison_uses_real_private_locks_and_fsync(monkeypatch,record_property):
     """Report measurements, not a hardware-independent timing guarantee."""
     import json,statistics,time

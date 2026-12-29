@@ -14,6 +14,29 @@ from custom_components.fuel_prices_atlas import routine_storage
 from test_settings_backup import Request
 
 
+def test_vic_fresh_retirement_tracks_success_and_protects_failed_shared_roots():
+    from custom_components.fuel_prices_atlas.routine_retirement import PublicationBatch
+    roots=[f'{i:064x}' for i in range(1,5)]
+    def cache(*indexes):
+        return {'type':'VIC.Coherent.v1','accepted':[{'body_sha256':roots[i]} for i in indexes],
+                'pending':[]}
+    def accepted(index,current):
+        return {'outcome':'success','hold':None,'cache':current,'processing_diagnostic':{
+            'original_retained':True,'retention_verification':'persistent_readback_sha256',
+            'response_envelope':{'body_sha256':roots[index]}}}
+    plan={'scope':'vic_fresh_v1','queue':[],'protected':[],'uncertain':False}
+    batch=PublicationBatch('VIC',plan)
+    batch.apply(None,accepted(0,cache(0,1)))
+    batch.apply(cache(0,1),accepted(2,cache(1,2)))
+    assert batch.result()['queue']==[roots[0]]
+    batch.apply(cache(1,2),{'outcome':'processing_or_transport_failure','hold':None,'cache':None,
+                            'processing_diagnostic':{'response_envelope':{'body_sha256':roots[0]}}},failure_proven=True)
+    result=batch.result()
+    assert result['queue']==[] and result['protected']==[roots[0]] and result['uncertain'] is False
+    batch.apply(cache(1,2),{'outcome':'cancelled','hold':None,'cache':None})
+    assert batch.result()['uncertain'] is True
+
+
 def test_vic_retirement_holds_an_unverified_shared_lifecycle_body(monkeypatch):
     """A replay queue alone cannot prove that another VIC receipt is absent."""
     root='a'*64
@@ -42,6 +65,40 @@ def test_vic_retirement_hold_is_bounded_and_survives_store_recreation():
         after,changed=store._retire_bodies(state)
         assert after is state and changed is False
         assert after['retirement']['queue'] is queue
+
+
+def test_vic_fresh_retirement_rechecks_live_journal_identity_and_uncertainty(tmp_path,monkeypatch):
+    root='a'*64;other='b'*64
+    store=object.__new__(routine_storage.Store)
+    store.provider='VIC';store.path=tmp_path/'VIC';store._retirement_scan_cursor=0
+    removed=[];monkeypatch.setattr(store,'_remove_superseded_body',removed.append)
+    monkeypatch.setattr(store,'_checkpoint_projection',lambda state:state['projection'])
+    plan={'scope':'vic_fresh_v1','queue':[root,other],'protected':[],'uncertain':False}
+    state={'cache':None,'retirement':plan,'projection':{'events':[{'body_sha256':root}]}}
+    after,changed=store._retire_bodies(state,identity_sources={other})
+    assert after is state and not changed and removed==[]
+    after,changed=store._retire_bodies(state,identity_sources=set())
+    assert changed and removed==[other] and after['retirement']['queue']==[root]
+    after,changed=store._retire_bodies(after,identity_sources=set())
+    assert not changed and removed==[other]
+    uncertain={**state,'retirement':{**plan,'uncertain':True}}
+    assert store._retire_bodies(uncertain,identity_sources=set())==(uncertain,False)
+    assert store._retire_bodies(state,identity_sources=None)==(state,False)
+
+
+def test_vic_identity_snapshot_protects_current_previous_and_archived_claims():
+    from custom_components.fuel_prices_atlas import identity_registry as registry_module
+    registry=object.__new__(registry_module.Registry)
+    registry.closed=False;registry.status='ready';registry.generation='synthetic'
+    roots=[f'{n:064x}' for n in range(1,5)]
+    registry.state={'claim':'servo_saver_vic.stations.v1.'+roots[0]}
+    registry.previous={'source':roots[1]};registry.references=[]
+    config={'favourites':[{'identity':roots[2]}]}
+    archived={'saved':{'identity':roots[3]}}
+    assert registry.vic_protected_sources(config,archived)==frozenset(roots)
+    assert registry.vic_protected_sources({'ambiguous':'f'*65},archived) is None
+    registry.generation=None
+    assert registry.vic_protected_sources(config,archived) is None
 
 
 def test_nt_retirement_preserves_current_pending_and_held_cohorts():

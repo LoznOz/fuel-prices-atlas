@@ -1350,7 +1350,7 @@ class Host:
                         registry=getattr(monitors,'identity_registry',None)
                         selected=self.next_maintenance_provider()
                         if selected is None:return
-                        if (selected[0]!='QLD' or registry is None or monitors.lock.locked() or registry.lock.locked()):
+                        if (selected[0] not in ('QLD','VIC') or registry is None or monitors.lock.locked() or registry.lock.locked()):
                             await self.drained_io(self.maintain_storage,entry)
                         else:
                             async with monitors.lock,registry.lock:
@@ -1359,7 +1359,9 @@ class Host:
                                         and monitors.alias_storage_state=='available'):
                                     started=time.monotonic();selected_store=self.stores.get(selected[0])
                                     try:
-                                        sources=await self.drained_io(registry.unresolved_qld_sources,monitors.config,monitors.favourite_aliases)
+                                        snapshot=(registry.unresolved_qld_sources if selected[0]=='QLD'
+                                                  else registry.vic_protected_sources)
+                                        sources=await self.drained_io(snapshot,monitors.config,monitors.favourite_aliases)
                                     except BaseException:
                                         # A failed or cancelled identity precheck is
                                         # also a maintenance attempt. Preserve fair
