@@ -12,6 +12,8 @@ its evidence. This does not classify or delete any old files. A file-backed
 head-switch failure and reopen test also confirms the interim VIC body hold
 survives checkpoint interruption. The combined affected lane passed 117 tests
 and 53 subtests locally; native/POSIX and real HA lifecycle checks remain.
+An additional injected sibling-creation race passed in the 23-case focused
+fresh-store lane: setup rechecks under its parent lock before writing intent.
 This resolves neither the obsolete-body reference proof nor VIC body growth.
 
 Impact: VIC routine storage, replay and lifecycle originals, diagnostics,

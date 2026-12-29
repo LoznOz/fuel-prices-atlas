@@ -121,6 +121,28 @@ def test_vic_interrupted_fresh_creation_holds_new_sibling_evidence(tmp_path,monk
     assert not (root/'VIC-fresh-housekeeping-ready.json').exists()
 
 
+def test_vic_sibling_appearing_before_parent_lock_is_held(tmp_path,monkeypatch):
+    from contextlib import contextmanager
+    monkeypatch.setattr(routine_runtime,'Store',isolated.storage.Store)
+    monkeypatch.setattr(fuelcheck_storage,'PrivateDirectory',isolated.Disk)
+    (tmp_path/'.storage').mkdir()
+    root=tmp_path/'.storage'/'fuel_prices_au_routine_v1'
+    hass=SimpleNamespace(data={},config=SimpleNamespace(path=lambda *parts:str(tmp_path.joinpath(*parts))))
+    host=routine_runtime.Host(hass)
+    host.entry=lambda p:SimpleNamespace(data={'account_id':'account','connection_id':'connection'})
+    host.seed=lambda p:((),None);host.controls=lambda p:None
+    original=isolated.Disk.locked;created=[]
+    @contextmanager
+    def race(directory):
+        if directory.path==root and not created:
+            (root/'VIC-replay').mkdir();created.append(True)
+        with original(directory):yield
+    monkeypatch.setattr(isolated.Disk,'locked',race)
+    with pytest.raises(ValueError,match='vic_original_routine_evidence_missing'):
+        host.prepare('VIC',defaults('VIC'),first=True)
+    assert created and not (root/'VIC-fresh-housekeeping-intent.json').exists()
+
+
 def test_completed_vic_store_reopens_with_its_lifecycle_evidence(tmp_path,monkeypatch):
     monkeypatch.setattr(routine_runtime,'Store',isolated.storage.Store)
     monkeypatch.setattr(fuelcheck_storage,'PrivateDirectory',isolated.Disk)
