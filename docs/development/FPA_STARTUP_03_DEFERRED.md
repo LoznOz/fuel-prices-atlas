@@ -1,5 +1,16 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## Dev6 physical acceptance: blocking onboarding catalogue read
+
+The owner observed Home Assistant reporting blocking `read_text` and `open`
+from `provider_onboarding.py:14` during fresh native setup. Impact is native
+setup responsiveness and onboarding catalogue loading; definitions, provider
+controls and storage must remain unchanged. Scope: fresh and continuation
+coverage paths plus the adjacent panel catalogue consumer. Reproduce with the
+actual Home Assistant flow and blocking-operation detection, exercise first and
+repeat setup with offline data, then run affected flow and source/package gates.
+No live HAOS access or provider requests are authorised for this correction.
+
 ## VIC fresh-data retirement continuation — protected-reference guard
 
 ### Current implementation and remaining verification

@@ -427,9 +427,14 @@ async def boot(value):
         name = 'api:fpa_native_review:status'
         requires_auth = False
         async def get(self, request):
-            return self.json(dict(schema=SCHEMA, synthetic=True, revision=value['revision'],
+            status = dict(schema=SCHEMA, synthetic=True, revision=value['revision'],
                 review=value['review'], ha_core=CORE_VERSION, ha_frontend=FRONTEND_VERSION,
-                native_dialogs=hass.data['_fpa_native_review_availability']))
+                native_dialogs=hass.data['_fpa_native_review_availability'])
+            if os.environ.get('FPA_TEST_ONBOARDING_BLOCKING') == '1':
+                from custom_components.fuel_prices_atlas.provider_onboarding import guides
+                info = guides.cache_info()
+                status['onboarding_cache'] = {'hits': info.hits, 'misses': info.misses}
+            return self.json(status)
     original_http_init = HomeAssistantHTTP.__init__
     def create_http(http, *args, **kwargs):
         original_http_init(http, *args, **kwargs)
@@ -516,6 +521,16 @@ async def boot(value):
     else:
         hass.data['_fpa_native_review_availability'] = {'status':'ready'}
     await hass.async_start()
+    if os.environ.get('FPA_TEST_ONBOARDING_BLOCKING') == '1':
+        # Isolated acceptance worker only: enable HA's actual loop guard before
+        # the first real config flow. The catalogue has not been loaded here.
+        await hass.async_add_executor_job(importlib.import_module,
+                                          'custom_components.fuel_prices_atlas.provider_onboarding')
+        from homeassistant import block_async_io
+        block_async_io._IN_TESTS = False  # The owned worker must check real file calls.
+        block_async_io.enable()
+        assert {'read_text', 'open'} <= {call.function for call in block_async_io._BLOCKED_CALLS.calls}
+        print('FPA native onboarding blocking detector enabled', flush=True)
     return hass
 
 
