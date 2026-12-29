@@ -94,8 +94,9 @@ measurement describes its known locations and exclusions; Home Assistant Recorde
 is separate. A genuinely new, empty routine store is prepared for housekeeping
 before its first acquisition; verification is underway. Existing or ambiguous
 stores are not automatically migrated, and live migration and legacy deletion
-require separate approval. VIC's ordinary superseded source bodies can still
-accumulate; physical storage savings have not been established.
+require separate approval. New VIC stores can retire verified obsolete originals
+after the retained journal window; uncertain evidence remains held. Verification
+and physical storage savings remain outstanding.
 Synthetic Linux/Home Assistant and browser checks supplement local Windows tests;
 the candidate and its physical outcomes are not yet accepted. The published beta
 remains v0.2.0b5. See the [changelog](CHANGELOG.md) and

@@ -89,6 +89,8 @@ def compact_prefix(store, state, now):
     prefix = []
     safe_count = 0
     pending = set()
+    vic_fresh=store.provider=='VIC' and (state.get('retirement') or {}).get('scope')=='vic_fresh_v1'
+    completed=0
     for i,event in events:
         at = datetime.fromisoformat(event['at'])
         if i >= boundary or at >= cutoff:
@@ -107,6 +109,9 @@ def compact_prefix(store, state, now):
         prefix.append((i,event))
         if not pending and event['kind']=='finish':
             safe_count=len(prefix)
+            completed+=1
+            # Keep filesystem receipt checks and compaction work bounded.
+            if vic_fresh and completed>=8:break
     if not safe_count:
         return state
 
@@ -115,6 +120,32 @@ def compact_prefix(store, state, now):
     raw=[v for _,v in prefix]
     prefix_ids={i for i,v in prefix if v['kind']=='reserve'}
     removed_cycles=[v for v in raw if v['kind']=='finish']
+    if vic_fresh:
+        from . import vic_lifecycle
+        plan=dict(state['retirement']);receipts=list(plan.get('receipts',[]))
+        for cycle in removed_cycles:
+            diagnostic=cycle.get('processing_diagnostic') or {}
+            requests=cycle.get('requests') or []
+            valid=(cycle.get('outcome')=='success' and not cycle.get('hold') and len(requests)==1
+                   and diagnostic.get('original_retained') is True
+                   and diagnostic.get('retention_verification')=='persistent_readback_sha256')
+            if valid:
+                try:
+                    phases=vic_lifecycle.read(store,requests[0])
+                    valid=(all(name in phases for name in ('download_completed','body_persisted',
+                                                           'validation_completed','publication_completed'))
+                           and not any(name in phases for name in ('failure_observed','cancelled','publication_interrupted'))
+                           and phases['download_completed']['envelope']==diagnostic.get('response_envelope')
+                           and all(phases['validation_completed'].get(k)==diagnostic.get(k)
+                                   for k in ('reason_code','accepted_records','rejected_records')))
+                except (OSError,ValueError,KeyError,TypeError,RecursionError,OverflowError):valid=False
+            if valid:receipts.append(requests[0])
+            elif (cycle.get('outcome')!='success' and
+                  vic_lifecycle.retirement_failure_proven(store,cycle)):
+                pass  # Failed evidence remains retained; its root is protected.
+            else:plan['uncertain']=True
+        plan['receipts']=receipts
+        state=dict(state,retirement=plan)
     handoffs={v['request'] for v in raw if v['kind']=='handoff'}
     archive=state.get('archived_usage')
     local_state=dict(events=EventView(last,tuple(prefix)),cycles=removed_cycles,handoffs=handoffs)

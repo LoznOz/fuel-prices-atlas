@@ -54,6 +54,7 @@ class Store:
         self.path=Path(path);self.provider=provider;self.compliance_controls=compliance_controls
         self.local_replay=None
         self.expired_validation=None
+        self._vic_flat_lifecycle=False
         self._retirement_scan_cursor=0
         self.io=PrivateDirectory(path,create=create)
         try:self._initialize(provider,account,connection,ceiling,create,seed,_initial_load,auto_fresh,fresh_recovery)
@@ -97,6 +98,8 @@ class Store:
                 raise StorageError('routine_original_accounting_changed')
             self.ceiling=ceiling
             if intent is not None:self._prepare_fresh_locked()
+            if provider=='VIC' and intent is not None:
+                self._vic_flat_lifecycle=(self.state().get('retirement') or {}).get('scope')=='vic_fresh_v1'
             if _initial_load is not None:
                 # Consume one complete replay synchronously while this original
                 # private-directory lock and owner binding remain held. No replay
@@ -117,6 +120,8 @@ class Store:
         state=self._state([])
         state['legacy_body_roots']=[];state['legacy_retirement']={};state['legacy_event_proofs']=[]
         plan=seed_retirement(self.provider,state)
+        if self.provider=='VIC':
+            plan={'scope':'vic_fresh_v1','queue':[],'protected':[],'uncertain':False,'receipts':[]}
         if plan is not None:state['retirement']=plan
         empty_projection=self._checkpoint_projection(state)
         if self._has_fence():
@@ -551,8 +556,27 @@ class Store:
                     if self.provider=='QLD' and state.get('retirement') is not None:
                         plan=release_identity_roots(state['retirement'],cache_roots(state['cache']),identity_sources)
                         state=dict(state,retirement=plan)
-                    state,retired=self._retire_bodies(state,identity_sources=identity_sources,
-                        extra_protected=state['legacy_body_roots'],legacy_sorted=True)
+                    receipt_retired=False
+                    if self.provider=='VIC':
+                        try:state,receipt_retired=self._retire_vic_receipt(state)
+                        except (ValueError,TypeError,KeyError,RecursionError,OverflowError):
+                            # An invalid receipt holds retirement, not the
+                            # independently safe accounting checkpoint.
+                            plan=state.get('retirement') or {}
+                            if plan.get('scope')!='vic_fresh_v1':raise
+                            state=dict(state,retirement=dict(plan,uncertain=True))
+                            receipt_retired=True
+                            _LOGGER.warning('VIC receipt retirement held: lifecycle evidence requires review')
+                    try:
+                        state,body_retired=self._retire_bodies(state,identity_sources=identity_sources,
+                            extra_protected=state['legacy_body_roots'],legacy_sorted=True)
+                    except (ValueError,TypeError,KeyError,RecursionError,OverflowError):
+                        plan=state.get('retirement') or {}
+                        if self.provider!='VIC' or plan.get('scope')!='vic_fresh_v1':raise
+                        state=dict(state,retirement=dict(plan,uncertain=True))
+                        body_retired=True
+                        _LOGGER.warning('VIC body retirement held: original evidence requires review')
+                    retired=receipt_retired or body_retired
                 else:
                     retired=False
                 if len(tail)<32 and not retired:
@@ -569,7 +593,12 @@ class Store:
                         if remaining is not None:state=dict(state,closed_vic_validation=receipt)
                         if remaining is False:
                             root=receipt['retained_price_sha256']
-                            state['retirement']=dict(queue=sorted({root}-cache_roots(state['cache'])),protected=[])
+                            plan=state.get('retirement') or {}
+                            if plan.get('scope')=='vic_fresh_v1':
+                                state['retirement']=dict(plan,queue=sorted(set(plan['queue'])-{root}),
+                                                         protected=sorted(set(plan['protected'])|{root}))
+                            else:
+                                state['retirement']=dict(queue=sorted({root}-cache_roots(state['cache'])),protected=[])
                 compacted=compact_prefix(self,state,utc(now))
                 journal.checkpoint(CheckpointAnchor(head['tip'],head['digest']),
                                    self._checkpoint_projection(compacted),previous=head)
@@ -580,6 +609,33 @@ class Store:
     def _retire_bodies(self,state,*,identity_sources=None,extra_protected=(),legacy_sorted=False):
         plan=state.get('retirement')
         if plan is None or not plan['queue']:
+            return state,False
+        if self.provider=='VIC':
+            # Only a queue established on the empty fresh origin carries the
+            # complete failure history. Legacy/unknown plans remain held.
+            if (plan.get('scope')!='vic_fresh_v1' or plan.get('uncertain') is not False
+                    or plan.get('receipts') or type(identity_sources) not in (set,frozenset)
+                    or extra_protected):return state,False
+            replay=self.path.parent/'VIC-replay'
+            if replay.is_symlink():return state,False
+            if replay.exists():
+                expired=replay/'expired-validation.json'
+                if expired.is_symlink() or replay_may_have_caches(replay) is not False:return state,False
+                if expired.exists() and not state.get('closed_vic_validation'):return state,False
+            projection=self._checkpoint_projection(state)
+            projection.pop('retirement',None)
+            raw=encode(projection).lower()
+            if len(raw)>MAX_BYTES:return state,False
+            protected=cache_roots(state['cache']) | set(plan['protected']) | set(identity_sources)
+            queue=plan['queue'];start=self._retirement_scan_cursor%len(queue)
+            for offset in range(min(RETIRE_SCAN_LIMIT,len(queue))):
+                index=(start+offset)%len(queue);root=queue[index]
+                if root in protected or root.encode('ascii') in raw:continue
+                self._remove_superseded_body(root)
+                remaining=queue[:index]+queue[index+1:]
+                self._retirement_scan_cursor=index%len(remaining) if remaining else 0
+                return dict(state,retirement=dict(plan,queue=remaining)),True
+            self._retirement_scan_cursor=(start+min(RETIRE_SCAN_LIMIT,len(queue)))%len(queue)
             return state,False
         if legacy_sorted:
             # The restored legacy-root array was verified strictly sorted below.
@@ -635,6 +691,35 @@ class Store:
         return dict(state,retirement=updated,
                     identity_documents=[d for d in documents if d['body_sha256'] not in retired]),True
 
+    def _retire_vic_receipt(self,state):
+        """Remove one verified, compacted successful flat phase receipt."""
+        plan=state.get('retirement') or {};queue=plan.get('receipts',[])
+        if (plan.get('scope')!='vic_fresh_v1' or plan.get('uncertain') is not False
+                or not queue or os.name!='posix' or not self._vic_flat_lifecycle):
+            return state,False
+        replay=self.path.parent/'VIC-replay'
+        if replay.is_symlink():return state,False
+        if replay.exists():
+            if replay_may_have_caches(replay) is not False:return state,False
+            expired=replay/'expired-validation.json'
+            if expired.is_symlink() or expired.exists() and not state.get('closed_vic_validation'):
+                return state,False
+        request=queue[0]
+        if type(request) is not int or request<=0:raise StorageError('vic_receipt_retirement_invalid')
+        from . import vic_lifecycle
+        try:parent=PrivateDirectory(self.path.parent/'VIC-lifecycle')
+        except OSError as error:raise StorageError('vic_receipt_directory_unavailable') from error
+        try:
+            with parent.locked():
+                # The committed checkpoint proves this was a closed success.
+                # Validate remaining phases; missing leaves allow crash replay.
+                vic_lifecycle.read(self,request)
+                for phase in vic_lifecycle._PHASES:
+                    leaf=f'r-{request:09d}-'+phase.replace('_','-')+'.json'
+                    self._unlink_private_artifact(parent,leaf)
+        finally:parent.close()
+        return dict(state,retirement=dict(plan,receipts=queue[1:])),True
+
     def _retire_legacy_events(self,state):
         ranges=state.get('legacy_retirement')
         if not ranges:
@@ -660,7 +745,30 @@ class Store:
     def _remove_superseded_body(self,root):
         if re.fullmatch('[0-9a-f]{64}',root) is None:
             raise StorageError('routine_body_retirement_root_invalid')
-        self._unlink_private_artifact(self.io,'body-'+root+'.bin')
+        name='body-'+root+'.bin'
+        if self.provider!='VIC':
+            self._unlink_private_artifact(self.io,name);return
+        if os.name!='posix':raise StorageError('routine_body_retirement_unsupported')
+        from ._private_posix import _version
+        directory=self.io.directory
+        if not directory.exists(name):return  # An earlier interrupted pass unlinked it.
+        fd=directory._open_read(name)
+        try:
+            before=directory._regular(fd,name)
+            if before.st_size>MAX_BYTES:raise StorageError('vic_body_retirement_size_invalid')
+            digestor=hashlib.sha256();total=0
+            while True:
+                chunk=os.read(fd,1024*1024)
+                if not chunk:break
+                total+=len(chunk)
+                if total>MAX_BYTES:raise StorageError('vic_body_retirement_size_invalid')
+                digestor.update(chunk)
+            if (_version(before)!=_version(directory._regular(fd,name)) or total!=before.st_size
+                    or digestor.hexdigest()!=root):
+                raise StorageError('vic_body_retirement_integrity')
+            directory.check()
+            os.unlink(name,dir_fd=directory.fd);os.fsync(directory.fd);directory.check()
+        finally:os.close(fd)
 
     @staticmethod
     def _unlink_private_artifact(io,name):
@@ -831,9 +939,15 @@ class Store:
             elif kind=='finish':
                 if not event['requests'] or any(r not in pending for r in event['requests']):raise StorageError('routine_completion_conflict')
                 for r in event['requests']:pending.pop(r)
-                if retirement is not None and event.get('cache') is not None:
+                if retirement is not None and (event.get('cache') is not None or
+                        self.provider=='VIC' and retirement.get('scope')=='vic_fresh_v1'):
                     if retirement_batch is None:retirement_batch=PublicationBatch(self.provider,retirement)
-                    retirement_batch.apply(cache,event)
+                    proven=False
+                    if (self.provider=='VIC' and retirement.get('scope')=='vic_fresh_v1'
+                            and event.get('outcome')!='success'):
+                        from .vic_lifecycle import retirement_failure_proven
+                        proven=retirement_failure_proven(self,event)
+                    retirement_batch.apply(cache,event,failure_proven=proven)
                 cycles.append(event);hold=event['hold'];next_due[event['operation']]=utc(datetime.fromisoformat(event['next_due']))
                 if event.get('cache') is not None:cache=event['cache'];last_success[event['operation']]=utc(datetime.fromisoformat(event['at']))
             elif kind=='seed_cache':

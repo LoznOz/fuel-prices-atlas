@@ -255,6 +255,31 @@ class Registry:
         self._qld_maintenance_bound_hold=False
         return frozenset(sources)
 
+    def vic_protected_sources(self,config,archived):
+        """Bounded snapshot of hashes in saved claims and identity evidence."""
+        if self.closed or self.status!='ready' or self.generation is None:
+            return None
+        stack=[self.state,self.previous,self.references,config,archived];roots=set();visited=0;text_bytes=0
+        try:
+            while stack:
+                value=stack.pop();visited+=1
+                if visited>100000:return None
+                if isinstance(value,dict):
+                    if len(value)+len(stack)+visited>100000:return None
+                    stack.extend(value.keys());stack.extend(value.values())
+                elif isinstance(value,(list,tuple)):
+                    if len(value)+len(stack)+visited>100000:return None
+                    stack.extend(value)
+                elif isinstance(value,str):
+                    text_bytes+=len(value)
+                    if text_bytes>4*1024*1024:return None
+                    for match in re.finditer(r'[0-9a-fA-F]{64,}',value):
+                        if len(match.group())!=64:return None
+                        roots.add(match.group().lower())
+                elif value is not None and type(value) not in (int,float,bool):return None
+        except (TypeError,ValueError):return None
+        return frozenset(roots)
+
     def _maintenance_identity_hold(self,reason):
         if not getattr(self,'_qld_maintenance_bound_hold',False):
             import logging

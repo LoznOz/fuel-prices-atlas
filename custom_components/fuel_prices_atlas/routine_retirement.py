@@ -7,6 +7,27 @@ _EMBEDDED_ROOT=re.compile(r'[0-9a-fA-F]{64,}')
 LEGACY_CLASSIFICATION_NODE_LIMIT=1_000_000
 LEGACY_CLASSIFICATION_TEXT_LIMIT=32*1024*1024
 
+def _vic_diagnostic_roots(value):
+    """Boundedly retain every hash named by failed VIC diagnostic evidence."""
+    roots=set();stack=[value];visited=0;text_size=0
+    while stack:
+        item=stack.pop();visited+=1
+        if visited>10000:return None
+        if isinstance(item,dict):
+            if len(item)*2+len(stack)+visited>10000:return None
+            stack.extend(item.keys());stack.extend(item.values())
+        elif isinstance(item,(list,tuple)):
+            if len(item)+len(stack)+visited>10000:return None
+            stack.extend(item)
+        elif isinstance(item,str):
+            text_size+=len(item)
+            if text_size>1024*1024:return None
+            for match in _EMBEDDED_ROOT.finditer(item):
+                if len(match.group())!=64:return None
+                roots.add(match.group().lower())
+        elif item is not None and type(item) not in (int,float,bool):return None
+    return roots
+
 def classify_legacy_prices(provider,state,legacy_roots,*,expected_tip=None,protected_sources=None):
     """Classify only proven price-only roots from the complete cutover journal.
 
@@ -219,10 +240,36 @@ class PublicationBatch:
         self.provider=provider;self.plan=plan
         self.queue=set(plan['queue']);self.protected=set(plan['protected'])
         self.identity=set(plan.get('identity',()))
+        self.uncertain=bool(plan.get('uncertain',False))
         self.changed=False
 
-    def apply(self,previous,outcome):
+    def apply(self,previous,outcome,*,failure_proven=False):
         cache=outcome.get('cache')
+        if self.provider=='VIC' and self.plan.get('scope')=='vic_fresh_v1':
+            self.changed=True
+            diagnostic=outcome.get('processing_diagnostic') or {}
+            envelope=diagnostic.get('response_envelope') or {}
+            root=envelope.get('body_sha256')
+            bound=(diagnostic.get('original_retained') is True
+                   and diagnostic.get('retention_verification')=='persistent_readback_sha256'
+                   and isinstance(root,str) and _ROOT.fullmatch(root) is not None)
+            accepted=(outcome.get('outcome')=='success' and not outcome.get('hold')
+                      and bound and cache is not None and root in cache_roots(cache))
+            if not accepted:
+                # Failed or incomplete phase recording can leave an additional
+                # body not named by the finish diagnostic. Do not assume a
+                # single diagnostic hash exhausts its lifecycle evidence.
+                referenced=_vic_diagnostic_roots(diagnostic)
+                if referenced is None:self.uncertain=True
+                else:self.protected.update(referenced)
+                if not failure_proven:self.uncertain=True
+            if cache is not None:
+                active=cache_roots(cache);old=cache_roots(previous)
+                if accepted:self.queue.update(old-active)
+                else:self.protected.update(old | active)
+                self.queue.difference_update(active)
+            self.queue.difference_update(self.protected)
+            return
         if cache is None:return
         first=not self.changed
         self.changed=True
@@ -247,7 +294,10 @@ class PublicationBatch:
 
     def result(self):
         if not self.changed:return self.plan
-        if self.provider=='VIC':return dict(self.plan,queue=sorted(self.queue))
+        if self.provider=='VIC':
+            if self.plan.get('scope')=='vic_fresh_v1':
+                return dict(self.plan,queue=sorted(self.queue),protected=sorted(self.protected),uncertain=self.uncertain)
+            return dict(self.plan,queue=sorted(self.queue))
         return dict(self.plan,queue=sorted(self.queue),protected=sorted(self.protected),identity=sorted(self.identity))
 
 

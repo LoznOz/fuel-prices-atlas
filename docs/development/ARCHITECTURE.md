@@ -43,13 +43,22 @@ runs at most one due provider's maintenance pass off the event loop and drains i
 on cancellation. A loaded store has at least five minutes between maintenance
 starts; the timer continues to check each minute and retries missed turns. This
 does not alter provider acquisition schedules. Recurring body retirement and
-the legacy marker have separate authority; the legacy marker also enables body
-retirement. The legacy journal remains intact until retirement is authorised.
+the legacy marker have separate authority; the broad legacy marker does not
+authorise automatic legacy deletion. The legacy journal remains intact until
+separately authorised retirement.
 Open VIC replay and unresolved identity dependencies retain source evidence.
 A later coherent VIC publication permits a verified expired-validation result
 to remain as a compact outcome. QLD historical catalogues can be retired once
 the committed local registry no longer needs them. Physical Home Assistant
 acceptance remains separate.
+
+For genuinely new VIC stores, request-bound phase records share one private
+directory. Compaction checks up to eight old closed cycles per pass and records
+verified successful receipts for later bounded removal. Retirement removes at
+most one successful receipt and one obsolete body per pass, after checking the
+retained journal, live replay and a bounded identity snapshot. Failed or
+unverified evidence holds VIC retirement; existing stores retain their former
+layout and are not implicitly migrated. Accounting summaries survive compaction.
 
 At most 64 queued roots are examined and 32 selected for body retirement per
 pass; legacy event retirement remains separately controlled and processes at

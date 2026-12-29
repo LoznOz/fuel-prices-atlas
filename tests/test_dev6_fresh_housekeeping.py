@@ -79,6 +79,87 @@ def test_wa_invalid_connection_does_not_probe_outside_storage(tmp_path,monkeypat
     assert not (tmp_path/'.storage'/'fuel_prices_au_routine_v1'/'WA').exists()
 
 
+@pytest.mark.parametrize('sibling',('VIC-lifecycle','VIC-replay'))
+def test_vic_orphan_evidence_does_not_create_a_fresh_accounting_store(sibling,tmp_path,monkeypatch):
+    monkeypatch.setattr(routine_runtime,'Store',isolated.storage.Store)
+    monkeypatch.setattr(fuelcheck_storage,'PrivateDirectory',isolated.Disk)
+    private=tmp_path/'.storage';private.mkdir()
+    root=private/'fuel_prices_au_routine_v1';root.mkdir()
+    evidence=root/sibling;evidence.mkdir()
+    (evidence/'retained').write_bytes(b'synthetic evidence')
+    hass=SimpleNamespace(data={},config=SimpleNamespace(path=lambda *parts:str(tmp_path.joinpath(*parts))))
+    host=routine_runtime.Host(hass)
+    host.entry=lambda p:SimpleNamespace(data={'account_id':'account','connection_id':'connection'})
+    host.seed=lambda p:((),None);host.controls=lambda p:None
+    with pytest.raises(ValueError,match='vic_original_routine_evidence_missing'):
+        host.prepare('VIC',defaults('VIC'),first=True)
+    assert not (root/'VIC').exists()
+    assert not (root/'VIC-fresh-housekeeping-intent.json').exists()
+    assert (evidence/'retained').read_bytes()==b'synthetic evidence'
+
+
+def test_vic_interrupted_fresh_creation_holds_new_sibling_evidence(tmp_path,monkeypatch):
+    monkeypatch.setattr(routine_runtime,'Store',isolated.storage.Store)
+    monkeypatch.setattr(fuelcheck_storage,'PrivateDirectory',isolated.Disk)
+    (tmp_path/'.storage').mkdir()
+    hass=SimpleNamespace(data={},config=SimpleNamespace(path=lambda *parts:str(tmp_path.joinpath(*parts))))
+    host=routine_runtime.Host(hass)
+    host.entry=lambda p:SimpleNamespace(data={'account_id':'account','connection_id':'connection'})
+    host.seed=lambda p:((),None);host.controls=lambda p:None
+    original=isolated.Disk.write_once
+    def interrupt(directory,name,raw):
+        original(directory,name,raw)
+        if name=='VIC-fresh-housekeeping-intent.json':raise OSError('synthetic interruption')
+    monkeypatch.setattr(isolated.Disk,'write_once',interrupt)
+    with pytest.raises(OSError):host.prepare('VIC',defaults('VIC'),first=True)
+    monkeypatch.setattr(isolated.Disk,'write_once',original)
+    root=tmp_path/'.storage'/'fuel_prices_au_routine_v1'
+    (root/'VIC').mkdir();(root/'VIC-lifecycle').mkdir()
+    with pytest.raises(ValueError,match='vic_original_routine_evidence_missing'):
+        host.prepare('VIC',defaults('VIC'))
+    assert not (root/'VIC'/'origin.json').exists()
+    assert not (root/'VIC-fresh-housekeeping-ready.json').exists()
+
+
+def test_vic_sibling_appearing_before_parent_lock_is_held(tmp_path,monkeypatch):
+    from contextlib import contextmanager
+    monkeypatch.setattr(routine_runtime,'Store',isolated.storage.Store)
+    monkeypatch.setattr(fuelcheck_storage,'PrivateDirectory',isolated.Disk)
+    (tmp_path/'.storage').mkdir()
+    root=tmp_path/'.storage'/'fuel_prices_au_routine_v1'
+    hass=SimpleNamespace(data={},config=SimpleNamespace(path=lambda *parts:str(tmp_path.joinpath(*parts))))
+    host=routine_runtime.Host(hass)
+    host.entry=lambda p:SimpleNamespace(data={'account_id':'account','connection_id':'connection'})
+    host.seed=lambda p:((),None);host.controls=lambda p:None
+    original=isolated.Disk.locked;created=[]
+    @contextmanager
+    def race(directory):
+        if directory.path==root and not created:
+            (root/'VIC-replay').mkdir();created.append(True)
+        with original(directory):yield
+    monkeypatch.setattr(isolated.Disk,'locked',race)
+    with pytest.raises(ValueError,match='vic_original_routine_evidence_missing'):
+        host.prepare('VIC',defaults('VIC'),first=True)
+    assert created and not (root/'VIC-fresh-housekeeping-intent.json').exists()
+
+
+def test_completed_vic_store_reopens_with_its_lifecycle_evidence(tmp_path,monkeypatch):
+    monkeypatch.setattr(routine_runtime,'Store',isolated.storage.Store)
+    monkeypatch.setattr(fuelcheck_storage,'PrivateDirectory',isolated.Disk)
+    (tmp_path/'.storage').mkdir()
+    hass=SimpleNamespace(data={},config=SimpleNamespace(path=lambda *parts:str(tmp_path.joinpath(*parts))))
+    host=routine_runtime.Host(hass)
+    host.entry=lambda p:SimpleNamespace(data={'account_id':'account','connection_id':'connection'})
+    host.seed=lambda p:((),None);host.controls=lambda p:None
+    store=host.prepare('VIC',defaults('VIC'),first=True)
+    root=store.path.parent;store.close();host.stores.pop('VIC')
+    (root/'VIC-lifecycle').mkdir()
+    store=host.prepare('VIC',defaults('VIC'))
+    assert store.state()['legacy_body_roots']==[]
+    assert not store.charges()
+    store.close()
+
+
 @pytest.mark.parametrize('interruption',('parent_intent','provider_directory','parent_ready'))
 def test_host_recovers_fresh_store_interrupted_before_or_after_directory(interruption,tmp_path,monkeypatch):
     monkeypatch.setattr(routine_runtime,'Store',isolated.storage.Store)

@@ -1,5 +1,162 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## VIC fresh-data retirement continuation — protected-reference guard
+
+### Current implementation and remaining verification
+
+The corrected isolated Linux acceptance run 52480462060 passed all 45 native
+cases, including real private-file corruption, interrupted receipt removal,
+restart, accounting, Stats before/after and event-loop progress. The matching
+runtime/test fingerprint also passed the complete hosted contribution run
+52480852955, including Chromium and WebKit; its commit adds only the reviewed
+owner-decision record to the native source. Full local lanes passed 1,671 Atlas
+cases plus 21 subtests (26 Linux-only skips) and 926 library cases. The
+checksum-verified and locally restored receipts pass investigation gates
+G-01 through G-06. Exact final-package review, physical HAOS storage outcomes,
+the owner-operated installation decision and public b6 remain outstanding.
+
+Native run 52479830021 passed the new retirement, partial-interruption,
+restart, accounting and event-loop assertions, then failed its combined Stats
+file/byte comparison. The authored price bodies were only a few bytes each;
+checkpoint metadata may have outweighed their removal. The fixture now uses
+larger synthetic bodies and the two Stats assertions are separate, so any
+remaining mismatch is identifiable. This is a test-fixture hypothesis pending
+the next native run, not a physical-storage result or a passing native claim.
+
+Fresh VIC origins now establish a separate retirement scope before their first
+request. Superseded cache roots enter the existing durable checkpoint plan;
+the retained journal, current/pending cache, identity snapshot and replay
+receipts protect references. Compaction considers at most eight closed cycles
+per pass, validates their request-bound lifecycle phases, and queues only
+verified successful receipts. An ambiguous failure or missing/conflicting
+phase evidence holds VIC retirement. Proven failed originals and hashes in
+their supporting diagnostics are protected; accounting compaction is
+independent. A bounded saved-identity snapshot is
+taken under the existing monitor and registry locks. If it is unavailable or
+over its limit, body retirement is held.
+
+New VIC phase receipts share one private directory and lock, allowing one
+closed receipt and one obsolete body to be removed per maintenance pass without
+removing lock files. Each body is rehashed through its pinned file descriptor;
+corrupt or changed originals are held and accounting compaction continues.
+Receipt removal and body removal are restartable after
+interruption; the committed queue remains the authority. Current, pending,
+replay, identity and uncertain evidence remain retained. Existing stores and
+their legacy receipt directories do not acquire this fresh-only scope. An older
+build does not understand the new flat fresh-store receipt layout, so rollback
+after new acquisitions requires a separately reviewed recovery plan; do not
+silently downgrade or discard accounting.
+
+Local affected verification passed 159 cases and 53 subtests, including
+synthetic generation rollover, a failed checkpoint switch, receipt interruption,
+identity and replay holds. The native POSIX case is enrolled for real private
+locks, fsync, restart and interrupted receipt removal. Final-source full,
+native, package and review gates and physical storage acceptance remain open.
+An unresolved lifecycle or identity hold can retain data indefinitely; it is
+not reported as successful retirement. No live changes or requests were made.
+
+### Historical original-byte consumers and retention boundary
+
+`Store.load_cache` rereads and validates the current VIC accepted and pending
+documents, the station namespace anchor and source bodies named by current
+station metadata. These remain necessary for restart and identity continuity
+for as long as those references remain active. `vic_lifecycle.reconcile` uses
+the exact request-bound downloaded body for an unfinished reservation. It must
+remain available until that uncertainty is closed. `vic_replay._verified_price`
+uses the exact original of an eligible rejected price cycle, while
+`read_expired_validation` also rereads that cycle's bound reference quartet.
+Open replay or unclosed validation therefore retains those originals and its
+journal addresses; a closed validation receipt can supply scheduling metadata
+without reading its former body. Failures and incomplete or corrupt evidence
+remain protected unless their status is proven.
+
+`vic_lifecycle.public` reads the latest request's phase records for diagnostics,
+not all old response bodies. `vic_beta.bootstrap` reads the latest diagnostic
+metadata. Routine usage accounting uses journal events and the existing
+`archived_usage` projection, not the source bytes. An old successful price body
+that is no longer a cache, metadata, identity, diagnostic or replay input does
+not have a discovered runtime byte consumer solely because a historical phase
+receipt still records its hash. That observation is not permission to leave a
+receipt falsely claiming availability: retiring its source must leave truthful
+retention evidence or expire the now-unneeded receipt under a crash-safe rule.
+
+Existing `compact_prefix` establishes a conservative 92-day accounting and
+recent-cycle boundary, and refuses compaction during pending work, holds or
+active replay. It does not currently establish the lifecycle-receipt boundary,
+classify shared roots, or retire any VIC originals. The simplest candidate
+direction is to use its closed successful prefix and retain compact accounting
+and diagnostic evidence, while preserving open/failed/replay and identity roots.
+It still requires a bounded proof for hash reuse across newer and uncertain
+requests, atomic ordering around checkpoint and receipt retirement, and
+protection of VIC identity claims outside the current cache. No deletion rule
+or bounded-growth result is claimed until those transitions are implemented
+and verified.
+
+Focused source-consumer checks: the existing synthetic reference-refresh,
+metadata restore, replay/expired-replay restart and interrupted replay-receipt
+tests passed (five cases). These verify the present consumers, not a new
+retention rule or sustained storage bound. No provider calls were made.
+
+Continuation: the VIC fresh-store proof also needs to cover sibling evidence.
+The original host logic allowed a new routine store while an orphaned
+`VIC-lifecycle` or `VIC-replay` existed. Both cases were reproduced in
+isolated tests before correction. Preparation now holds a missing store with
+either sibling, and holds an interrupted fresh initialization if such evidence
+appears before completion; a completed store can still reopen normally with
+its evidence. This does not classify or delete any old files. A file-backed
+head-switch failure and reopen test also confirms the interim VIC body hold
+survives checkpoint interruption. The combined affected lane passed 117 tests
+and 53 subtests locally; native/POSIX and real HA lifecycle checks remain.
+An additional injected sibling-creation race passed in the 23-case focused
+fresh-store lane: setup rechecks under its parent lock before writing intent.
+This resolves neither the obsolete-body reference proof nor VIC body growth.
+
+The identity boundary is not limited to the active VIC cache: saved or
+imported associations may outlive a provider store, and VIC's identity
+namespace embeds the original station-body hash. The existing bounded
+`unresolved_qld_sources` lookup is QLD-specific; it is not evidence that VIC
+claims have been covered. A fresh-only deletion design must either prove a
+candidate cannot be an identity source across those claims or take an
+appropriately bounded, lifecycle-safe VIC claim snapshot. If that proof is
+unavailable, retain the body. This is a concrete dependency, not authority to
+classify or remove old installation data.
+
+Impact: VIC routine storage, replay and lifecycle originals, diagnostics,
+identity, crash recovery and accounting; no acquisition-policy change. The
+required rule must apply only to provably fresh data, retain any shared,
+failed, active, replay, identity or uncertain reference, and bound the whole
+maintenance pass. Existing journal checkpoint and retirement machinery and the
+fresh-store origin binding remain the intended foundation; this is not a
+legacy-cleanup project.
+
+An isolated regression demonstrated that the existing VIC replay retirement
+queue can remove a queued root without checking independent lifecycle receipts
+for another reference to that content hash. A provisional guard now holds VIC
+body retirement rather than making that unsupported assumption. It leaves the
+queue unchanged, performs no queue scan, and leaves normal journal compaction
+independent. This is a conservative safety fix, **not** a VIC growth fix.
+The new direct test first failed on the original code and passed with the guard;
+the focused VIC/storage lane passed 35 tests, fresh-store/inventory lane 20,
+and ED-32/storage lane 94 plus 53 subtests. The additional hold/recreation
+test proves an opaque queue is neither iterated nor changed; it is not a native
+restart, interruption or whole-pass workload measurement.
+
+The unresolved proof is that old successful receipt references may be retired
+without losing active/failed/replay/identity evidence, including when content
+hashes are shared. Prefix compaction archives journal events but does not
+retire request-bound lifecycle receipts. A bounded incremental proof needs a
+durable recovery boundary that remains valid if acquisition or a crash occurs
+between slices. Before implementing removal, specify and test those transitions
+and their treatment of incomplete or corrupt receipts. Retain uncertain bodies.
+Then verify complete isolated first acquisition, restart, interruptions, long
+workload and Stats; run source-bound full/native/package/review gates before a
+new candidate. No claims of bounded VIC growth or physical acceptance are made.
+
+This continuation lives in `codex/fpa-dev6-vic-fresh-retention` based on
+`909a24f`; the prior candidate and matching review remain preserved. Current
+work is uncommitted and not an installable candidate. No live HAOS, provider,
+migration or deletion action was performed.
+
 ## Fresh-store automatic housekeeping — impact and verification scope
 
 **VIC body-growth limitation:** the fresh v2 checkpoint enables the existing

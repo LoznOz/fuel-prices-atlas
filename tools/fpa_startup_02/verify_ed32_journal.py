@@ -1285,6 +1285,175 @@ def test_incomplete_vic_replay_scan_preserves_retryable_receipt(tmp_path,monkeyp
     assert store.state()['closed_vic_validation']==receipt
 
 
+def test_vic_held_body_survives_checkpoint_failure_and_restart(tmp_path):
+    """An unproven replay candidate remains intact through a failed head switch."""
+    store=storage.Store(tmp_path/'VIC','VIC','account','connection',1000,create=True,auto_fresh=True)
+    raw=b'synthetic retained VIC original';root=hashlib.sha256(raw).hexdigest()
+    body=store.path/('body-'+root+'.bin');body.write_bytes(raw)
+    handle=store._open_journal()
+    try:
+        anchor,projection,tail,_,head=handle.load()
+        state=store._state(tail,base=store._restore_projection(anchor,projection))
+        state['retirement']={'queue':[root],'protected':[]}
+        handle.checkpoint(anchor,store._checkpoint_projection(state),previous=head)
+    finally:handle.close()
+    for i in range(32):store._append('resume',NOW+timedelta(seconds=i))
+    Disk.fail_head=True
+    try:
+        with unittest.TestCase().assertRaises(OSError):store.maintain_checkpoint(NOW+timedelta(minutes=1))
+    finally:Disk.fail_head=False
+    assert body.read_bytes()==raw
+    store.close()
+    store=storage.Store(tmp_path/'VIC','VIC','account','connection',1000,auto_fresh=True)
+    try:
+        assert store.state()['retirement']['queue']==[root]
+        assert store.maintain_checkpoint(NOW+timedelta(minutes=2))
+        assert store.state()['retirement']['queue']==[root]
+        assert body.read_bytes()==raw
+    finally:store.close()
+
+
+def test_vic_fresh_successful_generations_compact_and_retire_after_restart(tmp_path,monkeypatch):
+    store=storage.Store(tmp_path/'VIC','VIC','account','connection',1000,create=True,auto_fresh=True)
+    old=NOW-timedelta(days=100)
+    roots=[f'{n:064x}' for n in range(1,81)]
+    def phases(_store,request):
+        root=roots[(request-1)//4]
+        return {'download_completed':{'envelope':{'body_sha256':root}},'body_persisted':{},
+                'validation_completed':{},'publication_completed':{}}
+    monkeypatch.setitem(sys.modules,PACKAGE+'.vic_lifecycle',SimpleNamespace(read=phases))
+    def retire_receipt(state):
+        plan=state['retirement'];queue=plan.get('receipts',[])
+        if not queue:return state,False
+        return dict(state,retirement=dict(plan,receipts=queue[1:])),True
+    for i,root in enumerate(roots):
+        at=old+timedelta(minutes=i)
+        request=store.reserve('prices',at,timedelta(0))
+        store.handoff(request,at);store.response(request,200,at)
+        cache={'type':'VIC.Coherent.v1','accepted':[{'body_sha256':root}],'pending':[]}
+        diagnostic={'original_retained':True,'retention_verification':'persistent_readback_sha256',
+                    'response_envelope':{'body_sha256':root}}
+        store._append('finish',at,requests=[request],operation='prices',outcome='success',
+                      next_due=at.isoformat(),hold=None,cache=cache,processing_diagnostic=diagnostic)
+        if i%7==6:store.maintain_checkpoint(at,identity_sources=frozenset())
+    for i in range(32):store._append('resume',old+timedelta(minutes=81,seconds=i))
+    assert store.maintain_checkpoint(NOW,identity_sources=frozenset())
+    state=store.state();assert state['retirement']['scope']=='vic_fresh_v1'
+    assert len(state['cycles'])==72
+    store._retire_vic_receipt=retire_receipt
+    for _ in range(100):
+        state=store.state()
+        if len(state['cycles'])==32 and len(state['retirement']['receipts'])==1:break
+        assert store.maintain_checkpoint(NOW,identity_sources=frozenset())
+    else:raise AssertionError('receipt backlog did not drain')
+    store.close()
+    store=storage.Store(tmp_path/'VIC','VIC','account','connection',1000,auto_fresh=True)
+    removed=[];store._remove_superseded_body=removed.append;store._retire_vic_receipt=retire_receipt
+    try:
+        Disk.fail_head=True
+        try:
+            with unittest.TestCase().assertRaises(OSError):
+                store.maintain_checkpoint(NOW+timedelta(minutes=1),identity_sources=frozenset())
+        finally:Disk.fail_head=False
+        assert len(removed)==1 and removed[0] in store.state()['retirement']['queue']
+        store.close()
+        store=storage.Store(tmp_path/'VIC','VIC','account','connection',1000,auto_fresh=True)
+        store._remove_superseded_body=removed.append;store._retire_vic_receipt=retire_receipt
+        assert store.maintain_checkpoint(NOW+timedelta(minutes=1),identity_sources=frozenset())
+        assert len(removed)==2 and removed[0]==removed[1] and removed[0] in roots[:48]
+        assert removed[0] not in {d['body_sha256'] for d in store.state()['cache']['accepted']}
+        archived=store.state()['archived_usage']['per_operation']['prices']['charged']
+        assert archived+len(store.charges())==80
+        for i in range(80):
+            if not store.maintain_checkpoint(NOW+timedelta(minutes=2+i),identity_sources=frozenset()):break
+        assert set(removed)==set(roots[:48])
+        assert not set(removed)&set(roots[48:])
+        assert len(store.state()['cycles'])==32
+    finally:store.close()
+
+
+def test_vic_late_lifecycle_failure_holds_fresh_retirement(tmp_path,monkeypatch):
+    store=storage.Store(tmp_path/'VIC','VIC','account','connection',1000,create=True,auto_fresh=True)
+    old=NOW-timedelta(days=100)
+    def phases(_store,request):
+        root=f'{(request-1)//4+1:064x}'
+        result={'download_completed':{'envelope':{'body_sha256':root}},'body_persisted':{},
+                'validation_completed':{},'publication_completed':{}}
+        if request==1:result['publication_interrupted']={}
+        return result
+    monkeypatch.setitem(sys.modules,PACKAGE+'.vic_lifecycle',SimpleNamespace(read=phases))
+    try:
+        for i in range(40):
+            at=old+timedelta(minutes=i);root=f'{i+1:064x}'
+            request=store.reserve('prices',at,timedelta(0))
+            store.handoff(request,at);store.response(request,200,at)
+            cache={'type':'VIC.Coherent.v1','accepted':[{'body_sha256':root}],'pending':[]}
+            diagnostic={'original_retained':True,'retention_verification':'persistent_readback_sha256',
+                        'response_envelope':{'body_sha256':root}}
+            store._append('finish',at,requests=[request],operation='prices',outcome='success',
+                          next_due=at.isoformat(),hold=None,cache=cache,processing_diagnostic=diagnostic)
+            if i%7==6:store.maintain_checkpoint(at,identity_sources=frozenset())
+        for i in range(32):store._append('resume',old+timedelta(minutes=41,seconds=i))
+        assert store.maintain_checkpoint(NOW,identity_sources=frozenset())
+        assert store.state()['retirement']['uncertain'] is True
+        removed=[];store._remove_superseded_body=removed.append
+        assert not store.maintain_checkpoint(NOW+timedelta(minutes=1),identity_sources=frozenset())
+        assert removed==[]
+    finally:store.close()
+
+
+def test_vic_invalid_receipt_holds_retirement_without_blocking_checkpoint(tmp_path,monkeypatch):
+    store=storage.Store(tmp_path/'VIC','VIC','account','connection',1000,create=True,auto_fresh=True)
+    handle=store._open_journal()
+    try:
+        anchor,projection,tail,_,head=handle.load()
+        state=store._state(tail,base=store._restore_projection(anchor,projection))
+        state['retirement']=dict(state['retirement'],receipts=[1],queue=['a'*64])
+        handle.checkpoint(anchor,store._checkpoint_projection(state),previous=head)
+    finally:handle.close()
+    for i in range(32):store._append('resume',NOW+timedelta(seconds=i))
+    monkeypatch.setattr(store,'_retire_vic_receipt',lambda state:(_ for _ in ()).throw(ValueError('corrupt phase')))
+    removed=[];store._remove_superseded_body=removed.append
+    assert store.maintain_checkpoint(NOW+timedelta(minutes=1),identity_sources=frozenset())
+    assert store.state()['retirement']['uncertain'] is True
+    assert store.state()['retirement']['receipts']==[1] and removed==[]
+    store.close()
+    store=storage.Store(tmp_path/'VIC','VIC','account','connection',1000,auto_fresh=True)
+    try:
+        assert store.state()['retirement']['uncertain'] is True
+        assert store.state()['retirement']['queue']==['a'*64]
+    finally:store.close()
+
+
+def test_vic_missing_receipt_directory_is_classified_for_safe_hold(tmp_path,monkeypatch):
+    store=object.__new__(storage.Store)
+    store.path=tmp_path/'VIC';store._vic_flat_lifecycle=True
+    state={'retirement':{'scope':'vic_fresh_v1','queue':[],'protected':[],
+                         'uncertain':False,'receipts':[1]}}
+    monkeypatch.setattr(storage,'os',SimpleNamespace(name='posix'))
+    monkeypatch.setitem(sys.modules,PACKAGE+'.vic_lifecycle',SimpleNamespace())
+    with unittest.TestCase().assertRaisesRegex(ValueError,'vic_receipt_directory_unavailable'):
+        store._retire_vic_receipt(state)
+    assert state['retirement']['receipts']==[1]
+
+
+def test_vic_invalid_body_holds_retirement_without_blocking_checkpoint(tmp_path,monkeypatch):
+    store=storage.Store(tmp_path/'VIC','VIC','account','connection',1000,create=True,auto_fresh=True)
+    handle=store._open_journal()
+    try:
+        anchor,projection,tail,_,head=handle.load()
+        state=store._state(tail,base=store._restore_projection(anchor,projection))
+        state['retirement']=dict(state['retirement'],queue=['a'*64])
+        handle.checkpoint(anchor,store._checkpoint_projection(state),previous=head)
+    finally:handle.close()
+    for i in range(32):store._append('resume',NOW+timedelta(seconds=i))
+    monkeypatch.setattr(store,'_retire_bodies',lambda *args,**kwargs:(_ for _ in ()).throw(RecursionError('corrupt body')))
+    assert store.maintain_checkpoint(NOW+timedelta(minutes=1),identity_sources=frozenset())
+    assert store.state()['retirement']['uncertain'] is True
+    assert store.state()['retirement']['queue']==['a'*64]
+    store.close()
+
+
 def test_sustained_large_queue_allows_async_loop_progress(tmp_path):
     import asyncio,os,time,tracemalloc
     store=storage.Store(tmp_path/'NSW','NSW','account','connection',1000,create=True)
