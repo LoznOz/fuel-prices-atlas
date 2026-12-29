@@ -16,6 +16,16 @@ An additional injected sibling-creation race passed in the 23-case focused
 fresh-store lane: setup rechecks under its parent lock before writing intent.
 This resolves neither the obsolete-body reference proof nor VIC body growth.
 
+The identity boundary is not limited to the active VIC cache: saved or
+imported associations may outlive a provider store, and VIC's identity
+namespace embeds the original station-body hash. The existing bounded
+`unresolved_qld_sources` lookup is QLD-specific; it is not evidence that VIC
+claims have been covered. A fresh-only deletion design must either prove a
+candidate cannot be an identity source across those claims or take an
+appropriately bounded, lifecycle-safe VIC claim snapshot. If that proof is
+unavailable, retain the body. This is a concrete dependency, not authority to
+classify or remove old installation data.
+
 Impact: VIC routine storage, replay and lifecycle originals, diagnostics,
 identity, crash recovery and accounting; no acquisition-policy change. The
 required rule must apply only to provably fresh data, retain any shared,
