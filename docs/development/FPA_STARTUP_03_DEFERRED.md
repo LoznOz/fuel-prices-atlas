@@ -4,6 +4,14 @@
 
 ### Current implementation and remaining verification
 
+Native run 52479830021 passed the new retirement, partial-interruption,
+restart, accounting and event-loop assertions, then failed its combined Stats
+file/byte comparison. The authored price bodies were only a few bytes each;
+checkpoint metadata may have outweighed their removal. The fixture now uses
+larger synthetic bodies and the two Stats assertions are separate, so any
+remaining mismatch is identifiable. This is a test-fixture hypothesis pending
+the next native run, not a physical-storage result or a passing native claim.
+
 Fresh VIC origins now establish a separate retirement scope before their first
 request. Superseded cache roots enter the existing durable checkpoint plan;
 the retained journal, current/pending cache, identity snapshot and replay

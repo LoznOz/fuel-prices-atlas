@@ -359,7 +359,7 @@ def test_native_vic_fresh_receipts_and_bodies_resume_after_interruption(monkeypa
         store=opened(True);roots=[]
         try:
             for i in range(40):
-                at=old+timedelta(minutes=i);raw=f'synthetic-price-{i}'.encode();root=sources.sha(raw)
+                at=old+timedelta(minutes=i);raw=f'synthetic-price-{i}-'.encode()*2048;root=sources.sha(raw)
                 roots.append(root)
                 envelope=sources.Envelope('VIC','prices',root,at,at,'trusted_transport').public()
                 request=store.reserve('prices',at,timedelta(0))
@@ -421,7 +421,8 @@ def test_native_vic_fresh_receipts_and_bodies_resume_after_interruption(monkeypa
             assert (path/('body-'+roots[-1]+'.bin')).exists()
             assert state['archived_usage']['per_operation']['prices']['charged']+len(store.charges())==40
             after=inventory();assert after['coverage']=='complete'
-            assert after['files']<before['files'] and after['logical_bytes']<before['logical_bytes']
+            assert after['files']<before['files']
+            assert after['logical_bytes']<before['logical_bytes']
             record_property('fpa_vic_fresh_maintenance_v1',json.dumps({**observed,
                 'files_before':before['files'],'files_after':after['files'],
                 'bytes_before':before['logical_bytes'],'bytes_after':after['logical_bytes']},
