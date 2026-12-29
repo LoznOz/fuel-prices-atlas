@@ -17,7 +17,14 @@ The existing `lru_cache` and the onboarding JSON definitions are unchanged.
 Affected offline onboarding, compliance and CI-preparation checks pass 174 cases,
 including one cold
 worker-thread read followed by cache reuse. The real HA blocking-detector
-journey and final candidate gates remain pending at this checkpoint.
+journey on desktop and phone passed run 52518878699 after the correction;
+before-fix run 52518432112 reproduced the warning. Isolated native Linux
+acceptance 52519271147 passed 45 cases. Hosted runtime run 52518941620 passed
+1,698 cases and 21 subtests, but evidence export correctly refused the stale
+collection pin; the reviewed inventory adds exactly the one new test and
+removes none. A Windows local full run had five private-directory inventory
+failures in the sandbox (1,667 passed, 26 skipped, 21 subtests); the hosted
+Linux suite passed those tests. Final source/package gates remain pending.
 
 ## VIC fresh-data retirement continuation — protected-reference guard
 

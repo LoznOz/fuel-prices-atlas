@@ -39,12 +39,12 @@
   ],
   "native_evidence": {
     "linux-posix": {
-      "file": "dev6-vicfresh-gates/native-atlas.json",
-      "sha256": "531d2be6f47583b29afb35cc5819baed11dff9e868e147a4477726ef031f153a"
+      "file": "onboarding-gates/native-atlas.json",
+      "sha256": "3bad5f83a19b10450e3798eaa33ec66651021f48d581fd59987f98ce35f48c21"
     },
     "linux-core": {
-      "file": "dev6-vicfresh-gates/native-atlas.json",
-      "sha256": "531d2be6f47583b29afb35cc5819baed11dff9e868e147a4477726ef031f153a"
+      "file": "onboarding-gates/native-atlas.json",
+      "sha256": "3bad5f83a19b10450e3798eaa33ec66651021f48d581fd59987f98ce35f48c21"
     },
     "linux-library": {
       "file": "dev6-native-normalized-safeguards/native-library.json",
@@ -56,7 +56,7 @@
   "component_notices": {},
   "expected_collections": {
     "library": "facda61ba351f891c5879e5340b8f874e613e4ed5dae4c3731a14f163e467cf7",
-    "atlas": "520d419e5ff918a4f5b06f19e57dca9062c56f6bf6a611dbd62634e850408be8",
+    "atlas": "80d1364ca2a3c8859d5e974fe0e46033221b30fea59422cbdf9cdc8619d7232a",
     "native": "8f73a23c3d940cdb1c42dcb56a177f699e639414f93d9700fbf8c6f712f54281"
   },
   "expected_fixture_profiles": {
@@ -78,15 +78,15 @@
     "nsw_tas_fuel"
   ],
   "privacy_evidence": {
-    "file": "dev6-vicfresh-gates/privacy-review.json",
-    "sha256": "f79bd502056cc89b90e47dfb363bb401a63999392d75f5dcd5d7a9390fbfc067"
+    "file": "onboarding-gates/privacy-review.json",
+    "sha256": "07f60f4d0dee49bf931020e3ee31cf28364c5ab2b7b1327aa07380d560241e58"
   },
   "adversarial_evidence": {
-    "file": "dev6-vicfresh-gates/adversarial-review.json",
-    "sha256": "7889e37f8b8b10e3adc94216d0a7cd946a2e83aa8f506f05ecbee9a3106d6698"
+    "file": "onboarding-gates/adversarial-review.json",
+    "sha256": "706fb33a2074f42a26cec4c648201c3b1f86c7a8837176a36f4f8ee3d7532756"
   },
   "metadata_evidence": {
-    "file": "dev6-vicfresh-gates/metadata-review.json",
-    "sha256": "2426d9144f8172c00f6797a5d7c011a31be9f83c7f9c822768423f9ce22269ea"
+    "file": "onboarding-gates/metadata-review.json",
+    "sha256": "8cd1f3232b4df656a0fd16c1296f7717e581f7e17afd55bbadf2474a17448177"
   }
 }

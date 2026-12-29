@@ -4,8 +4,8 @@
 
 - Correct the physically observed native setup event-loop file read by loading
   the cached provider onboarding catalogue through Home Assistant's executor.
-  Provider definitions and setup behaviour are unchanged. Native verification
-  and physical acceptance of the correction remain outstanding.
+  Provider definitions and setup behaviour are unchanged. Isolated native HA
+  blocking-detector checks passed; physical re-acceptance remains outstanding.
 - Hold legacy or uncertain VIC body retirement while independent lifecycle and
   identity references cannot be ruled out. Journal compaction remains separate.
 - Hold fresh VIC accounting creation if its routine store is missing or its
