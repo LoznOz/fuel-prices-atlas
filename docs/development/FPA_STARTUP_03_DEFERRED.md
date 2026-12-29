@@ -2,6 +2,48 @@
 
 ## VIC fresh-data retirement continuation — protected-reference guard
 
+### Historical original-byte consumers and retention boundary
+
+`Store.load_cache` rereads and validates the current VIC accepted and pending
+documents, the station namespace anchor and source bodies named by current
+station metadata. These remain necessary for restart and identity continuity
+for as long as those references remain active. `vic_lifecycle.reconcile` uses
+the exact request-bound downloaded body for an unfinished reservation. It must
+remain available until that uncertainty is closed. `vic_replay._verified_price`
+uses the exact original of an eligible rejected price cycle, while
+`read_expired_validation` also rereads that cycle's bound reference quartet.
+Open replay or unclosed validation therefore retains those originals and its
+journal addresses; a closed validation receipt can supply scheduling metadata
+without reading its former body. Failures and incomplete or corrupt evidence
+remain protected unless their status is proven.
+
+`vic_lifecycle.public` reads the latest request's phase records for diagnostics,
+not all old response bodies. `vic_beta.bootstrap` reads the latest diagnostic
+metadata. Routine usage accounting uses journal events and the existing
+`archived_usage` projection, not the source bytes. An old successful price body
+that is no longer a cache, metadata, identity, diagnostic or replay input does
+not have a discovered runtime byte consumer solely because a historical phase
+receipt still records its hash. That observation is not permission to leave a
+receipt falsely claiming availability: retiring its source must leave truthful
+retention evidence or expire the now-unneeded receipt under a crash-safe rule.
+
+Existing `compact_prefix` establishes a conservative 92-day accounting and
+recent-cycle boundary, and refuses compaction during pending work, holds or
+active replay. It does not currently establish the lifecycle-receipt boundary,
+classify shared roots, or retire any VIC originals. The simplest candidate
+direction is to use its closed successful prefix and retain compact accounting
+and diagnostic evidence, while preserving open/failed/replay and identity roots.
+It still requires a bounded proof for hash reuse across newer and uncertain
+requests, atomic ordering around checkpoint and receipt retirement, and
+protection of VIC identity claims outside the current cache. No deletion rule
+or bounded-growth result is claimed until those transitions are implemented
+and verified.
+
+Focused source-consumer checks: the existing synthetic reference-refresh,
+metadata restore, replay/expired-replay restart and interrupted replay-receipt
+tests passed (five cases). These verify the present consumers, not a new
+retention rule or sustained storage bound. No provider calls were made.
+
 Continuation: the VIC fresh-store proof also needs to cover sibling evidence.
 The original host logic allowed a new routine store while an orphaned
 `VIC-lifecycle` or `VIC-replay` existed. Both cases were reproduced in
