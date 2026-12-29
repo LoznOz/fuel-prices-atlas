@@ -333,6 +333,7 @@ class Host:
                 except FileNotFoundError:return False
                 return True
             wa_slots=False
+            vic_evidence=False
             if p=='WA':
                 connection=entry.data['connection_id']
                 if type(connection) is not str or not connection or any(c in connection for c in '/\\:'):
@@ -341,6 +342,13 @@ class Host:
                     f'fuel_prices_atlas.wa_cache_{connection}_{slot}'))) for slot in (0,1))
                 if wa_slots and not path.exists():
                     raise StorageError('wa_original_routine_accounting_missing')
+            if p=='VIC':
+                # These independent receipts may outlive a lost routine store.
+                # Never create fresh accounting over evidence of an unknown
+                # earlier VIC origin, including a broken link.
+                vic_evidence=any(present(root/name) for name in ('VIC-lifecycle','VIC-replay'))
+                if vic_evidence and not present(path):
+                    raise StorageError('vic_original_routine_evidence_missing')
             operation='routine_open_store'
             def initial_load(candidate,state):
                 nonlocal operation
@@ -351,6 +359,12 @@ class Host:
             parent=PrivateDirectory(root)
             try:
                 with parent.locked():
+                    if p=='VIC':
+                        # Recheck under the fresh-initialization parent lock;
+                        # an earlier observation is not a durable authority.
+                        vic_evidence=any(present(root/name) for name in ('VIC-lifecycle','VIC-replay'))
+                        if vic_evidence and not present(path):
+                            raise StorageError('vic_original_routine_evidence_missing')
                     names=parent.names();intent=None;completed=False
                     if marker in names:
                         intent=decode(parent.read(marker))
@@ -378,6 +392,8 @@ class Host:
                         parent.write_once(marker,encode(intent))
                         if decode(parent.read(marker))!=intent:raise StorageError('routine_fresh_parent_intent_unverified')
                     pending=intent is not None and not completed
+                    if p=='VIC' and pending and vic_evidence:
+                        raise StorageError('vic_original_routine_evidence_missing')
                     create=(first or pending) and not path.exists()
                     if pending and create and path.with_name(p+'-journal-v2').exists():
                         raise StorageError('routine_fresh_journal_ambiguous')

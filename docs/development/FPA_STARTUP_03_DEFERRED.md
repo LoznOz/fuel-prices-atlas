@@ -2,6 +2,18 @@
 
 ## VIC fresh-data retirement continuation — protected-reference guard
 
+Continuation: the VIC fresh-store proof also needs to cover sibling evidence.
+The original host logic allowed a new routine store while an orphaned
+`VIC-lifecycle` or `VIC-replay` existed. Both cases were reproduced in
+isolated tests before correction. Preparation now holds a missing store with
+either sibling, and holds an interrupted fresh initialization if such evidence
+appears before completion; a completed store can still reopen normally with
+its evidence. This does not classify or delete any old files. A file-backed
+head-switch failure and reopen test also confirms the interim VIC body hold
+survives checkpoint interruption. The combined affected lane passed 117 tests
+and 53 subtests locally; native/POSIX and real HA lifecycle checks remain.
+This resolves neither the obsolete-body reference proof nor VIC body growth.
+
 Impact: VIC routine storage, replay and lifecycle originals, diagnostics,
 identity, crash recovery and accounting; no acquisition-policy change. The
 required rule must apply only to provably fresh data, retain any shared,

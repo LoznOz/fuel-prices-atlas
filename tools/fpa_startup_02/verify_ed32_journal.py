@@ -1285,6 +1285,34 @@ def test_incomplete_vic_replay_scan_preserves_retryable_receipt(tmp_path,monkeyp
     assert store.state()['closed_vic_validation']==receipt
 
 
+def test_vic_held_body_survives_checkpoint_failure_and_restart(tmp_path):
+    """An unproven replay candidate remains intact through a failed head switch."""
+    store=storage.Store(tmp_path/'VIC','VIC','account','connection',1000,create=True,auto_fresh=True)
+    raw=b'synthetic retained VIC original';root=hashlib.sha256(raw).hexdigest()
+    body=store.path/('body-'+root+'.bin');body.write_bytes(raw)
+    handle=store._open_journal()
+    try:
+        anchor,projection,tail,_,head=handle.load()
+        state=store._state(tail,base=store._restore_projection(anchor,projection))
+        state['retirement']={'queue':[root],'protected':[]}
+        handle.checkpoint(anchor,store._checkpoint_projection(state),previous=head)
+    finally:handle.close()
+    for i in range(32):store._append('resume',NOW+timedelta(seconds=i))
+    Disk.fail_head=True
+    try:
+        with unittest.TestCase().assertRaises(OSError):store.maintain_checkpoint(NOW+timedelta(minutes=1))
+    finally:Disk.fail_head=False
+    assert body.read_bytes()==raw
+    store.close()
+    store=storage.Store(tmp_path/'VIC','VIC','account','connection',1000,auto_fresh=True)
+    try:
+        assert store.state()['retirement']['queue']==[root]
+        assert store.maintain_checkpoint(NOW+timedelta(minutes=2))
+        assert store.state()['retirement']['queue']==[root]
+        assert body.read_bytes()==raw
+    finally:store.close()
+
+
 def test_sustained_large_queue_allows_async_loop_progress(tmp_path):
     import asyncio,os,time,tracemalloc
     store=storage.Store(tmp_path/'NSW','NSW','account','connection',1000,create=True)

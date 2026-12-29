@@ -5,6 +5,9 @@
 - Hold queued VIC body retirement while independent lifecycle and identity
   references cannot be ruled out. Journal compaction remains separate; VIC
   original-body growth remains unresolved and physical savings unverified.
+- Hold fresh VIC accounting creation if its routine store is missing or its
+  initialization is incomplete while separate VIC lifecycle or replay evidence
+  exists. Completed stores can reopen with their own evidence.
 
 ## Unreleased — v0.2.0b6.dev6 controlled test candidate
 
