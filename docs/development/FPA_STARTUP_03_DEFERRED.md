@@ -1,5 +1,49 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## Dev6 physical observations — 30 December
+
+Owner reports active checkpoint and routine housekeeping authority, separate
+recurring-body markers present and broad legacy markers absent in the displayed
+NSW/ACT/TAS, QLD, VIC, WA and NT reviews. This is activation evidence, not a
+deletion or sustained-growth result. Known-location allocated storage was
+15,671,296 bytes at 11:20 PM on 29 December and 42,598,400 bytes at 11:19 AM
+on 30 December; preserve the original screenshots and exclusions and do not
+extrapolate a long-term rate.
+
+Impact before implementation: support-centre presentation only for timestamps
+and age precision; no stored or machine-readable data change. Check component
+setup and nested routine-restore timing semantics against existing sanitised
+evidence and investigate the owner-reported 214 VIC rejections without provider
+requests. Exercise local time, seconds, invalid/missing values and raw-export
+preservation, plus relevant browser presentation and diagnostics tests. A
+shared HA process RSS is not an FPA-specific memory measurement.
+
+Evidence reviewed: `async_setup` measures `component_setup` around `_async_setup`;
+that operation awaits `routine_runtime.setup`, whose `routine_restore` timer
+includes executor queue and the `Host.restore` worker. The worker timer measures
+the worker itself, not another independent stage; provider restore spans are
+nested in it. Do not add these measurements. The retained 6 December b5 report
+measured 98.374 s component setup and 96.018 s routine restore (96.016 s worker,
+about 45.95 s worker CPU); it is not a measurement of the current installation.
+Existing synthetic warm-run comparisons and the previously corrected WA lock
+inversion do not establish the cause or a present performance defect. Current
+stage breakdown and workload evidence remain needed for a defensible diagnosis.
+
+The available sanitised 6 December report has 239 VIC excluded records, with
+235 reporting both unavailable and missing/null price and four identity
+continuity conflicts. Issue counts can overlap; they are not additive. This
+older report cannot identify the owner-reported 214. VIC evidence distinguishes
+independent row exclusions from fatal snapshot issues; the corresponding
+current `issue_counts`, totals and decision are required before classifying the
+214 as expected filtering or defect. Do not weaken identity or admission checks.
+
+The cache presentation correction formats the recognised last successful
+acquisition locally with seconds and formats the reported age into whole units.
+The support object and downloaded JSON retain the exact machine timestamp and
+numeric seconds. Offline WebKit and Chromium synthetic journeys checked the
+actual screen and raw downloadable blob across phone, tablet and desktop; native
+Windows HA dialogs remain unavailable and physical acceptance is separate.
+
 ## Dev6 physical acceptance: blocking onboarding catalogue read
 
 The owner observed Home Assistant reporting blocking `read_text` and `open`

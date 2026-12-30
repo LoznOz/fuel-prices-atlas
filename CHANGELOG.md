@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — v0.2.0b6.dev7 controlled test candidate
+
+- Present cache acquisition timestamps locally with seconds and show a readable
+  age, while retaining exact machine-readable diagnostic values.
+- Carry forward the Dev6 native onboarding blocking-call correction. Physical
+  acceptance, storage outcomes and public b6 release remain outstanding.
+
 ## Unreleased working continuation — not a new candidate
 
 - Correct the physically observed native setup event-loop file read by loading

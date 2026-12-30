@@ -212,6 +212,15 @@ physical HAOS and accepted by the owner.
 
 ## Mandatory verified UI Review: releases and development candidates
 
+Owner decision, 30 December 2026: every distinct installable development build
+must increment its development version. Following the previously delivered
+`v0.2.0b6.dev6` candidates, the next build is `v0.2.0b6.dev7`, unless a later
+version has already been delivered. Match the manifest, visible interface,
+package filename, delivery directory, UI Review and verification record; bind
+each delivery to its exact source and ZIP SHA-256. Preserve historical ZIPs,
+review revisions and references. Rollback guidance must account for changed
+data formats, provider accounting, holds and storage changes after upgrade.
+
 Identify reviews by FPA's public release version, for example `v0.2.0b5`.
 Development candidates use `<intended-version>-candidate-<commit12>` and display
 the intended release plus the complete exact source commit. Dev identifiers are

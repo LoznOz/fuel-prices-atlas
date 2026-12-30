@@ -95,10 +95,21 @@ const out=process.argv[2],engine=process.argv[3]||'chromium';fs.mkdirSync(out,{r
   await page.evaluate(()=>panel.editTestLocation());await root.locator('dialog').getByRole('button',{name:'Back',exact:true}).click();assert.equal(await root.locator('dialog').count(),0);
   if(device==='desktop')await page.screenshot({path:path.join(out,theme+'-locations.png'),fullPage:true});
   await page.evaluate(()=>{
-   const previous=panel.api.bind(panel);panel.api=(operation,payload)=>operation==='support'?Promise.resolve({health_performance:{},provider_api_activity:{},cache_data_quality:{},integration_environment:{},troubleshooting_support:{},background_updates_recovery:{VIC:{updates_configured:true,recovery_action:'wait',acquisition_permitted:false,data_impact:'Saved prices remain available under their eligibility rules.',next_permitted_attempt:'2026-12-02T05:00:00Z',validation:{published_observations:7105},last_verified_acquisition:{http_status:200}}}}):previous(operation,payload);
+   const previous=panel.api.bind(panel);panel.api=(operation,payload)=>operation==='support'?Promise.resolve({health_performance:{},provider_api_activity:{},cache_data_quality:{VIC:{last_successful_acquisition:'2026-12-16T12:23:05.123456+00:00',acquisition_age_seconds:93784.987654,rejected_records:214}},integration_environment:{},troubleshooting_support:{},background_updates_recovery:{VIC:{updates_configured:true,recovery_action:'wait',acquisition_permitted:false,data_impact:'Saved prices remain available under their eligibility rules.',next_permitted_attempt:'2026-12-02T05:00:00Z',validation:{published_observations:7105},last_verified_acquisition:{http_status:200}}}}):previous(operation,payload);
    panel.showSection('settings');
   });
   await root.locator('#settings').getByText('Diagnostics & support',{exact:true}).click();
+  const cache=root.locator('.support-centre details').filter({hasText:'Cache & data quality'}).first();
+  await cache.locator('summary').first().click();await cache.getByText('Cache & data quality details',{exact:true}).click();
+  const cacheText=await cache.innerText();
+  assert.match(cacheText,/16 Dec 2026, 11:23:05\s*pm/i);
+  assert.match(cacheText,/1 day 2 hours 3 minutes 5 seconds/);
+  assert.doesNotMatch(cacheText,/2026-12-16T12:23:05|93784\.987654/);
+  await page.evaluate(()=>{window.supportBlobs=[];window.realBlobUrl=URL.createObjectURL;URL.createObjectURL=blob=>{window.supportBlobs.push(blob);return window.realBlobUrl(blob);};});
+  await root.getByRole('button',{name:'Download sanitised diagnostics',exact:true}).click();
+  const supportRaw=await page.evaluate(async()=>{const blob=window.supportBlobs.find(item=>item.type==='application/json');const result=await blob.text();URL.createObjectURL=window.realBlobUrl;return result;});
+  const supportJson=JSON.parse(supportRaw);assert.equal(supportJson.cache_data_quality.VIC.last_successful_acquisition,'2026-12-16T12:23:05.123456+00:00');
+  assert.equal(supportJson.cache_data_quality.VIC.acquisition_age_seconds,93784.987654);
   const recovery=root.locator('.support-centre').getByText('Background updates & recovery',{exact:true});await recovery.click();
   assert.match(await root.locator('.support-centre').innerText(),/Victoria — Operational/);
   assert.match(await root.locator('.support-centre').innerText(),/Updates eligible from/);
