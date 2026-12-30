@@ -106,6 +106,8 @@ const out=process.argv[2],engine=process.argv[3]||'chromium';fs.mkdirSync(out,{r
   assert.match(cacheText,/1 day 2 hours 3 minutes 5 seconds/);
   assert.match(cacheText,/acquisition age/);assert.doesNotMatch(cacheText,/acquisition age seconds/);
   assert.doesNotMatch(cacheText,/2026-12-16T12:23:05|93784\.987654/);
+  const cacheWidth=await page.evaluate(()=>{const main=panel.shadowRoot.querySelector('main');return {client:main.clientWidth,scroll:main.scrollWidth};});
+  assert(cacheWidth.scroll<=cacheWidth.client+1,`Cache diagnostics overflow at ${device}: ${JSON.stringify(cacheWidth)}`);
   await page.evaluate(()=>{window.supportBlobs=[];window.realBlobUrl=URL.createObjectURL;URL.createObjectURL=blob=>{window.supportBlobs.push(blob);return window.realBlobUrl(blob);};});
   await root.getByRole('button',{name:'Download sanitised diagnostics',exact:true}).click();
   const supportRaw=await page.evaluate(async()=>{const blob=window.supportBlobs.find(item=>item.type==='application/json');const result=await blob.text();URL.createObjectURL=window.realBlobUrl;return result;});

@@ -1,5 +1,22 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## Dev7 review finding — phone diagnostic overflow
+
+The exact Dev7 package review detected horizontal overflow in Cache & data
+quality on the 390 px synthetic phone. Nested diagnostic definition lists each
+reserve a fixed-width label column, clipping the data. Impact is support-screen
+presentation only; fix the phone layout and exercise the actual nested cache
+view on phone, tablet and desktop, preserving the raw export and all prior
+reviews. The Dev7 ZIP and its failed preflight remain retained. As this requires
+a distinct installable build after Dev7 was assembled, the next build is Dev8
+under the owner's incrementing version rule.
+
+The phone layout stacks support details and wraps long values within their
+container; wider layouts retain their existing grid. Synthetic source captures
+show no horizontal overflow on phone, tablet or desktop. The changed support
+journey and raw JSON export passed WebKit and Chromium at all three sizes and
+both themes. Final source, package and exact-ZIP review gates remain required.
+
 ## Physical Dev startup identity and log-volume investigation
 
 The owner reports a completed `slow_success` owner-entry setup of 80.213 s,

@@ -2128,6 +2128,7 @@ function fpaInstallAtlasUx(Panel){
 }
 const FPA_ATLAS_STYLE=`
 .support-links{display:flex;flex-wrap:wrap;gap:12px;margin-block:16px}.support-links a{padding:8px 0}.provider-summary{display:grid;grid-template-columns:minmax(9em,auto) 1fr;gap:6px 14px}.provider-summary dd{margin:0}.search-order button[aria-pressed=true]{position:relative;z-index:1;border:2px solid var(--accent-ink);border-radius:9px}.location-dialog-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-bottom:12px}.place-editor .temporary-map{margin-block:8px}.place-editor .map-location-tools{margin-block:8px}
+@media(max-width:600px){.support-centre .provider-summary{display:block}.support-centre .provider-summary dd{margin:0 0 8px 12px;overflow-wrap:anywhere}}
 
 .category-help-toolbar{display:flex;justify-content:flex-end;min-height:44px}
 #locations .saved-places,#locations .location-alternatives,#locations .test-locations{max-width:720px;padding:12px;box-sizing:border-box}

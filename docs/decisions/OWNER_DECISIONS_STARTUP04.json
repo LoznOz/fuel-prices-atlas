@@ -222,6 +222,14 @@
       "code_sha256": "b5d932ac8ab07013af0c0109c243c5cd5eee97cf4b81a0feb389c36c3c30bfa9",
       "held": ["live_reset_or_deletion", "provider_requests", "main_integration", "public_release"]
     },
+    "B6-DEV8-CACHE-LAYOUT-CONTROLLED-20261230": {
+      "actions": ["create_installation_package", "verify_contents_provenance_checksum", "deliver_fpa_dev_zip", "installation_rollback_instructions"],
+      "source": "Owner authorised the controlled candidate, correcting physical findings and incrementing each distinct development build; the assembled Dev7 review exposed phone overflow.",
+      "conditions": ["all_G01_through_G06", "source_bound_native_acceptance", "matching_hosted_browser_verification", "exact_ZIP_review_activation", "disclose_incomplete_storage_and_reset", "disclose_vic_uncertainty_holds_and_rollback"],
+      "version": "v0.2.0b6.dev8",
+      "code_sha256": "0eaa1bdd8c37a4ba9680fd54e4d83c1dcf1c7ada368f17dd0e9d426443ecae58",
+      "held": ["live_reset_or_deletion", "provider_requests", "main_integration", "public_release"]
+    },
     "B6-DEV7-PHYSICAL-CACHE-CONTROLLED-20261230": {
       "actions": ["create_installation_package", "verify_contents_provenance_checksum", "deliver_fpa_dev_zip", "installation_rollback_instructions"],
       "source": "Owner directed the next distinct controlled candidate be versioned Dev7 and include the ongoing physical-acceptance corrections and prior onboarding fix.",
