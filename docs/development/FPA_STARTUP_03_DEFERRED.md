@@ -51,7 +51,10 @@ That suppression was reverted; provider completion records remain, with shorter
 routine details, and the failed retention test and affected regressions pass.
 The previously rejected isolated browser launch was retried once after the
 approval-review reset time and both synthetic engines passed. No guard or
-security setting was changed.
+security setting was changed. The corrected local full suite passed 1,675
+cases and 21 subtests with 26 Windows platform skips; native Linux acceptance
+52680393820 passed 45 cases and hosted runtime 52680364386 passed 1,701 cases
+and 21 subtests. Final source-bound browser and package review remain required.
 
 ## Dev6 physical observations — 30 December
 
@@ -96,7 +99,7 @@ supplied native diagnostic is a separate reference-staging operation, not a
 matching price event. Current matching issue counts remain unknown.
 
 The available sanitised 6 December report has 239 VIC excluded records, with
-235 reporting both unavailable and missing/null price and four identity
+issue counts of 235 unavailable, 235 missing/null price and four identity
 continuity conflicts. Issue counts can overlap; they are not additive. This
 older report cannot identify the owner-reported 214. VIC evidence distinguishes
 independent row exclusions from fatal snapshot issues; the corresponding
