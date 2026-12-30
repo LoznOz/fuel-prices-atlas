@@ -79,7 +79,17 @@ const FpaDateTime = (() => {
     if (Array.isArray(value)) return value.map(item => diagnostics(item, settings, key));
     if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value)
       .map(([name, item]) => [name, diagnostics(item, settings, name)]));
-    if (/(?:_at|_timestamp|_utc|_instant)$/.test(key) || ['as_of', 'effective_from', 'effective_until','next_permitted_attempt'].includes(key))
+    if (key === 'acquisition_age_seconds' && value !== null) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return 'Unavailable';
+      let seconds = Math.round(value);
+      const parts = [];
+      for (const [unit, size] of [['day',86400],['hour',3600],['minute',60],['second',1]]) {
+        const count = Math.floor(seconds / size); seconds %= size;
+        if (count) parts.push(`${count} ${unit}${count === 1 ? '' : 's'}`);
+      }
+      return parts.length ? parts.join(' ') : '0 seconds';
+    }
+    if (/(?:_at|_timestamp|_utc|_instant)$/.test(key) || ['as_of', 'effective_from', 'effective_until','next_permitted_attempt','last_successful_acquisition'].includes(key))
       return instant(value, settings);
     return value;
   }

@@ -1,5 +1,118 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## Physical Dev startup identity and log-volume investigation
+
+The owner reports a completed `slow_success` owner-entry setup of 80.213 s,
+including monitor initialisation 21.323 s, identity load/validation 8.781 s
+and one identity reconciliation 8.964 s (8.644 s executor worker). Sampled
+routine locks were acquired quickly. These observations do not prove deadlock
+or identify lock contention. The owner also reports 36 verbose routine startup
+diagnostic log occurrences.
+
+Impact before implementation: owner-entry lifecycle, persistent station
+identity, monitor/favourite references and logging. Trace repeated parsing,
+validation, registry reconciliation, storage/locking and actual consumers
+before changing behaviour; retain atomicity, alias/identity continuity and
+two-repository boundaries. Verify any correction on representative populated
+stores through startup/restart, readiness and event-loop responsiveness, with
+failure and interruption coverage. Normal diagnostics may be less verbose but
+slow, failure and recovery evidence must remain actionable. No live requests or
+physical restart are authorised by this investigation.
+
+The existing registry load parses the HA Store, verifies its envelope hash and
+capacity, and validates both current and retained previous identity generations.
+Reconciliation rebuilds candidates and indexes, validates/copies the previous
+state, resolves references and validates the result; a final validation is
+needed after metadata/import changes. The previous packet check serialized its
+large payload twice. VIC metadata awareness also scanned every current station
+for every event. Both repeated operations are now reduced: reuse the already
+encoded payload for the exact canonical packet-size check, and index current VIC
+stations once by native ID. The same checks, identities, references, commit and
+readback are retained. Routine root-start messages are debug-level and slow
+outstanding warnings are rate-limited; provider completions remain visible
+even if the recent-event ring rolls over, and failures and holds remain warnings.
+
+Existing isolated synthetic 4,096-station/2,048-history-point profiles show the
+1,024-event VIC metadata case at 1.171 s before and 0.635 s after in single warm
+Windows runs; restart registry load was 0.247 s and 0.199 s respectively. A
+separate post-change run reached populated monitor readiness on startup in
+0.845 s and restart in 1.201 s with 62 heartbeat samples and 0.141 s maximum
+observed loop delay. It used a real HA Store and coordinator with an authored
+cache seam; the heartbeat includes test work, and neither measurement is a
+physical HAOS prediction. Registry/favourite identity survived restart and no
+provider requests were made. Focused integrity, interruption, restart and
+logging checks passed; physical re-acceptance remains outstanding. Without the
+owner's complete 36 log entries the exact contribution of each logging branch
+is unverified; the throttling is supported by a repeated-state witness.
+
+The first complete local suite exposed that suppressing normal provider
+completion logs would lose evidence after the 64-event memory ring rolls over.
+That suppression was reverted; provider completion records remain, with shorter
+routine details, and the failed retention test and affected regressions pass.
+The previously rejected isolated browser launch was retried once after the
+approval-review reset time and both synthetic engines passed. No guard or
+security setting was changed. The corrected local full suite passed 1,675
+cases and 21 subtests with 26 Windows platform skips; native Linux acceptance
+52680393820 passed 45 cases and hosted runtime 52680364386 passed 1,701 cases
+and 21 subtests. Final source-bound browser and package review remain required.
+
+## Dev6 physical observations — 30 December
+
+Owner reports active checkpoint and routine housekeeping authority, separate
+recurring-body markers present and broad legacy markers absent in the displayed
+NSW/ACT/TAS, QLD, VIC, WA and NT reviews. This is activation evidence, not a
+deletion or sustained-growth result. Known-location allocated storage was
+15,671,296 bytes at 11:20 PM on 29 December and 42,598,400 bytes at 11:19 AM
+on 30 December; preserve the original screenshots and exclusions and do not
+extrapolate a long-term rate.
+
+Impact before implementation: support-centre presentation only for timestamps
+and age precision; no stored or machine-readable data change. Check component
+setup and nested routine-restore timing semantics against existing sanitised
+evidence and investigate the owner-reported 214 VIC rejections without provider
+requests. Exercise local time, seconds, invalid/missing values and raw-export
+preservation, plus relevant browser presentation and diagnostics tests. A
+shared HA process RSS is not an FPA-specific memory measurement.
+
+Evidence reviewed: `async_setup` measures `component_setup` around `_async_setup`;
+that operation awaits `routine_runtime.setup`, whose `routine_restore` timer
+includes executor queue and the `Host.restore` worker. The worker timer measures
+the worker itself, not another independent stage; provider restore spans are
+nested in it. Do not add these measurements. The retained 6 December b5 report
+measured 98.374 s component setup and 96.018 s routine restore (96.016 s worker,
+about 45.95 s worker CPU); it is not a measurement of the current installation.
+Existing synthetic warm-run comparisons and the previously corrected WA lock
+inversion do not establish the cause or a present performance defect. Current
+stage breakdown and workload evidence remain needed for a defensible diagnosis.
+
+The 30 December owner screenshot reports component setup 70.8891 s, config
+and owner entry setup 34.9630 s (the same measurement under two labels), owner
+cache 17.7719 s, owner monitor 10.5513 s, routine restore 59.3985 s and its
+executor worker 43.3443 s. These overlap and must not be summed. For a single
+matched invocation the approximately 16.0542 s difference is elapsed outside
+the measured worker, which can include executor queueing and coroutine
+resumption; the screenshot does not isolate those causes or event-loop lag.
+The displayed RSS is for the shared HA process, not FPA. The cache screenshot
+shows 7,156 source prices, 214 rejected and last successful VIC acquisition
+2026-12-29T12:20:43.727725+00:00; it gives no reason breakdown. The earlier
+supplied native diagnostic is a separate reference-staging operation, not a
+matching price event. Current matching issue counts remain unknown.
+
+The available sanitised 6 December report has 239 VIC excluded records, with
+issue counts of 235 unavailable, 235 missing/null price and four identity
+continuity conflicts. Issue counts can overlap; they are not additive. This
+older report cannot identify the owner-reported 214. VIC evidence distinguishes
+independent row exclusions from fatal snapshot issues; the corresponding
+current `issue_counts`, totals and decision are required before classifying the
+214 as expected filtering or defect. Do not weaken identity or admission checks.
+
+The cache presentation correction formats the recognised last successful
+acquisition locally with seconds and formats the reported age into whole units.
+The support object and downloaded JSON retain the exact machine timestamp and
+numeric seconds. Offline WebKit and Chromium synthetic journeys checked the
+actual screen and raw downloadable blob across phone, tablet and desktop; native
+Windows HA dialogs remain unavailable and physical acceptance is separate.
+
 ## Dev6 physical acceptance: blocking onboarding catalogue read
 
 The owner observed Home Assistant reporting blocking `read_text` and `open`

@@ -38,11 +38,26 @@ async def test_success_is_concise_and_all_stage_events_have_order_and_duration(l
     with d.phase(hass,'component',root=True):
         with d.phase(hass,'settings_recovery'):pass
     records=[r for r in caplog.records if r.name==d.LOGGER.name]
-    assert len(records)==2 and all(r.levelno==logging.INFO for r in records)
+    assert len(records)==1 and records[0].levelno==logging.INFO
     assert "'outcome': 'completed'" in messages(caplog)
     assert "'acquisition_dispatches_observed': 0" in messages(caplog)
     assert [v['event'] for v in obs.history]==['begin','begin','end','end']
     assert all(v['elapsed_seconds']>=0 for v in obs.history if v['event']=='end')
+
+
+async def test_slow_state_changes_are_rate_limited_but_failure_is_reported(lane,caplog):
+    hass,obs=lane;obs.slow=.005;obs.repeat=.2;caplog.set_level(logging.INFO,logger=d.LOGGER.name)
+    with d.phase(hass,'component',root=True):
+        await wait_for(lambda:'outstanding' in messages(caplog))
+        for _ in range(8):
+            with d.phase(hass,'identity_load'):
+                await asyncio.sleep(.002)
+        warnings=[r for r in caplog.records if r.name==d.LOGGER.name and "'event': 'outstanding'" in r.getMessage()]
+        assert len(warnings)==1
+        with pytest.raises(ValueError):
+            with d.phase(hass,'identity_validate'):raise ValueError('synthetic private detail')
+        assert "'outcome': 'failed'" in messages(caplog)
+        assert 'synthetic private detail' not in messages(caplog)
 
 
 async def test_stalled_await_reports_current_last_completed_and_heartbeat(lane,caplog):

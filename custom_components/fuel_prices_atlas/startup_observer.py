@@ -95,7 +95,7 @@ class Observer:
                 try:task=asyncio.current_task()
                 except RuntimeError:task=None
                 if task is not None:self.tasks[number]=weakref.ref(task)
-        if parent is None:self.emit(logging.INFO,'begin',**self.identity(node))
+        if parent is None:self.emit(logging.DEBUG,'begin',**self.identity(node))
         return number
 
     def identity(self,node):
@@ -170,9 +170,10 @@ class Observer:
         # recent-history ring rolls over, even when it finished below slow.
         if error or outcome!='completed' or root or 'provider' in node or now-node['started']>=self.slow:
             detail=self.snapshot() if abnormal else dict(
-                active_total=len(self.active),acquisition_dispatches_observed=self.dispatches,
-                recorded_events=len(self.history),activity=dict(self.activity),
-                persistence={key:dict(value) for key,value in self.persistence.items()})
+                active_total=len(self.active),acquisition_dispatches_observed=self.dispatches)
+            if not abnormal and root:
+                detail.update(recorded_events=len(self.history),activity=dict(self.activity),
+                              persistence={key:dict(value) for key,value in self.persistence.items()})
             self.emit(logging.WARNING if abnormal or now-node['started']>=self.slow else logging.INFO,
                       'outcome',outcome_record=event,remaining=detail)
 
@@ -238,7 +239,9 @@ class Observer:
                 with self.lock:
                     slow=any(now-n['started']>=self.slow for n in self.active.values())
                     state=tuple((n['id'],n['state'],n.get('await_cancelled'),n.get('waits_for_observed_stage')) for n in self.active.values())
-                if slow and (state!=self.last_outstanding or now-self.last_report>=self.repeat):
+                if not slow:
+                    self.last_outstanding=None
+                if slow and (self.last_outstanding is None or now-self.last_report>=self.repeat):
                     self.last_report=now
                     self.last_outstanding=state
                     self.emit(logging.WARNING,'outstanding',facts=self.snapshot(),
@@ -377,7 +380,7 @@ def acquisition(hass=None,*,kind='dispatch'):
             elif kind in {'routine_timer_registered','acquire_entered'}:
                 with obs.lock:
                     count=obs.activity.get(kind,0)+1;obs.activity[kind]=count
-                if count==1:obs.emit(logging.INFO,'activity',boundary=kind)
+                if count==1:obs.emit(logging.DEBUG,'activity',boundary=kind)
         safe(record)
 
 

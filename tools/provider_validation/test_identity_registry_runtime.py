@@ -41,6 +41,46 @@ class Cache:
         return result
 
 
+def test_identity_packet_reuses_canonical_payload_and_checks_integrity(monkeypatch):
+    state=m.empty();packet=r.envelope('b'*32,state);original=r.encode;encoded=[]
+    def observed(value):
+        encoded.append(value)
+        return original(value)
+    monkeypatch.setattr(r,'encode',observed)
+    assert r.checked(packet,'b'*32)['current']==state
+    assert sum(value is packet['payload'] for value in encoded)==1
+    assert all(value is not packet for value in encoded)
+    overhead=len(original({'payload':None,'sha256':packet['sha256']}))-len(original(None))
+    assert len(original(packet))==len(original(packet['payload']))+overhead
+    packet['sha256']='0'*64
+    with pytest.raises(ValueError,match='identity_registry_integrity'):r.checked(packet,'b'*32)
+
+
+async def test_vic_metadata_index_preserves_first_change_and_restart(instance):
+    from custom_components.fuel_prices_atlas import routine_policy,vic_beta
+    from tools.fpa_vic_01_investigation.test_brand_conflict import documents
+    hass,monitor=instance;registry=r.Registry(hass,monitor.entry.data['resource_id']);await registry.load()
+    template=vic_beta.admit(documents(1)).rows[0]
+    source=[replace(template,station_code=f'SYNTHETIC-{n}',station_name=f'Authored station {n}') for n in range(32)]
+    cache=Cache(registry,'VIC',source);cache.hass=hass;cfg=config([source[0]])
+    def change(station,name):return dict(awareness=True,station_id=station,previous_name='Prior',current_name=name,
+        previous_brand=None,current_brand='Authored',detected_at=NOW.isoformat())
+    events=[change('SYNTHETIC-3','First'),change('SYNTHETIC-3','Second'),change('SYNTHETIC-29','Other'),
+            change('missing','Ignored'),{'awareness':False}]
+    marker=object();previous=hass.data.get(routine_policy.KEY,marker)
+    hass.data[routine_policy.KEY]=SimpleNamespace(stores={},cached_states={'VIC':{'cache':{'station_metadata':events}}})
+    try:
+        await registry.sync(cache,cfg,{})
+        for row,expected in [(source[3],'First'),(source[29],'Other')]:
+            uid=registry.current[m.alias(r.candidate(row)['key'])]
+            assert registry.state['records'][uid]['change']['current_name']==expected
+        restored=r.Registry(hass,registry.scope);await restored.load()
+        assert restored.state==registry.state and restored.status=='ready'
+    finally:
+        if previous is marker:hass.data.pop(routine_policy.KEY,None)
+        else:hass.data[routine_policy.KEY]=previous
+
+
 def later(source,minutes=1):
     return [replace(row,identity_metadata={**(row.identity_metadata or {}),'source_at':(NOW+timedelta(minutes=minutes)).isoformat()}) for row in source]
 

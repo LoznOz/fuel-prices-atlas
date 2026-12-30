@@ -39,12 +39,12 @@
   ],
   "native_evidence": {
     "linux-posix": {
-      "file": "onboarding-gates/native-atlas.json",
-      "sha256": "3bad5f83a19b10450e3798eaa33ec66651021f48d581fd59987f98ce35f48c21"
+      "file": "dev7-identity-gates/native-atlas.json",
+      "sha256": "241a14ddf34a362355b3454fdf4fd8dedcbabeed5fa860a0e9bcb177fe1f5007"
     },
     "linux-core": {
-      "file": "onboarding-gates/native-atlas.json",
-      "sha256": "3bad5f83a19b10450e3798eaa33ec66651021f48d581fd59987f98ce35f48c21"
+      "file": "dev7-identity-gates/native-atlas.json",
+      "sha256": "241a14ddf34a362355b3454fdf4fd8dedcbabeed5fa860a0e9bcb177fe1f5007"
     },
     "linux-library": {
       "file": "dev6-native-normalized-safeguards/native-library.json",
@@ -56,7 +56,7 @@
   "component_notices": {},
   "expected_collections": {
     "library": "facda61ba351f891c5879e5340b8f874e613e4ed5dae4c3731a14f163e467cf7",
-    "atlas": "80d1364ca2a3c8859d5e974fe0e46033221b30fea59422cbdf9cdc8619d7232a",
+    "atlas": "0a90398f13bd7d2ae971fb936072579cbca4ffd3f28876b57ca69ba4513d4cef",
     "native": "8f73a23c3d940cdb1c42dcb56a177f699e639414f93d9700fbf8c6f712f54281"
   },
   "expected_fixture_profiles": {
@@ -78,15 +78,15 @@
     "nsw_tas_fuel"
   ],
   "privacy_evidence": {
-    "file": "onboarding-gates/privacy-review.json",
-    "sha256": "07f60f4d0dee49bf931020e3ee31cf28364c5ab2b7b1327aa07380d560241e58"
+    "file": "dev7-identity-gates/privacy-review.json",
+    "sha256": "32cdc17b219579929a5f5ddfb19b9bdad12fda372096ca99364fa2c988039199"
   },
   "adversarial_evidence": {
-    "file": "onboarding-gates/adversarial-review.json",
-    "sha256": "706fb33a2074f42a26cec4c648201c3b1f86c7a8837176a36f4f8ee3d7532756"
+    "file": "dev7-identity-gates/adversarial-review.json",
+    "sha256": "feff10b921524e6f09a3c9c7a789c3d3bc08564f12f678dd807e7ae3fd9d7be8"
   },
   "metadata_evidence": {
-    "file": "onboarding-gates/metadata-review.json",
-    "sha256": "8cd1f3232b4df656a0fd16c1296f7717e581f7e17afd55bbadf2474a17448177"
+    "file": "dev7-identity-gates/metadata-review.json",
+    "sha256": "87b445542643d5361b2486aefbcc4298abaaac895985f7ddfb36153ee260aff2"
   }
 }
