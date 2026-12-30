@@ -16,6 +16,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import DOMAIN
 from . import monitor_model as model
+from .price_measurement import australian_row
 from .fuelcheck_consumer import DATA
 
 KEY='_fpa_price_monitors_v1'
@@ -40,7 +41,7 @@ def price_statistics(rows, selection, *, now=None):
     def jurisdiction(row):
         return row.get('geographical_jurisdiction') or row.get('source_state') or row['provider']
 
-    selected = [row for row in rows if row['canonical_fuel'] == selection['fuel']
+    selected = [row for row in rows if australian_row(row) and row['canonical_fuel'] == selection['fuel']
                 and selection['jurisdiction'] in ('AU', jurisdiction(row))]
     groups = {}
     for row in selected:
@@ -180,8 +181,7 @@ class PriceMonitors(DataUpdateCoordinator):
                 self.hass,self.owner_id,self.owner_id if surface=='statistics' and viewer is None else viewer)
         cache=self.hass.data.get(DATA)
         if cache is None:return False
-        from .provider_compliance import binding
-        return binding(provider) is None or not cache.compliance_reason(provider,viewer_id=viewer or self.owner_id)
+        return not cache.compliance_reason(provider,viewer_id=viewer or self.owner_id)
 
     def evaluate(self,config,now):
         cache=self.hass.data.get(DATA);values={};favourites={};stats=None
@@ -222,10 +222,11 @@ class PriceMonitors(DataUpdateCoordinator):
             if hasattr(cache,'monitor_projected_rows'):
                 rows=cache.monitor_projected_rows(config,now=now,viewer_id=self.owner_id)
             else:rows=cache.eligible_projected_rows(now=now,viewer_id=self.owner_id)
-        wa_rows={model.favourite_key(model.identity(r)):r for r in rows if preview_wa and r['provider']=='WA'}
+        wa_rows={model.favourite_key(model.identity(r)):r for r in rows if preview_wa and australian_row(r) and r['provider']=='WA'}
         statistics_rows=[]; persistent_rows=[]
         statistics_wa=bool(config['statistics'] and config['statistics']['sensors'] and preview_wa)
         for row in rows:
+            if not australian_row(row):continue
             if permitted(row['provider']):
                 persistent_rows.append(row);statistics_rows.append(row)
             elif row['provider']=='WA' and statistics_wa:
@@ -427,7 +428,9 @@ class PriceMonitors(DataUpdateCoordinator):
             permitted = self.permitted(item['identity'][0], viewer_id)
             point = current.get('location') or (current.get('current') or {}).get('directions')
             values[item['id']] = {'location': deepcopy(point) if permitted else None}
-        return {'revision': self.config['revision'], 'favourites': favourites,
+        monitors = [{key: item[key] for key in ('id', 'name', 'origin')}
+                    for item in self.config.get('monitors', ())]
+        return {'revision': self.config['revision'], 'favourites': favourites, 'monitors': monitors,
                 'max_favourites': model.MAX_FAVOURITES, 'values': {'favourites': values}}
 
     def public(self,viewer_id,include_history=True):

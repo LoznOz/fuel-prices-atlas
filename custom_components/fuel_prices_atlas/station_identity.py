@@ -98,24 +98,29 @@ def validate(state):
     return state
 
 
-def root(state,uid):
+class IdentityTraversalLimit(ValueError):
+    """A bounded maintenance-only identity lookup could not finish safely."""
+
+
+def root(state,uid,*,max_hops=None):
     seen=set()
     while uid in state['records'] and state['records'][uid].get('redirect_to'):
         if uid in seen:raise ValueError('identity_alias_cycle')
+        if max_hops is not None and len(seen)>=max_hops:raise IdentityTraversalLimit('identity_traversal_limit')
         seen.add(uid);uid=state['records'][uid]['redirect_to']
     return uid
 
 
-def resolve(state, identity, current=None,reference_id=None):
+def resolve(state, identity, current=None,reference_id=None,*,max_hops=None):
     key = alias(identity)
     binding=state['bindings'].get(reference_id)
-    if binding and binding['alias']==key:return root(state,binding['uid'])
+    if binding and binding['alias']==key:return root(state,binding['uid'],max_hops=max_hops)
     if identity[1]=='fpa.identity.v1':
         record=state['records'].get(identity[2])
-        return root(state,identity[2]) if record and record['provider']==identity[0] else root(state,state['aliases'].get(key))
+        return root(state,identity[2],max_hops=max_hops) if record and record['provider']==identity[0] else root(state,state['aliases'].get(key),max_hops=max_hops)
     if key in state['issues']:
         return None
-    return root(state,(current or {}).get(key) or state['aliases'].get(key))
+    return root(state,(current or {}).get(key) or state['aliases'].get(key),max_hops=max_hops)
 
 
 def consumer_key(state, identity, current=None,reference_id=None):

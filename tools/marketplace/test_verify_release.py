@@ -38,6 +38,19 @@ def test_wrong_channel_mismatch_and_development_versions_are_rejected(tag, versi
         verify_tag(tag, version, prerelease)
 
 
+def test_tester_release_is_an_update_from_previous_beta():
+    """HA's pinned comparator does not order a beta.dev suffix as PEP 440 does."""
+    previous = AwesomeVersion('v0.2.0b5')
+    development = AwesomeVersion('v0.2.0b6.dev8')
+    tester = AwesomeVersion('v0.2.0b6')
+    assert development < previous  # Negative witness for the rejected tag.
+    assert previous < tester
+    assert development < tester
+    verify_tag('v0.2.0b6', 'v0.2.0b6', True)
+    with pytest.raises(ValueError, match='Release tag'):
+        verify_tag('v0.2.0b6.dev8', 'v0.2.0b6.dev8', True)
+
+
 def test_full_gate_requires_build_and_manifest_parity(monkeypatch):
     read = verify_release.read
     build_version = "v1.2.3"

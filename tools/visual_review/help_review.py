@@ -8,13 +8,16 @@ import secrets
 STATUSES = ('Unreviewed', 'Approved', 'Changes required', 'Rejected')
 
 
-def combine(directory, atomic_json):
+def combine(directory, atomic_json, single_source=False):
     versions = {}
     limitations = []
     for version in ('before', 'after'):
         path = directory / version / 'help.json'
         versions[version] = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {'items': {}, 'limitations': ['Capture unavailable']}
-        limitations.extend(version + ': ' + text for text in versions[version]['limitations'])
+        if version != 'before' or not single_source:
+            limitations.extend(version + ': ' + text for text in versions[version]['limitations'])
+    if single_source:
+        limitations.append('Single published source; no comparison baseline selected.')
     items = {}
     for key in sorted(set(versions['before']['items']) | set(versions['after']['items'])):
         before, after = (versions[v]['items'].get(key) for v in ('before', 'after'))
@@ -68,7 +71,11 @@ def save(manifest, directory, history, payload, api):
 
 
 def render(manifest, directory, token):
+    proof = manifest.get('verification', {})
+    presentation = manifest.get('review') or dict(status='historical', version=manifest['after']['version'],
+        intended_version=None, source_commit=proof.get('commit'), generated_at=manifest['after'].get('captured_at'))
     data = dict(manifest=inventory(directory), revision=manifest['revision'], token=token,
+                presentation=presentation, single_source=manifest.get('review',{}).get('single_source',False),
                 builds=dict(before=manifest.get('before',{}).get('version'),after=manifest['after']['version']))
     encoded = json.dumps(data).replace('<', '\\u003c')
     template = Path(__file__).with_name('help-review.html').read_text(encoding='utf-8')

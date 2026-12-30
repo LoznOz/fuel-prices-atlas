@@ -129,14 +129,31 @@ async def monitors(root,count,history):
             cfg['history']['F']=[dict(at=(NOW-timedelta(minutes=history-i)).isoformat(),price='1.699',
                 source_time=None,temporal_class='current',kind='price') for i in range(history)]
             await monitor.persist(cfg)
+            delays=[];running=True
+            async def heartbeat():
+                while running:
+                    start=time.perf_counter();await asyncio.sleep(.01);delays.append(max(0,time.perf_counter()-start-.01))
+            pulse=asyncio.create_task(heartbeat())
             before=process_metrics();start=time.perf_counter();await monitor.initialise();initialise=time.perf_counter()-start
+            assert monitor.identity_registry.status=='ready' and isinstance(monitor.data,dict)
+            assert monitor.config['favourites']==cfg['favourites']
+            identity_state=deepcopy(monitor.identity_registry.state)
             start=time.perf_counter();await monitor.async_refresh();warm=time.perf_counter()-start
             dr.async_setup(hass);await dr.async_load(hass);await er.async_load(hass)
             added=[];start=time.perf_counter();await sensor.async_setup_entry(hass,monitor.entry,lambda entities,**kw:added.extend(entities))
             sensor_elapsed=time.perf_counter()-start
             await monitor.async_shutdown()
+            restarted=monitoring.PriceMonitors(hass,monitor.entry,monitor.owner_id)
+            start=time.perf_counter();await restarted.initialise();restart=time.perf_counter()-start
+            assert restarted.identity_registry.status=='ready' and isinstance(restarted.data,dict)
+            assert restarted.config['favourites']==cfg['favourites']
+            assert restarted.identity_registry.state==identity_state
+            await restarted.async_shutdown();running=False;await pulse
+            assert delays, 'Synthetic HA event loop did not make progress during startup/restart'
             return dict(stations=count,history_points=history,initialise=initialise,warm_refresh=warm,
-                        sensor_setup=sensor_elapsed,entity_factory_additions=len(added),memory_before=before,memory_after=process_metrics(),
+                        restart_to_ready_seconds=restart,heartbeat_samples=len(delays),
+                        max_observed_loop_delay_seconds=max(delays),sensor_setup=sensor_elapsed,
+                        entity_factory_additions=len(added),memory_before=before,memory_after=process_metrics(),
                         limitation='real HA Store and coordinator with authored projected-cache seam; entity factory callback excludes native platform registration/Recorder')
         finally:await hass.async_stop()
 

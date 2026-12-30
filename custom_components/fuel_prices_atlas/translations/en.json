@@ -31,7 +31,8 @@
           "tenant_id": "{tenant_id_label}",
           "api_key": "{api_key_label}",
           "api_secret": "{api_secret_label}",
-          "consumer_id": "{consumer_id_label}"
+          "consumer_id": "{consumer_id_label}",
+          "initial_source_use": "I confirm the provider conditions above"
         },
         "submit": "Save"
       },
@@ -102,10 +103,11 @@
         }
       },
       "consumer_country": {
-        "title": "Select Country",
-        "description": "Confirm your country. Home Assistant’s configured country is suggested when available.",
+        "title": "Choose your fuel-price coverage",
+        "description": "Choose the fuel-price country and the states or territories you need. Coverage is independent of where you live or your Home Assistant Home. NSW, ACT and Tasmania share one FuelCheck connection; other services have independent connections and update controls.",
         "data": {
-          "country": "Country"
+          "country": "Fuel-price country",
+          "jurisdictions": "States and territories"
         }
       },
       "consumer_jurisdiction": {
@@ -127,7 +129,7 @@
       },
       "consumer_defaults": {
         "title": "Fuel and Home preferences",
-        "description": "Choose your preferred fuel type, search radius and fixed Home location. Saving stores preferences; check the integration page for Loaded state afterward. It does not enable provider acquisition.\n\n**Current Home:** {home_summary}",
+        "description": "Choose your preferred fuel type, search radius and fixed Home location. FPA will monitor fuel prices around Home using this fuel and radius. Saving completes initial setup. New provider updates remain off until you review accounting and explicitly enable them.\n\n**Current Home:** {home_summary}",
         "data": {
           "fuel_type": "Fuel type",
           "search_radius_km": "Search radius",
@@ -152,7 +154,7 @@
       },
       "help": {
         "title": "FPA setup help",
-        "description": "Set up a provider connection from the FPA integration page using Configure FPA (or Add hub), then choose Australia and the state or territory. NSW/ACT/TAS use one shared OneGov connection; Queensland uses a separate subscriber token. Saving credentials does not verify them or enable fuel-price updates. Search preferences, fixed Home and saved locations belong to the separate fuel-search entry. Choose Home preferences to keep your saved Home, copy Home Assistant Home or select a fixed point on the map. Provider acquisition needs its separately approved finite allowance and deliberate enablement. Live pump price & availability are not confirmed by saved credentials or historical data. Development tools are separate from normal provider setup."
+        "description": "**Provider setup**\n\n1. On the FPA integration page, choose Configure FPA (or Add hub).\n2. Choose Australia and a state or territory, then follow the provider instructions.\n3. Review the provider's conditions and separately enable authorised updates when ready.\n\nNSW, ACT and Tasmania share one OneGov connection. Queensland uses a separate subscriber token. Saving credentials does not verify them or start updates. Provider limits and any approved local allowance still apply.\n\n**Search locations**\n\nSearch preferences, fixed Home and saved places belong to the fuel-search entry. Under Home preferences, keep your saved Home, copy Home Assistant Home or choose a fixed map point.\n\nSaved credentials and historical data do not confirm live pump price or availability.\n\n**Further assistance:** [Fuel Prices Atlas — Help and documentation](https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/PROVIDERS.md)"
       },
       "consumer_unavailable": {
         "title": "Fuel price access",
@@ -181,6 +183,7 @@
       }
     },
     "error": {
+      "provider_use_confirmation_required": "Confirm the provider conditions to continue.",
       "choose_one_service": "Choose supported regions belonging to one service. Add other services separately.",
       "invalid_auth": "The connection details were not accepted. Check them and retry.",
       "cannot_connect": "Validation is temporarily unavailable. Your saved details have not been replaced.",
@@ -194,7 +197,8 @@
       "invalid_jurisdiction": "Select a listed Australian state or territory.",
       "invalid_consumer_settings": "Select a known fuel type, a positive finite search radius and a valid Home choice. Saved settings remain unchanged.",
       "invalid_home": "Choose a valid fixed Home location. Saved settings remain unchanged.",
-      "ha_home_unavailable": "Home Assistant Home is unavailable or invalid. Choose another location on the map."
+      "ha_home_unavailable": "Home Assistant Home is unavailable or invalid. Choose another location on the map.",
+      "invalid_coverage": "Choose a supported country and at least one available state or territory."
     },
     "abort": {
       "no_approved_providers": "No provider is available in this Stage 1 foundation. Existing saved resources can still be managed. No fictitious connection or price service is offered.",
@@ -207,13 +211,17 @@
       "reconfigure_successful": "**{saved_heading}**\n\n**{provider}**\n\n{saved_message}\n\n{validation_note} {availability_note}\n\n{connection_help}",
       "unsupported_schema": "Saved configuration is incompatible and has been retained. Use a compatible version or restore a verified backup.",
       "offline_package_required": "Install the complete compatible offline beta package. No provider connection has been enabled.",
+      "initial_activation_admin_required": "Sign in as an active Home Assistant administrator to continue setup.",
+      "consumer_activation_finished": "FPA settings saved. {activation_summary}",
       "consumer_settings_saved": "FPA preferences saved. Existing source settings are retained; no provider requests were made.",
       "jurisdiction_unavailable": "This jurisdiction is not available for completion. Saved settings have not been changed.",
       "setup_failed": "FPA could not initialise safely. No new entry was created. Existing entries and request accounting are retained. Review the FPA Repair and safe startup-stage error, then retry after correcting the cause.",
       "duplicate_owners": "Multiple FPA consumer owner entries need review. All entries and identities have been retained; nothing was deleted or recreated.",
-      "development_only": "Historical Victorian snapshot tools are for explicitly configured development installations. They are not part of normal NSW/Queensland setup."
+      "development_only": "Historical Victorian snapshot tools are for explicitly configured development installations. They are not part of normal NSW/Queensland setup.",
+      "duplicate_connections": "More than one saved connection exists for this provider. Existing settings and accounting are retained; review the connections before continuing."
     },
     "create_entry": {
+      "initial_activation": "Your preferences have been saved. {activation_summary}",
       "default": "Your settings have been saved. Saving settings does not verify provider credentials or enable fuel-price updates.",
       "onegov_credentials": "**{saved_heading}**\n\n**{provider}**\n\n{saved_message}\n\n{validation_note} {availability_note}\n\n{connection_help}",
       "qld_credentials": "**{saved_heading}**\n\n**{provider}**\n\n{saved_message}\n\n{validation_note} {availability_note}\n\n{connection_help}",
@@ -226,6 +234,9 @@
     }
   },
   "options": {
+    "progress": {
+      "routine_recovery": "Action received. FPA is checking the recorded recovery state and saving your authorisation. Please wait."
+    },
     "step": {
       "init": {
         "title": "Fuel Prices Atlas options",
@@ -238,7 +249,11 @@
           "development": "Development tools",
           "nsw_review": "NSW provisional offline review",
           "fuelcheck_review": "FuelCheck NSW, ACT and Tasmania review",
-          "home_only": "Edit Home location"
+          "home_only": "Edit Home location",
+          "interface": "Dedicated FPA interface",
+          "backup_restore": "Backup & Restore",
+          "readiness": "Provider status and setup progress",
+          "native_management": "Favourites and area monitors"
         }
       },
       "offline_source": {
@@ -323,7 +338,7 @@
       },
       "help": {
         "title": "FPA setup help",
-        "description": "Set up a provider connection from the FPA integration page using Configure FPA (or Add hub), then choose Australia and the state or territory. NSW/ACT/TAS use one shared OneGov connection; Queensland uses a separate subscriber token. Saving credentials does not verify them or enable fuel-price updates. Search preferences, fixed Home and saved locations belong to the separate fuel-search entry. Choose Home preferences to keep your saved Home, copy Home Assistant Home or select a fixed point on the map. Provider acquisition needs its separately approved finite allowance and deliberate enablement. Live pump price & availability are not confirmed by saved credentials or historical data. Development tools are separate from normal provider setup."
+        "description": "**Provider setup**\n\n1. On the FPA integration page, choose Configure FPA (or Add hub).\n2. Choose Australia and a state or territory, then follow the provider instructions.\n3. Review the provider's conditions and separately enable authorised updates when ready.\n\nNSW, ACT and Tasmania share one OneGov connection. Queensland uses a separate subscriber token. Saving credentials does not verify them or start updates. Provider limits and any approved local allowance still apply.\n\n**Search locations**\n\nSearch preferences, fixed Home and saved places belong to the fuel-search entry. Under Home preferences, keep your saved Home, copy Home Assistant Home or choose a fixed map point.\n\nSaved credentials and historical data do not confirm live pump price or availability.\n\n**Further assistance:** [Fuel Prices Atlas — Help and documentation](https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/PROVIDERS.md)"
       },
       "consumer_unavailable": {
         "title": "Fuel price access",
@@ -380,21 +395,35 @@
         "title": "Provider Settings",
         "description": "{options_provider}",
         "menu_options": {
-          "routine_updates": "Routine price updates",
+          "routine_updates": "Automatic fuel-price updates",
           "provider_details": "Access details and data-use review",
-          "routine_help": "Routine updates: accounting help"
+          "routine_help": "Update settings Help"
         }
       },
       "routine_updates": {
-        "title": "{options_provider} — Routine updates",
-        "description": "Keep updates off until separately approved for this installation. Searches use the local cache. The local ceiling does not override provider restrictions; OAuth also spends allowance.\n\nResume only after reviewing an authentication or interrupted-operation hold. Uncertain requests stay charged; no history is reset.\n\nFor estimates and accounting details, open Routine updates: accounting help from the provider settings menu.",
+        "title": "{options_provider} — Automatic updates",
+        "description": "Enable updates only when you authorise this installation to use the provider under its applicable conditions. Searches use saved local data. You can pause updates without removing credentials, settings, accounting or eligible saved prices. Provider defaults are {default_price_minutes} minutes for prices, {default_catalogue_hours} hours for station information and {default_rolling_limit} for the local rolling limit. Prepare default values to review an unsaved draft, then submit it separately to apply it. Original authority, provider restrictions and existing accounting remain in force. Expand Advanced to review station timing, the local request safeguard or a recovery hold.",
         "data": {
-          "enabled": "Enable routine updates (requires explicit activation approval)",
-          "price_minutes": "Price refresh interval (minutes)",
-          "catalogue_hours": "Reference/catalogue refresh interval (hours)",
-          "rolling_limit": "Maximum local reservations in any rolling 31 days",
-          "resume_after_review": "I reviewed the hold; retain uncertain charges and permit the next scheduled request"
+          "enabled": "Enable automatic fuel-price updates",
+          "price_minutes": "Update fuel prices every (minutes)",
+          "restore_defaults": "Prepare default values (review before saving)"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "description": "These are FPA local request safeguards, not measured provider account balances. Provider restrictions and fixed publication schedules still apply. Use recovery only after reviewing the existing hold; original request charges remain counted.",
+            "data": {
+              "catalogue_hours": "Update fuel station information every (hours)",
+              "rolling_limit": "FPA request limit per 31 days",
+              "resume_after_review": "I reviewed any interrupted request; retain its charge and authorise one recovery attempt if permitted"
+            }
+          }
         }
+      },
+      "routine_recovery_result": {
+        "title": "Recovery outcome",
+        "description": "{recovery_result}",
+        "submit": "Done"
       },
       "provider_details": {
         "title": "{options_provider} — Connection Settings",
@@ -402,7 +431,7 @@
       },
       "routine_help": {
         "title": "{options_provider} — Routine updates Help",
-        "description": "Prices update from this provider on the schedule below. Searches always use the local cache. Keep updates off until separately approved for this installation. The original test grants and journals are preserved; routine requests have their own durable history tied to the same connection.\n\n{estimate}\n\nNSW / ACT / TAS share OneGov full snapshots and reference refresh; unverified incrementals remain disabled. Reference refresh applies to providers with separate catalogues. A local ceiling does not override provider restrictions.\n\nResume only after reviewing an authentication or interrupted-operation hold. Uncertain requests stay charged and no original history is reset.",
+        "description": "**Routine updates**\n\n- Automatic updates collect prices according to the applicable provider schedule. Searches use saved local data.\n- Disabling updates pauses price collection. Saved prices remain subject to their normal expiry rules.\n- Price and station-information intervals control scheduled acquisition where the provider supports them. FuelWatch uses its fixed daily schedule.\n\n**FPA request limit**\n\nThis is the maximum number of requests FPA allows in its rolling 31-day window. It helps avoid excessive requests and unnecessary use of your provider allowance. Your provider may set its own limits; the more restrictive applicable limit and any holds or spacing rules still apply. Increasing the FPA limit does not increase a provider allowance. NSW, ACT and Tasmania share one allowance.\n\n{estimate}\n\n**Recovery and defaults**\n\nReview a hold before authorising recovery. Uncertain requests remain charged. Preparing defaults opens an unsaved draft; reviewing and saving it does not reset request accounting.\n\n**Further assistance:** [Fuel Prices Atlas — Help and documentation](https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/CONFIGURATION.md)",
         "submit": "Back to settings"
       },
       "home_only": {
@@ -424,9 +453,102 @@
         "title": "Western Australia — FuelWatch updates",
         "description": "{permission_gap}\n\n{estimate}",
         "data": {
-          "enabled": "Enable authorised WA price updates",
-          "resume_after_review": "Resume after reviewing the accounting hold",
-          "rolling_limit": "Local rolling allowance (not a provider quota)"
+          "enabled": "Enable automatic fuel-price updates",
+          "restore_defaults": "Prepare default values (review before saving)"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "description": "These are FPA local request safeguards, not measured provider account balances. Provider restrictions and fixed publication schedules still apply. Use recovery only after reviewing the existing hold; original request charges remain counted.",
+            "data": {
+              "rolling_limit": "FPA request limit per 31 days",
+              "resume_after_review": "Resume after reviewing the accounting hold"
+            }
+          }
+        }
+      },
+      "interface": {
+        "title": "Dedicated FPA interface",
+        "description": "Choose whether Fuel Prices Atlas appears in the Home Assistant sidebar. Fuel price updates, native sensors, monitoring, dashboards, automations and saved settings continue when it is disabled. You can enable it here again at any time.",
+        "data": {
+          "interface_enabled": "Show the dedicated FPA interface"
+        }
+      },
+      "readiness": {
+        "title": "Fuel prices and native Home Assistant sensors",
+        "description": "{summary}",
+        "menu_options": {
+          "refresh_readiness": "Refresh progress",
+          "finish_setup": "Finish — keep these settings"
+        }
+      },
+      "native_management": {
+        "title": "Favourites and area monitors",
+        "menu_options": {
+          "native_favourites": "Favourites",
+          "native_areas": "Area monitors",
+          "native_statistics": "Price statistics"
+        }
+      },
+      "native_favourites": {
+        "title": "Favourites",
+        "data": {
+          "favourite": "Favourite"
+        }
+      },
+      "native_favourite_search": {
+        "title": "Find a station",
+        "description": "Search the fuel prices already saved by FPA.",
+        "data": {
+          "text": "Station name or address",
+          "fuel": "Fuel type"
+        }
+      },
+      "native_favourite_choose": {
+        "title": "Add favourite",
+        "data": {
+          "station": "Station",
+          "name": "Name (optional)",
+          "retention_days": "History retention in days"
+        }
+      },
+      "native_favourite_edit": {
+        "title": "Edit favourite",
+        "data": {
+          "name": "Name",
+          "retention_days": "History retention in days",
+          "action": "Action"
+        }
+      },
+      "native_areas": {
+        "title": "Area monitors",
+        "data": {
+          "monitor": "Area monitor"
+        }
+      },
+      "native_area_edit": {
+        "title": "Area monitor",
+        "data": {
+          "name": "Name",
+          "origin": "Location",
+          "fuel": "Fuel type",
+          "radius": "Radius",
+          "action": "Action"
+        }
+      },
+      "native_statistics": {
+        "title": "Price statistics",
+        "data": {
+          "fuel": "Fuel type",
+          "jurisdiction": "Coverage",
+          "sensors": "Enable statistics sensors"
+        }
+      },
+      "native_delete": {
+        "title": "Remove this item?",
+        "description": "Confirm that you want to remove this item.",
+        "data": {
+          "confirm": "Confirm removal"
         }
       }
     },
@@ -446,9 +568,16 @@
       "provider_use_save_failed": "The confirmation could not be saved and applied. No success was recorded. Check Home Assistant storage and FPA repairs, then try again. Acquisition has not been enabled.",
       "routine_identity_conflict": "The retained routine journal belongs to a different provider connection. Your settings were not applied. Existing accounting was kept. Keep Updates off while the original connection is reviewed.",
       "routine_configuration_rejected": "Settings could not be safely applied. Check provider intervals, existing authorisation limits, data-use review and storage. Existing accounting is retained and saving made no provider request.",
-      "wa_enable_confirmation_required": "Open Access details and data-use review and confirm the FuelWatch conditions before enabling updates."
+      "routine_price_interval_invalid": "The price update interval is outside the permitted range for this source. Enter whole minutes: NSW 60–1440, NT 360–1440, VIC 1440, or QLD 1–1440. Your saved settings are unchanged.",
+      "routine_catalogue_interval_invalid": "The station-information interval must be a whole number from 24 to 720 hours. Your saved settings are unchanged.",
+      "routine_request_limit_invalid": "The FPA 31-day request limit must be a whole number from 1 to the configured source maximum: NSW 2000, NT 4000, or QLD, VIC and WA 100000. An existing lower authorised ceiling still applies. Your saved settings are unchanged.",
+      "wa_enable_confirmation_required": "Open Access details and data-use review and confirm the FuelWatch conditions before enabling updates.",
+      "invalid_interface_setting": "Choose whether to show the FPA interface.",
+      "native_no_matches": "No matching saved stations were found."
     },
     "abort": {
+      "backup_restore_link": "[Open FPA Backup & Restore](/fpa-settings-backup). You can use this screen with the dedicated fuel price interface disabled.",
+      "backup_restore_unavailable": "FPA Backup & Restore is unavailable. Check that the Fuel Search entry is loaded, then try again.",
       "no_approved_providers": "This provider is not available for configuration in the current foundation.",
       "unsupported_schema": "Saved configuration is incompatible and has been retained. Use a compatible version or restore a verified backup.",
       "offline_package_required": "Install the complete compatible offline beta package. No provider connection has been enabled.",
@@ -457,7 +586,10 @@
       "nsw_offline_source_unavailable": "No approved local retained-data source is registered.",
       "provider_settings_unchanged": "{provider}: connection settings retained. No provider request was made.",
       "provider_use_stop_hold": "A stop-use or owner-change hold needs review. This confirmation cannot remove it.",
-      "provider_use_owner_unavailable": "The active Home Assistant owner account could not be established. No settings were changed."
+      "provider_use_owner_unavailable": "The active Home Assistant owner account could not be established. No settings were changed.",
+      "native_admin_required": "An active administrator is required.",
+      "native_administration_unavailable": "FPA monitoring is not available yet. Try again when setup is complete.",
+      "native_settings_changed": "Settings changed or the operation could not be completed. Open the screen again and retry."
     }
   },
   "config_subentries": {

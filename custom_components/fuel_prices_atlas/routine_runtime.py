@@ -1,8 +1,10 @@
 """Routine timer composition over existing native clients and typed adapters."""
+from .routine_sequence import reversed_events,sequence_tip
 from .startup_observer import observed, phase, note, lock_wait, run_executor, sync_lock, acquisition
 import asyncio,time,threading
 from homeassistant.config_entries import ConfigEntryState
 from copy import deepcopy
+from contextlib import contextmanager
 from functools import wraps
 from dataclasses import replace
 from datetime import UTC,datetime,timedelta
@@ -10,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from .const import DOMAIN
 from .routine_policy import KEY,OPTION,POLICIES,WINDOW,parse,utc
-from .routine_storage import Store,BudgetHold
+from .routine_storage import Store,BudgetHold,FRESH_INTENT
 from . import recovery_runtime as recovery
 from . import onegov_combined as combined,processing_diagnostics as diagnostic
 from . import admission_diagnostics as admission,admission_storage
@@ -21,6 +23,9 @@ from .fuelcheck_runtime import HOST as FAMILY
 from .provider_runtime import HOST as INDEPENDENT
 from .local_installation import KEY as INSTALLATION
 from ._vendor.nsw_tas_fuel.diagnostics import parse_retry_after
+from .core_bridge import core_module
+network_budget=core_module('network_budget')
+MAINTENANCE_MIN_INTERVAL=300.0  # Per provider, monotonic seconds.
 
 def serialized(method):
     @wraps(method)
@@ -41,25 +46,31 @@ class ObservedSession:
         lifecycle=kwargs.pop('lifecycle',None)
         previous=tuple(kwargs.pop('middlewares',()))
         def permitted():
-            return (host.enabled(p) and self.generation==host.generations.get(p,0)
-                    and (p!='NT' or host.nt_engine is not None and host.nt_engine.active()))
+            allowed=(host.enabled(p) and self.generation==host.generations.get(p,0)
+                     and (p!='NT' or host.nt_engine is not None and host.nt_engine.active()))
+            if p=='NSW':
+                try:compliance.require_legacy_transport_guard(p,lambda:allowed)
+                except compliance.ComplianceError:return False
+            return allowed
         async def observe(request,handler):
             nonlocal called
             if called or not permitted():raise ValueError('routine_dispatch_not_authorized')
-            called=True;store=host.stores[p];pending=(await host.io(store.state))['pending']
-            if not pending:raise ValueError('routine_reservation_required')
-            identity=max(pending)
+            called=True;store=host.stores[p]
             persist=host.drained_io if p in ('NSW','VIC','QLD','NT') else host.io
-            try:await persist(store.handoff,identity,host.clock())
+            try:identity=await network_budget.local_io(persist(store.handoff_latest,host.clock()))
             except Exception as error:
-                if p=='QLD':host.qld_accounting_failure('handoff',error)
+                if p=='QLD' and not (type(error) is ValueError and error.args==('routine_reservation_required',)):
+                    host.qld_accounting_failure('handoff',error)
+                if p=='NSW' and isinstance(error,network_budget.LocalOperationTimeout):
+                    from ._vendor.nsw_tas_fuel.client import NSWFuelApiClientLocalProcessingError
+                    raise NSWFuelApiClientLocalProcessingError('local handoff timed out') from None
                 raise
             if not permitted():raise ValueError('routine_dispatch_not_authorized')
             response=await handler(request)
             retry=parse_retry_after(response.headers.get('Retry-After'))
             received=utc(host.clock())
             try:
-                await persist(store.response,identity,response.status,received,received+timedelta(seconds=retry) if retry is not None else None)
+                await network_budget.local_io(persist(store.response,identity,response.status,received,received+timedelta(seconds=retry) if retry is not None else None))
             except (Exception, asyncio.CancelledError) as error:
                 if p=='VIC':
                     if not isinstance(error,asyncio.CancelledError):
@@ -75,13 +86,18 @@ class ObservedSession:
                 elif p=='QLD':
                     if not isinstance(error,asyncio.CancelledError):host.qld_accounting_failure('response',error)
                     response.close()
+                elif p=='NSW':
+                    response.close()
+                    if isinstance(error,network_budget.LocalOperationTimeout):
+                        from ._vendor.nsw_tas_fuel.client import NSWFuelApiClientLocalProcessingError
+                        raise NSWFuelApiClientLocalProcessingError('local response accounting timed out') from None
                 raise
             if retry is not None:host.retry_after[p]=max(host.retry_after.get(p,0),retry)
             return response
         kwargs['middlewares']=(*previous,observe)
         if kwargs.get('allow_redirects') is not False:raise ValueError('routine_redirects_forbidden')
         acquisition(self.host.hass)
-        return self.session.request(*args,**kwargs)
+        return network_budget.Session(self.session).request(*args,**kwargs)
 
 class View:
     def __init__(self,host,legacy):self.routine=host;self.legacy=legacy
@@ -104,6 +120,7 @@ class Host:
         self._io_lock=threading.RLock();self.seed_verified={}
         self.stores={};self.clients={};self.datasets={};self.snapshots={};self.errors={}
         self.retry_after={};self.running=False;self.cancel=None;self.owner=None;self.lock=asyncio.Lock();self.paused=set()
+        self.acquisition_owners={}
         self.refreshing={};self.cached_states={};self.next_check={};self.validated=set();self.generations={}
         self.admission_stores={};self.admission_records=[];self.admission_persistence='unavailable';self.admission_maintenance_due=None
         self.recovery_decisions={}
@@ -117,6 +134,24 @@ class Host:
         self.nt_cache=Cache()
         self.nt_reload=False
         self.wa_engine=None
+
+    @contextmanager
+    def acquiring(self,p):
+        """Track only the live transaction owner for status, never dispatch authority."""
+        owner=(asyncio.current_task(),self.generations.get(p,0))
+        self.acquisition_owners[p]=owner
+        try:
+            yield
+        finally:
+            if self.acquisition_owners.get(p) is owner:
+                self.acquisition_owners.pop(p,None)
+
+    def acquisition_in_progress(self,p):
+        owner=self.acquisition_owners.get(p)
+        if owner is None:return False
+        task,generation=owner
+        return bool(self.running and self.enabled(p) and generation==self.generations.get(p,0)
+                    and task is not None and not task.done() and not task.cancelling())
 
     def open_admission(self):
         try:
@@ -283,18 +318,98 @@ class Host:
         operation='routine_open_directory';store=None
         try:
             entry=self.entry(p);root=Path(self.hass.config.path('.storage','fuel_prices_au_routine_v1'))
-            from .fuelcheck_storage import PrivateDirectory
+            from .fuelcheck_storage import PrivateDirectory,encode,decode,digest,StorageError
+            from .routine_journal import ACTIVE,BODY_RETIREMENT,FENCE
             parent=PrivateDirectory(root,create=first and not root.exists());parent.close()
             operation='routine_read_original_accounting'
             path=root/p;seed,value=self.seed(p)
+            legacy=(self.hass.data.get(FAMILY) if p=='NSW' else
+                    getattr(self.hass.data.get(INDEPENDENT),'stores',{}).get(p))
+            # WA's operational bodies are in two HA storage slots rather than
+            # the routine directory. Their presence makes a missing journal
+            # ambiguous even when the legacy seed and cache are empty.
+            def present(path):
+                try:path.lstat()
+                except FileNotFoundError:return False
+                return True
+            wa_slots=False
+            vic_evidence=False
+            if p=='WA':
+                connection=entry.data['connection_id']
+                if type(connection) is not str or not connection or any(c in connection for c in '/\\:'):
+                    raise StorageError('routine_fresh_connection_invalid')
+                wa_slots=any(present(Path(self.hass.config.path('.storage',
+                    f'fuel_prices_atlas.wa_cache_{connection}_{slot}'))) for slot in (0,1))
+                if wa_slots and not path.exists():
+                    raise StorageError('wa_original_routine_accounting_missing')
+            if p=='VIC':
+                # These independent receipts may outlive a lost routine store.
+                # Never create fresh accounting over evidence of an unknown
+                # earlier VIC origin, including a broken link.
+                vic_evidence=any(present(root/name) for name in ('VIC-lifecycle','VIC-replay'))
+                if vic_evidence and not present(path):
+                    raise StorageError('vic_original_routine_evidence_missing')
             operation='routine_open_store'
             def initial_load(candidate,state):
                 nonlocal operation
                 operation='routine_restore_cache'
                 self.load(p,candidate,_initial_state=state)
-            store=Store(path,p,entry.data['account_id'],entry.data['connection_id'],options['rolling_limit'],
-                create=first and not path.exists(),seed=seed,compliance_controls=self.controls(p),
-                _initial_load=initial_load if not first else None)
+            fresh=legacy is None and value is None and not wa_slots and not seed
+            marker=f'{p}-fresh-housekeeping-intent.json';ready=f'{p}-fresh-housekeeping-ready.json'
+            parent=PrivateDirectory(root)
+            try:
+                with parent.locked():
+                    if p=='VIC':
+                        # Recheck under the fresh-initialization parent lock;
+                        # an earlier observation is not a durable authority.
+                        vic_evidence=any(present(root/name) for name in ('VIC-lifecycle','VIC-replay'))
+                        if vic_evidence and not present(path):
+                            raise StorageError('vic_original_routine_evidence_missing')
+                    names=parent.names();intent=None;completed=False
+                    if marker in names:
+                        intent=decode(parent.read(marker))
+                        if (type(intent) is not dict or set(intent)!={'schema','provider','account','connection','ceiling'}
+                            or intent['schema']!='fpa.routine.parent-fresh.v1' or intent['provider']!=p
+                            or intent['account']!=entry.data['account_id'] or intent['connection']!=entry.data['connection_id']
+                            or type(intent['ceiling']) is not int or options['rolling_limit']>intent['ceiling']):
+                            raise StorageError('routine_fresh_parent_intent_invalid')
+                        completed=ready in names
+                        if completed and decode(parent.read(ready))!=dict(schema='fpa.routine.parent-ready.v1',intent=digest(encode(intent))):
+                            raise StorageError('routine_fresh_parent_ready_invalid')
+                        if completed and (not path.exists() or not path.with_name(p+'-journal-v2').exists()):
+                            raise StorageError('routine_fresh_completed_store_missing')
+                        if completed and not all(present(item) for item in
+                            (path/FENCE,path.with_name(p+'-journal-v2')/ACTIVE,path.with_name(p+'-journal-v2')/BODY_RETIREMENT)):
+                            raise StorageError('routine_fresh_completed_authority_missing')
+                        if not completed and not fresh:
+                            raise StorageError('routine_fresh_parent_state_changed')
+                    elif ready in names:
+                        raise StorageError('routine_fresh_parent_intent_missing')
+                    elif first and fresh and not path.exists():
+                        if path.with_name(p+'-journal-v2').exists():raise StorageError('routine_fresh_journal_ambiguous')
+                        intent=dict(schema='fpa.routine.parent-fresh.v1',provider=p,account=entry.data['account_id'],
+                                    connection=entry.data['connection_id'],ceiling=options['rolling_limit'])
+                        parent.write_once(marker,encode(intent))
+                        if decode(parent.read(marker))!=intent:raise StorageError('routine_fresh_parent_intent_unverified')
+                    pending=intent is not None and not completed
+                    if p=='VIC' and pending and vic_evidence:
+                        raise StorageError('vic_original_routine_evidence_missing')
+                    create=(first or pending) and not path.exists()
+                    if pending and create and path.with_name(p+'-journal-v2').exists():
+                        raise StorageError('routine_fresh_journal_ambiguous')
+                    store=Store(path,p,entry.data['account_id'],entry.data['connection_id'],options['rolling_limit'],
+                        create=create,seed=seed,compliance_controls=self.controls(p),
+                        _initial_load=initial_load if not first else None,auto_fresh=fresh,
+                        fresh_recovery=pending and not create)
+                    if intent is not None:
+                        exists=getattr(store.io,'exists',None)
+                        if not (exists(FRESH_INTENT) if exists else FRESH_INTENT in store.io.names()):
+                            raise StorageError('routine_fresh_intent_missing')
+                    if pending:
+                        confirmation=dict(schema='fpa.routine.parent-ready.v1',intent=digest(encode(intent)))
+                        parent.write_once(ready,encode(confirmation))
+                        if decode(parent.read(ready))!=confirmation:raise StorageError('routine_fresh_parent_ready_unverified')
+            finally:parent.close()
             if first and value is not None and p!='WA':
                 operation='routine_seed_cache'
                 store.seed_cache(value,self.clock())
@@ -306,7 +421,7 @@ class Host:
             if store is not None:store.close()
             raise
         old=self.stores.get(p);self.stores[p]=store
-        store.dispatch_guard=lambda op,at:self.recheck_dispatch(p,op,at)
+        store.dispatch_guard=lambda op,at,state,charges:self.recheck_dispatch(p,op,at,state,charges)
         if old is not None:old.close()
         self.seed_verified[p]=True
         self.errors.pop(p,None)
@@ -351,6 +466,8 @@ class Host:
                         continue
                     if OPTION in entry.options:
                         store=self.prepare(p,self.read_options_for_apply(p))
+                        if POLICIES[p].get('pretransport_operations') and self.enabled(p,restoring=True):
+                            self.reconcile_pretransport(p,self.cached_states[p],utc(self.clock()),restoring=True)
                         if p=='VIC' and self.enabled(p,restoring=True):
                             self.reconcile_vic(store,self.cached_states[p],utc(self.clock()),restoring=True)
                         if p=='VIC':
@@ -395,7 +512,8 @@ class Host:
                 if p in ('WA','NT'):continue
                 raise
             result[p]={'automatic_updates_configured':configured,'status':'invalid_auth' if state['hold']=='invalid_auth' else 'acquisition_failed' if failed else 'acquired' if state['cache'] else 'not_fetched',
-                'requires_review':bool(p in self.errors or state['pending'] or state['hold'])}
+                'requires_review':bool(p in self.errors or state['pending'] or state['hold']),
+                'acquisition_in_progress':self.acquisition_in_progress(p)}
             # Compliance, row admission and source notices need these cheap
             # facts only. Full recovery details belong to explicit status reads.
             if include_recovery and p!='WA':result[p]['recovery']=self.recovery_status(p)
@@ -408,9 +526,11 @@ class Host:
                 if not state['hold'] and not failed and not self.nt_cache.accepted:
                     result[p]['status']='not_fetched'
             if p=='WA':
-                status=self.wa_engine.status if self.wa_engine is not None else 'acquisition_disabled'
-                result[p]['status']=status
-                result[p]['requires_review']|=status in ('storage_review','storage_or_admission_review','uncertain_dispatch')
+                operational=self.recovery_status(p)
+                result[p]['status']=operational['fetch_status']
+                result[p]['acquisition_in_progress']=operational['acquisition_in_progress']
+                result[p]['requires_review']=operational['operator_intervention_required']
+                if include_recovery:result[p]['recovery']=operational
                 result[p]['refreshing_operation']=None
         if 'VIC' in result:
             state=self.cached_states['VIC']
@@ -444,12 +564,13 @@ class Host:
     def _client(self,p):
         entry=self.entry(p);store=self.stores[p]
         if p=='NSW':
-            from ._vendor.nsw_tas_fuel.client import NSWFuelApiClient
+            from ._vendor.nsw_tas_fuel.client import NSWFuelApiClient,NSWFuelApiClientLocalProcessingError
             values=entry.data['credentials']
             client=NSWFuelApiClient(self._session(p),values['client_id'],values['client_secret'])
             generation=self.generations.get(p,0)
             def reserve(kind,selector):
                 if selector!='NSW|TAS' or not self.enabled(p) or generation!=self.generations.get(p,0):raise ValueError('routine_selector_not_authorized')
+                compliance.require_legacy_transport_guard(p,lambda:self.enabled(p) and generation==self.generations.get(p,0))
                 # OAuth is not scheduled independently. A new token can be
                 # needed after restart; every such attempt still spends budget.
                 selected=self.recovery_decisions.get(p)
@@ -457,9 +578,20 @@ class Host:
                     timedelta(hours=1) if selected and selected.affected_members else timedelta(minutes=self.options(p)['price_minutes']))
                 with sync_lock(self.hass,'routine_lock',self._io_lock):
                     self.verify_seed(p)
-                    store.reserve(kind,self.clock(),gap)
+                    compliance.require_legacy_transport_guard(p,lambda:self.enabled(p) and generation==self.generations.get(p,0))
+                    store.reserve(kind,self.clock(),gap,
+                        guarded_transport=kind in POLICIES[p].get('pretransport_operations',()))
                     self.cached_states[p]=store.state()
-            client.claim_full_transport(reserve,executor=self.hass.async_add_executor_job)
+            async def reserve_bounded(callback,*args):
+                try:return await network_budget.local_io(self.drained_io(callback,*args))
+                except network_budget.LocalOperationTimeout:
+                    raise NSWFuelApiClientLocalProcessingError('local operation timed out') from None
+            async def process_bounded(callback,*args):
+                try:return await network_budget.local_thread(callback,*args)
+                except network_budget.LocalOperationTimeout:
+                    raise NSWFuelApiClientLocalProcessingError('local operation timed out') from None
+            client.claim_full_transport(reserve,executor=reserve_bounded,
+                processing_executor=process_bounded)
         else:
             from .provider_transport import Client
             persist=self.drained_io if p in ('VIC','QLD') else self.io
@@ -496,12 +628,91 @@ class Host:
         report_options(self.hass,'QLD','qld_'+operation+'_accounting',error)
 
     @serialized
+    def reconcile_pretransport(self,p,state,now,*,restoring=False):
+        """Close only positively guarded, never-handed-off data reservations."""
+        if (not POLICIES[p].get('pretransport_operations') or not state['pending']
+                or not self.enabled(p,restoring=restoring) or p in self.acquisition_owners):
+            return state
+        store=self.stores[p];generation=self.generations.get(p,0)
+        try:
+            self.verify_seed(p)
+            fresh=store.state()
+            if len(fresh['pending'])!=1:return fresh
+            identity,event=next(iter(fresh['pending'].items()))
+            operation=event.get('endpoint_operation',event['operation'])
+            # Cheap rejection only; no proof or trust is minted before the
+            # retained cohort and complete journal are actually verified.
+            if (event.get('transport_guard') is None or identity!=sequence_tip(fresh)
+                    or identity in fresh['handoffs'] or identity in fresh['responses']
+                    or operation not in POLICIES[p]['pretransport_operations']):
+                return fresh
+            retained=store.load_cache(state=fresh)
+            if p=='NT':
+                from .nt_snapshots import Cache,restore
+                # Verify the retained cohort; do not publish it, advance its
+                # first-price clock or discard staged price batches.
+                verified,_=restore(retained or Cache())
+                if operation=='prices' and not (verified.pending or verified.accepted):
+                    raise ValueError('routine_pretransport_cohort_unverified')
+            if (generation!=self.generations.get(p,0) or not self.enabled(p,restoring=restoring)
+                    or p in self.acquisition_owners):
+                return fresh
+            proof=store.pretransport_candidate(now,cohort_verified=True,owner_active=False)
+            if (proof is None or proof.request_id!=identity or proof.operation!=operation
+                    or proof.reserved_at!=datetime.fromisoformat(event['at'])):
+                return store.state()
+            processing={'request_id':proof.request_id,'operation':proof.operation,'reason_code':'pretransport_guard_verified',
+                'lifecycle_outcome':'interrupted_before_handoff','last_verified_stage':'reservation',
+                'reconciled':True,'charge_retained':True,
+                'minimum_not_before':proof.minimum_not_before.isoformat()}
+            deadlines=[now+timedelta(seconds=60),*store.pretransport_deadlines(fresh,proof)]
+            scheduling=None
+            if p=='NSW':
+                event=fresh['pending'][proof.request_id]
+                reserved=event.get('recovery_reservation')
+                if reserved is not None and (type(reserved) is not dict
+                        or reserved.get('schema')!='fpa.recovery.schedule.v1'
+                        or reserved.get('purpose') not in ('initial','recovery','normal')
+                        or type(reserved.get('attempts_used')) is not int or reserved['attempts_used']<0):
+                    raise ValueError('routine_pretransport_schedule_unverified')
+                charges=store._charges(fresh['events'])
+                selected=recovery.decision(self,p,{**fresh,'pending':{}},charges,
+                    self.effective_ceiling(p),now,restoring=restoring)
+                legacy=recovery.journal_facts(fresh,p,recovery.policy(p,self.options(p)))['legacy']
+                if legacy is not None:deadlines.append(legacy)
+                purpose=reserved['purpose'] if reserved is not None else 'normal'
+                used=reserved['attempts_used']-int(purpose=='recovery') if reserved is not None else selected.attempts_used
+                if used<0:raise ValueError('routine_pretransport_schedule_unverified')
+                selected=replace(selected,mode=purpose,attempts_used=used)
+                scheduling=recovery.evidence(self,p,selected,proof.operation,'interrupted_before_handoff',
+                    now,0,None,None,processing,fresh)
+                if reserved is not None:
+                    scheduling['recovery_episode']=reserved['recovery_episode']
+                deadlines.append(now+timedelta(seconds=scheduling['local_delay_seconds']))
+            store.complete([proof.request_id],proof.operation,'interrupted_before_handoff',now,max(deadlines),
+                processing_diagnostic=processing,scheduling=scheduling,pretransport=proof,
+                commit_guard=lambda:self.stores.get(p) is store and generation==self.generations.get(p,0)
+                    and self.enabled(p,restoring=restoring) and p not in self.acquisition_owners)
+            result=store.state()
+            self.cached_states[p]=result
+            return result
+        except BudgetHold:
+            # Options/unload may retire this owner while its worker verifies
+            # evidence. Leave the original reservation for the next live owner.
+            return state
+        except Exception as error:
+            from .startup import report_options
+            self.errors[p]=p.lower()+'_pretransport_requires_review'
+            report_options(self.hass,p,'pretransport_reconciliation',error)
+            return state
+
+    @serialized
     def reconcile_qld(self,store,state,charges,now,*,restoring=False):
         """Close only a verified, lone reservation that never reached handoff."""
         pending=state['pending']
         if len(pending)!=1 or state['hold'] or not self.enabled('QLD',restoring=restoring):return state
         request,event=next(iter(pending.items()))
-        if request!=len(state['events']) or request in state['handoffs'] or request in state['responses']:return state
+        if request!=sequence_tip(state) or request in state['handoffs'] or request in state['responses']:return state
         if any(at>now for _,at in charges):return state
         try:
             self.verify_seed('QLD')
@@ -544,10 +755,11 @@ class Host:
         self.seed_verified[p]=self.stores[p].origin['seed']==expected
         if not self.seed_verified[p]:raise ValueError('routine_original_accounting_changed')
 
-    def recheck_dispatch(self,p,op,at):
+    def recheck_dispatch(self,p,op,at,state=None,charges=None):
         self.verify_seed(p)
         if not self.enabled(p):raise BudgetHold('routine_dispatch_not_authorized')
-        store=self.stores[p];state,charges=store.read_accounting()
+        store=self.stores[p]
+        if state is None or charges is None:state,charges=store.read_accounting()
         if sum(utc(at)-timedelta(days=31)<stamp<=utc(at) for _,stamp in charges)>=self.effective_ceiling(p):
             raise BudgetHold('routine_personal_budget_exhausted')
         if any(e['kind']=='response' and e.get('server_not_before') and
@@ -558,19 +770,26 @@ class Host:
         if chosen is None or not chosen.affected_members or chosen.mode=='normal' and chosen.operation=='reference':return None
         # The maintained client owns one OAuth + full transaction. Only its
         # current OAuth reservation is exempt from the uncertain-cycle hold.
+        manual_inflight=None
         if p=='NSW' and op=='full':
             own={r:e for r,e in state['pending'].items() if e['operation']=='oauth'}
             if own and len(own)==len(state['pending']):
+                manual_inflight=next(((e.get('recovery_reservation') or {}).get('manual_grant') for e in own.values()),None)
                 state={**state,'pending':{}}
                 oauth_times={datetime.fromisoformat(e['at']) for e in own.values()}
                 charges=[(kind,t) for kind,t in charges if not (kind=='oauth' and t in oauth_times)]
-        fresh=recovery.decision(self,p,state,charges,store.ceiling,utc(at))
+        fresh=recovery.decision(self,p,state,charges,store.ceiling,utc(at),manual_inflight=manual_inflight)
         if fresh.action!='ready' or op not in (fresh.operation,'oauth' if p=='NSW' and fresh.operation=='full' else fresh.operation):
             raise BudgetHold('routine_recovery_constraint_changed')
+        from . import manual_recovery as manual
+        grant=manual.inspect(state,p)
+        manual_id=(grant['grant'] if fresh.attempts_used>=recovery.policy(p,self.options(p)).max_recovery_attempts
+                   and (grant['reservation'] is None or grant['grant']==manual_inflight) else None)
         return dict(schema='fpa.recovery.schedule.v1',purpose=fresh.mode,
             recovery_episode=next((c.get('scheduling',{}).get('recovery_episode') for c in reversed(state['cycles'])
                 if c.get('scheduling',{}).get('recovery_episode')),utc(at).isoformat()),
-            attempts_used=fresh.attempts_used+int(fresh.mode=='recovery'))
+            attempts_used=fresh.attempts_used+int(fresh.mode=='recovery'),
+            **({'manual_grant':manual_id} if manual_id is not None else {}))
 
     @serialized
     def due(self,p,now):
@@ -580,6 +799,9 @@ class Host:
             self.seed_verified[p]=False;self.errors[p]='routine_storage_requires_review';return None
         state,charges=store.read_accounting();v=self.options(p)
         self.cached_states[p]=state
+        if state['pending'] and POLICIES[p].get('pretransport_operations'):
+            state=self.reconcile_pretransport(p,state,now)
+            if p in self.errors:return None
         if p=='VIC' and state['pending']:
             state=self.reconcile_vic(store,state,now)
             if p in self.errors or self.vic_publication_pending:return None
@@ -658,10 +880,19 @@ class Host:
         try:
             if self.nt_reload:
                 await self.drained_io(self.load,'NT',self.stores['NT'])
+            if self.cached_states['NT']['pending']:
+                await self.drained_io(self.reconcile_pretransport,'NT',self.cached_states['NT'],utc(self.clock()))
+                if 'NT' in self.errors:return
             if self.nt_engine is None:
                 self.nt_engine=Engine(self,self.stores['NT'],self.entry('NT'))
             await self.nt_engine.tick()
         except asyncio.CancelledError:
+            # The drained reservation/finish may have committed before
+            # cancellation was raised. Refresh status, without resolving it.
+            try:
+                self.cached_states['NT']=await self.drained_io(self.stores['NT'].state)
+            except Exception:
+                self.errors['NT']='nt_acquisition_requires_review'
             self.invalidate_provider('NT')
             self.nt_reload=True
             raise
@@ -698,7 +929,8 @@ class Host:
 
             def client():
                 session=self.session_factory('WA') if self.session_factory else async_get_clientsession(self.hass)
-                return Client('WA',session,store,{},self.drained_io,clock=self.clock,enabled=True)
+                return Client('WA',network_budget.Session(session),store,{},self.drained_io,clock=self.clock,enabled=True,
+                              legacy_compliance_guard=lambda:authorisation()=='enabled')
 
             engine=self.wa_engine=Engine(store,client,self.drained_io,self.clock,authorisation,
                 POLICIES['WA']['operations'],cache=Cache(self.hass,entry.data['connection_id']))
@@ -754,219 +986,255 @@ class Host:
                 if not self.enabled(p):continue
                 before=set((await self.io(store.state))['pending'])
                 generation=self.generations.get(p,0)
-                self.retry_after[p]=0;value=None;outcome='success';hold=None;client=None;document=None;original_retained=False
-                stage='preflight';shape=None;processing=None;audit_processing=None;audit=None;previous=None;finished=None;observed_text=None
-                trace=vic_lifecycle.Trace(self,store) if p=='VIC' else None
-                if p=='NSW':
-                    previous=combined.Bundle(tuple(d for domain,d in self.datasets.items() if domain in ('NSW','TAS')))
-                    audit=await self.io(self.start_admission,previous,op,now)
-                try:
-                    client=self.clients.get(p) or self._client(p)
+                with self.acquiring(p):
+                    self.retry_after[p]=0;value=None;outcome='success';hold=None;client=None;document=None;original_retained=False
+                    stage='preflight';shape=None;processing=None;audit_processing=None;audit=None;previous=None;finished=None;observed_text=None
+                    trace=vic_lifecycle.Trace(self,store) if p=='VIC' else None
                     if p=='NSW':
-                        started=utc(self.clock());mono=time.monotonic()
-                        if audit is not None:
-                            audit.started=started;audit.report['retrieval_started_at']=started.isoformat()
-                        def observe(text,*,error=None):
-                            nonlocal stage,shape,processing,observed_text
-                            stage='response_document'
-                            if type(text) is str:observed_text=text
-                            if error is None:shape=diagnostic.structure(text)
-                            else:processing=diagnostic.failure(op,stage,error,shape)
-                        stage='acquisition'
-                        document=await client.async_combined_document(op,observe_document=observe)
-                        stage='clock_validation'
-                        finished=utc(self.clock())
-                        if finished<started or time.monotonic()<mono:raise ValueError('routine_clock_conflict')
-                        raw=document.raw_text.encode('utf-8')
-                        stage='cache_load'
-                        previous=await self.io(store.load_cache)
-                        stage='reference_validation' if op=='reference' else 'full_validation'
-                        value=await self.io(lambda:combined.update(previous,raw,started,finished,op,audit=audit))
-                        statuses=[v['status'] for k,v in value.outcomes.items() if k.endswith(':'+op)]
-                        if 'accepted' not in statuses:outcome='jurisdiction_data_rejected'
-                        elif any(v!='accepted' for v in statuses):outcome='partial_jurisdiction_retained'
-                    else:
-                        self.refreshing[p]=op
-                        if p=='VIC':stage='acquisition'
-                        document=await client.acquire(op,lifecycle=trace) if trace else await client.acquire(op)
-                        if p=='VIC':
-                            from .vic_beta import advance
-                            original_retained=True
-                            stage='cache_load'
-                            old=await self.vic_io(store.load_cache)
-                            stage='full_validation' if op=='prices' else 'reference_validation'
-                            evidence={}
-                            await trace.record('validation_started')
-                            value=await self.vic_io(lambda:advance(old,document,evidence=evidence,detected_at=utc(self.clock())))
-                        else:
-                            await self.io(snapshots.validate_document,p,document)
-                        if p!='VIC':
-                            old=(await self.io(store.load_cache)) or ()
-                            docs={d.envelope.operation:d for d in old};docs[op]=document;value=tuple(docs.values())
-                            if set(docs)==set(POLICIES[p]['operations']):await self.io(snapshots.build_qld,value)
-                        else:
-                            processing=vic_lifecycle.accepted(document,evidence)
-                            await trace.record('validation_completed',**vic_lifecycle.validation_fields(processing))
-                    if p=='NSW' and outcome!='success':
-                        processing=dict(schema='fpa.processing.diagnostic.v1',operation=op,validation_stage=stage,
-                            exception_type=None,diagnostic_code=outcome,response_structure=shape)
-                    stage='publication_authorization'
-                    if not self.enabled(p) or generation!=self.generations.get(p,0):raise ValueError('routine_stopped_before_publication')
-                except asyncio.CancelledError:
-                    self.refreshing.pop(p,None)
-                    self.clients.pop(p,None)
-                    if trace:
-                        self.cached_states[p]=await self.vic_io(store.state)
-                        pending=set(self.cached_states[p]['pending'])-before
-                        if trace.request_id is None and len(pending)==1:
-                            trace.request_id=next(iter(pending))
-                        await trace.record('cancelled')
-                    elif p in ('NSW','QLD'):
-                        self.cached_states[p]=await self.drained_io(store.state)
-                    raise
-                except Exception as error:
-                    value=None;outcome='processing_or_transport_failure'
-                    if p=='NSW':
-                        audit_processing=diagnostic.failure(op,stage,error,shape)
-                        if processing is None:processing=audit_processing
-                    state=await self.io(store.state);current=set(state['pending'])-before
-                    statuses=[v for k,v in state['responses'].items() if k in current]
-                    if p=='VIC':
-                        from .vic_beta import failure
-                        if trace.failure and trace.failure['failed_stage']=='body_persistence':
-                            stage='original_retention'
-                            document=trace.document
-                        processing=failure(op,stage,error,statuses[-1] if statuses else None,
-                            retained=bool((state['cache'] or {}).get('accepted')))
-                        processing['lifecycle_outcome']=vic_lifecycle.failure_outcome(
-                            stage,trace.phase,statuses[-1] if statuses else None)
-                        if getattr(error,'code',None)=='cancelled':
-                            processing['lifecycle_outcome']='cancelled'
-                            await trace.record('cancelled')
-                        if processing['reason_code']=='vic_internal_validation_failure':
-                            processing['lifecycle_outcome']='internal_validation_failure'
-                            hold='vic_processing_review'
-                        if trace.failure:
-                            processing['observed_failure']=trace.failure
-                            if trace.failure['failure_code']=='content_type_rejected':
-                                processing['lifecycle_outcome']='response_rejected'
-                                processing['reason_code']='vic_response_invalid'
-                            elif trace.failure['failed_stage']=='response_accounting':
-                                processing['lifecycle_outcome']='storage_failure'
-                        if stage in ('full_validation','reference_validation'):
-                            await trace.record('validation_completed',**vic_lifecycle.validation_fields(processing))
-                        if trace.last_verified:
-                            processing['last_verified_stage']=trace.last_verified
-                        if stage!='acquisition' and type(document) is snapshots.Document:
-                            processing['response_body_sha256']=document.envelope.body_sha256
-                            processing['original_retained']=original_retained
-                            processing['response_envelope']=document.envelope.public()
-                            processing['retention_verification']='persistent_readback_sha256' if original_retained else 'not_verified'
-                    if statuses and statuses[-1] in (401,403):hold='invalid_auth';outcome='invalid_auth'
-                    if p=='VIC' and statuses and statuses[-1] in (301,302,303,307,308,400,404):hold='request_rejected'
-                    if p=='VIC' and (stage in ('original_retention','cache_load')
-                                      or getattr(error,'code',None)=='clock_anomaly'
-                                      or p in self.errors):hold='vic_integrity_review'
-                    if not current and not isinstance(error,BudgetHold):self.errors[p]='routine_preflight_requires_review'
-                    # A failed data response does not invalidate an otherwise
-                    # reusable bearer token. Authentication failures still hold;
-                    # unknown/failed OAuth never creates reusable token state.
-                    if p!='NSW' or client is None or hold or not client.token_lifecycle['reusable_now']:
-                        self.clients.pop(p,None)
-                self.refreshing.pop(p,None)
-                state=await self.io(store.state)
-                if p=='QLD' and p in self.errors:
-                    self.cached_states[p]=state
-                    continue  # A failed journal write must not become a transport result.
-                requests=sorted(set(state['pending'])-before)
-                if not requests:
-                    if p=='NSW':await self.io(self.finish_admission,audit,utc(self.clock()),shape,audit_processing or processing,(),state,None,previous,finished,observed_text)
-                    continue # rejected before dispatch/reservation; never invent a charge
-                at=utc(self.clock());v=self.options(p)
-                if p=='NSW':await self.io(self.checkpoint_admission,audit,at,shape,audit_processing or processing,requests,state,value,finished,observed_text)
-                seconds=v['price_minutes']*60 if op in ('full','prices') else v['catalogue_hours']*3600
-                failures=sum(e['outcome'] not in ('success','partial_jurisdiction_retained') for e in state['cycles'][-4:])
-                base=min(seconds,v['price_minutes']*60)
-                delay=max(base*2**min(failures+1,4) if outcome not in ('success','partial_jurisdiction_retained') else seconds,self.retry_after[p])
-                scheduling=recovery.evidence(self,p,self.recovery_decisions.get(p),op,outcome,at,self.retry_after[p],value,document,processing,state)
-                scheduling['normal_refresh_delay_seconds']=base*2**min(failures+1,4) if outcome not in ('success','partial_jurisdiction_retained') else seconds
-                # New provenance separates local recovery delay from server
-                # holds. Old combined next_due events remain byte-for-byte.
-                if self.recovery_decisions[p].affected_members:
-                    delay=max(scheduling['local_delay_seconds'],self.retry_after[p])
-                    minimum=next(o.floor for o in recovery.policy(p,v).operations if o.name==op)
-                    charges=await self.io(store.charges)
-                    previous_request_at=max((when for kind,when in charges if kind==op),default=at)
-                    delay=max(delay,(previous_request_at+minimum-at).total_seconds())
-                try:
-                    if trace and value is not None:
-                        self.vic_publication_pending=True
-                        await trace.record('publication_started')
-                    persist=self.drained_io if trace or p in ('NSW','QLD') else self.io
-                    def commit():
-                        stopped=p in ('NSW','VIC','QLD') and value is not None and (not self.enabled(p)
-                            or store is not self.stores.get(p) or generation!=self.generations.get(p,0))
-                        if stopped:
-                            if trace:raise BudgetHold('routine_stopped_before_publication')
-                            failed={'operation':op,'reason_code':p.lower()+'_stopped_before_publication',
-                                    'lifecycle_outcome':'cancelled','last_verified_stage':'validation_completed'}
-                            schedule=recovery.evidence(self,p,self.recovery_decisions.get(p),op,'cancelled',at,
-                                                       self.retry_after[p],None,document,failed,state)
-                            store.complete(requests,op,'cancelled',at,at+timedelta(seconds=schedule['local_delay_seconds']),
-                                processing_diagnostic=failed,scheduling=schedule,
-                                **({'oauth_lifecycle':client.token_lifecycle} if p=='NSW' and client is not None else {}))
-                            return False
-                        store.complete(requests,op,outcome,at,at+timedelta(seconds=delay),value=value,hold=hold,
-                            oauth_lifecycle=client.token_lifecycle if p=='NSW' and client is not None else None,
-                            processing_diagnostic=processing,scheduling=scheduling)
-                        return True
-                    committed=await persist(commit)
-                    if p=='NSW' and not committed:
-                        value=None
-                        processing=diagnostic.failure(op,'publication_authorization',ValueError('routine_stopped_before_publication'),shape)
-                except (Exception, asyncio.CancelledError) as error:
-                    if not trace:
-                        if p=='QLD' and not isinstance(error,asyncio.CancelledError):
-                            self.qld_accounting_failure('finish',error)
-                            continue
-                        raise
-                    self.vic_publication_pending=True
-                    if not isinstance(error,asyncio.CancelledError):
-                        await trace.fail('publication_commit',error)
-                    await trace.record('cancelled' if isinstance(error,asyncio.CancelledError) else 'publication_interrupted')
-                    if isinstance(error,asyncio.CancelledError):raise
-                    continue
-                finally:
-                    # An interrupted durable commit is ambiguous. Refresh the
-                    # projection so recovery sees its unresolved reservation;
-                    # never manufacture a finish or retry through this hold.
+                        previous=combined.Bundle(tuple(d for domain,d in self.datasets.items() if domain in ('NSW','TAS')))
+                        audit=await self.io(self.start_admission,previous,op,now)
                     try:
-                        self.cached_states[p]=await (self.drained_io(store.state) if trace or p in ('NSW','QLD') else self.io(store.state))
+                        client=self.clients.get(p) or self._client(p)
+                        if p=='NSW':
+                            started=utc(self.clock());mono=time.monotonic()
+                            if audit is not None:
+                                audit.started=started;audit.report['retrieval_started_at']=started.isoformat()
+                            def observe(text,*,error=None):
+                                nonlocal stage,shape,processing,observed_text
+                                stage='response_document'
+                                if type(text) is str:observed_text=text
+                                if error is None:shape=diagnostic.structure(text)
+                                else:processing=diagnostic.failure(op,stage,error,shape)
+                            stage='acquisition'
+                            # OAuth and data are separately charged HTTP requests,
+                            # but share one cumulative acquisition network budget.
+                            async with network_budget.acquisition(30):
+                                document=await client.async_combined_document(op,observe_document=observe)
+                            stage='clock_validation'
+                            finished=utc(self.clock())
+                            if finished<started or time.monotonic()<mono:raise ValueError('routine_clock_conflict')
+                            raw=document.raw_text.encode('utf-8')
+                            stage='cache_load'
+                            previous=await self.io(store.load_cache)
+                            stage='reference_validation' if op=='reference' else 'full_validation'
+                            value=await self.io(lambda:combined.update(previous,raw,started,finished,op,audit=audit))
+                            statuses=[v['status'] for k,v in value.outcomes.items() if k.endswith(':'+op)]
+                            if 'accepted' not in statuses:outcome='jurisdiction_data_rejected'
+                            elif any(v!='accepted' for v in statuses):outcome='partial_jurisdiction_retained'
+                        else:
+                            self.refreshing[p]=op
+                            stage='acquisition'
+                            document=await client.acquire(op,lifecycle=trace) if trace else await client.acquire(op)
+                            if p=='VIC':
+                                from .vic_beta import advance
+                                original_retained=True
+                                stage='cache_load'
+                                old=await self.vic_io(store.load_cache)
+                                stage='full_validation' if op=='prices' else 'reference_validation'
+                                evidence={}
+                                await trace.record('validation_started')
+                                value=await self.vic_io(lambda:advance(old,document,evidence=evidence,detected_at=utc(self.clock())))
+                            else:
+                                stage='document_validation'
+                                await self.io(snapshots.validate_document,p,document)
+                            if p!='VIC':
+                                stage='cache_load'
+                                old=(await self.io(store.load_cache)) or ()
+                                docs={d.envelope.operation:d for d in old};docs[op]=document;value=tuple(docs.values())
+                                if set(docs)==set(POLICIES[p]['operations']):
+                                    stage='bundle_validation'
+                                    await self.io(snapshots.build_qld,value)
+                            else:
+                                processing=vic_lifecycle.accepted(document,evidence)
+                                await trace.record('validation_completed',**vic_lifecycle.validation_fields(processing))
+                        if p=='NSW' and outcome!='success':
+                            processing=dict(schema='fpa.processing.diagnostic.v1',operation=op,validation_stage=stage,
+                                exception_type=None,diagnostic_code=outcome,response_structure=shape)
+                        stage='publication_authorization'
+                        if not self.enabled(p) or generation!=self.generations.get(p,0):raise ValueError('routine_stopped_before_publication')
+                    except asyncio.CancelledError:
+                        self.refreshing.pop(p,None)
+                        self.clients.pop(p,None)
+                        if trace:
+                            self.cached_states[p]=await self.vic_io(store.state)
+                            pending=set(self.cached_states[p]['pending'])-before
+                            if trace.request_id is None and len(pending)==1:
+                                trace.request_id=next(iter(pending))
+                            await trace.record('cancelled')
+                        elif p in ('NSW','QLD'):
+                            self.cached_states[p]=await self.drained_io(store.state)
+                        raise
                     except Exception as error:
+                        value=None;outcome='processing_or_transport_failure'
+                        if p=='NSW':
+                            audit_processing=diagnostic.failure(op,stage,error,shape)
+                            if processing is None:processing=audit_processing
+                        state=await self.io(store.state);current=set(state['pending'])-before
+                        statuses=[v for k,v in state['responses'].items() if k in current]
+                        if p=='QLD':
+                            # Fixed-vocabulary metadata only: never log or store
+                            # exception strings, headers, credentials or bodies.
+                            from .failure_evidence import describe
+                            processing=describe(p,op,stage,error)
+                            if len(current)==1:processing['request_id']=next(iter(current))
+                            if processing['http_status'] is None and statuses:
+                                processing['http_status']=statuses[-1]
+                            processing['last_verified_stage']=(
+                                'body_complete' if document is not None else
+                                'headers_received' if statuses else
+                                'handoff' if any(i in state['handoffs'] for i in current) else
+                                'reservation' if current else 'preflight')
+                            import logging
+                            try:logging.getLogger(__name__).warning('FPA acquisition failure: %s',processing)
+                            except Exception:pass  # Logging must not interrupt accounting.
+                        if p=='VIC':
+                            from .vic_beta import failure
+                            if trace.failure and trace.failure['failed_stage']=='body_persistence':
+                                stage='original_retention'
+                                document=trace.document
+                            processing=failure(op,stage,error,statuses[-1] if statuses else None,
+                                retained=bool((state['cache'] or {}).get('accepted')))
+                            processing['lifecycle_outcome']=vic_lifecycle.failure_outcome(
+                                stage,trace.phase,statuses[-1] if statuses else None)
+                            if getattr(error,'code',None)=='cancelled':
+                                processing['lifecycle_outcome']='cancelled'
+                                await trace.record('cancelled')
+                            if processing['reason_code']=='vic_internal_validation_failure':
+                                processing['lifecycle_outcome']='internal_validation_failure'
+                                hold='vic_processing_review'
+                            if trace.failure:
+                                processing['observed_failure']=trace.failure
+                                if trace.failure['failure_code']=='content_type_rejected':
+                                    processing['lifecycle_outcome']='response_rejected'
+                                    processing['reason_code']='vic_response_invalid'
+                                elif trace.failure['failed_stage']=='response_accounting':
+                                    processing['lifecycle_outcome']='storage_failure'
+                            if stage in ('full_validation','reference_validation'):
+                                await trace.record('validation_completed',**vic_lifecycle.validation_fields(processing))
+                            if trace.last_verified:
+                                processing['last_verified_stage']=trace.last_verified
+                            if stage!='acquisition' and type(document) is snapshots.Document:
+                                processing['response_body_sha256']=document.envelope.body_sha256
+                                processing['original_retained']=original_retained
+                                processing['response_envelope']=document.envelope.public()
+                                processing['retention_verification']='persistent_readback_sha256' if original_retained else 'not_verified'
+                        if p in ('NSW','VIC') and processing is not None:
+                            processing['request_ids']=sorted(current)
+                            # These values come from each connector's closed
+                            # diagnostic vocabulary; do not log response shapes,
+                            # exception messages or retained source material.
+                            safe={'provider':p,'operation':op,'request_ids':sorted(current),
+                                'stage':processing.get('validation_stage'),
+                                'reason_code':processing.get('reason_code') or processing.get('diagnostic_code'),
+                                'exception_type':processing.get('exception_type')}
+                            import logging
+                            try:logging.getLogger(__name__).warning('FPA acquisition failure: %s',safe)
+                            except Exception:pass
+                        if statuses and statuses[-1] in (401,403):hold='invalid_auth';outcome='invalid_auth'
+                        if p=='VIC' and statuses and statuses[-1] in (301,302,303,307,308,400,404):hold='request_rejected'
+                        if p=='VIC' and (stage in ('original_retention','cache_load')
+                                          or getattr(error,'code',None)=='clock_anomaly'
+                                          or p in self.errors):hold='vic_integrity_review'
+                        if not current and not isinstance(error,BudgetHold):self.errors[p]='routine_preflight_requires_review'
+                        # A failed data response does not invalidate an otherwise
+                        # reusable bearer token. Authentication failures still hold;
+                        # unknown/failed OAuth never creates reusable token state.
+                        if p!='NSW' or client is None or hold or not client.token_lifecycle['reusable_now']:
+                            self.clients.pop(p,None)
+                    self.refreshing.pop(p,None)
+                    state=await self.io(store.state)
+                    if p=='QLD' and p in self.errors:
+                        self.cached_states[p]=state
+                        continue  # A failed journal write must not become a transport result.
+                    requests=sorted(set(state['pending'])-before)
+                    if not requests:
+                        if p=='NSW':await self.io(self.finish_admission,audit,utc(self.clock()),shape,audit_processing or processing,(),state,None,previous,finished,observed_text)
+                        continue # rejected before dispatch/reservation; never invent a charge
+                    at=utc(self.clock());v=self.options(p)
+                    if p=='NSW':await self.io(self.checkpoint_admission,audit,at,shape,audit_processing or processing,requests,state,value,finished,observed_text)
+                    seconds=v['price_minutes']*60 if op in ('full','prices') else v['catalogue_hours']*3600
+                    failures=sum(e['outcome'] not in ('success','partial_jurisdiction_retained') for e in state['cycles'][-4:])
+                    base=min(seconds,v['price_minutes']*60)
+                    delay=max(base*2**min(failures+1,4) if outcome not in ('success','partial_jurisdiction_retained') else seconds,self.retry_after[p])
+                    scheduling=recovery.evidence(self,p,self.recovery_decisions.get(p),op,outcome,at,self.retry_after[p],value,document,processing,state)
+                    scheduling['normal_refresh_delay_seconds']=base*2**min(failures+1,4) if outcome not in ('success','partial_jurisdiction_retained') else seconds
+                    # New provenance separates local recovery delay from server
+                    # holds. Old combined next_due events remain byte-for-byte.
+                    if self.recovery_decisions[p].affected_members:
+                        delay=max(scheduling['local_delay_seconds'],self.retry_after[p])
+                        minimum=next(o.floor for o in recovery.policy(p,v).operations if o.name==op)
+                        charges=await self.io(store.charges)
+                        previous_request_at=max((when for kind,when in charges if kind==op),default=at)
+                        delay=max(delay,(previous_request_at+minimum-at).total_seconds())
+                    try:
+                        if trace and value is not None:
+                            self.vic_publication_pending=True
+                            await trace.record('publication_started')
+                        persist=self.drained_io if trace or p in ('NSW','QLD') else self.io
+                        def commit():
+                            stopped=p in ('NSW','VIC','QLD') and value is not None and (not self.enabled(p)
+                                or store is not self.stores.get(p) or generation!=self.generations.get(p,0))
+                            if stopped:
+                                if trace:raise BudgetHold('routine_stopped_before_publication')
+                                failed={'operation':op,'reason_code':p.lower()+'_stopped_before_publication',
+                                        'lifecycle_outcome':'cancelled','last_verified_stage':'validation_completed'}
+                                schedule=recovery.evidence(self,p,self.recovery_decisions.get(p),op,'cancelled',at,
+                                                           self.retry_after[p],None,document,failed,state)
+                                store.complete(requests,op,'cancelled',at,at+timedelta(seconds=schedule['local_delay_seconds']),
+                                    processing_diagnostic=failed,scheduling=schedule,
+                                    **({'oauth_lifecycle':client.token_lifecycle} if p=='NSW' and client is not None else {}))
+                                return False
+                            store.complete(requests,op,outcome,at,at+timedelta(seconds=delay),value=value,hold=hold,
+                                oauth_lifecycle=client.token_lifecycle if p=='NSW' and client is not None else None,
+                                processing_diagnostic=processing,scheduling=scheduling)
+                            return True
+                        committed=await persist(commit)
+                        if p=='NSW' and not committed:
+                            value=None
+                            processing=diagnostic.failure(op,'publication_authorization',ValueError('routine_stopped_before_publication'),shape)
+                    except (Exception, asyncio.CancelledError) as error:
                         if not trace:
-                            if p=='QLD':
-                                self.qld_accounting_failure('state',error)
-                            else:raise
-                        else:self.errors[p]='vic_accounting_requires_review'
-                    if trace and self.cached_states[p]['pending']:
-                        self.vic_publication_pending=False
-                if p=='NSW':await self.io(self.finish_admission,audit,at,shape,audit_processing or processing,requests,state,value,previous,finished,observed_text)
-                if p=='QLD' and p in self.errors:continue
-                self.next_check.pop(p,None)
-                if value is not None and committed:
-                    if p=='NSW':
-                        await self.publish_nsw(store,generation)
-                        continue
-                    if trace:
+                            if p=='QLD' and not isinstance(error,asyncio.CancelledError):
+                                self.qld_accounting_failure('finish',error)
+                                continue
+                            raise
                         self.vic_publication_pending=True
-                        await self.publish_vic(store,trace,generation)
+                        if not isinstance(error,asyncio.CancelledError):
+                            await trace.fail('publication_commit',error)
+                        await trace.record('cancelled' if isinstance(error,asyncio.CancelledError) else 'publication_interrupted')
+                        if isinstance(error,asyncio.CancelledError):raise
                         continue
-                    await self.io(self.load,p,store)
-                    if generation==self.generations.get(p,0):self.validated.add(p)
-                    if self.owner is not None:
-                        await family.setup(self.hass,self.owner)
-                        from homeassistant.helpers.dispatcher import async_dispatcher_send
-                        async_dispatcher_send(self.hass,'fpa_fuelcheck_family_updated')
+                    finally:
+                        # An interrupted durable commit is ambiguous. Refresh the
+                        # projection so recovery sees its unresolved reservation;
+                        # never manufacture a finish or retry through this hold.
+                        try:
+                            self.cached_states[p]=await (self.drained_io(store.state) if trace or p in ('NSW','QLD') else self.io(store.state))
+                        except Exception as error:
+                            if not trace:
+                                if p=='QLD':
+                                    self.qld_accounting_failure('state',error)
+                                else:raise
+                            else:self.errors[p]='vic_accounting_requires_review'
+                        if trace and self.cached_states[p]['pending']:
+                            self.vic_publication_pending=False
+                    if p=='NSW':await self.io(self.finish_admission,audit,at,shape,audit_processing or processing,requests,state,value,previous,finished,observed_text)
+                    if p=='QLD' and p in self.errors:continue
+                    self.next_check.pop(p,None)
+                    if value is not None and committed:
+                        if p=='NSW':
+                            await self.publish_nsw(store,generation)
+                            continue
+                        if trace:
+                            self.vic_publication_pending=True
+                            await self.publish_vic(store,trace,generation)
+                            continue
+                        await self.io(self.load,p,store)
+                        if generation==self.generations.get(p,0):self.validated.add(p)
+                        if self.owner is not None:
+                            await family.setup(self.hass,self.owner)
+                            from homeassistant.helpers.dispatcher import async_dispatcher_send
+                            async_dispatcher_send(self.hass,'fpa_fuelcheck_family_updated')
             now=utc(self.clock())
             if self.admission_stores and (self.admission_maintenance_due is None or now>=self.admission_maintenance_due):
                 await self.io(self.maintain_admission,now)
@@ -1034,12 +1302,79 @@ class Host:
             self.vic_publication_pending=False
             self.vic_publication_failures=0
 
+    def next_maintenance_provider(self,now=None):
+        """Select one due loaded store without delaying the acquisition timer."""
+        now=time.monotonic() if now is None else now
+        stores=tuple(self.stores.items())
+        if not stores:return None
+        last=getattr(self,'_maintenance_last',{})
+        start=getattr(self,'_maintenance_index',0)%len(stores)
+        for offset in range(len(stores)):
+            index=(start+offset)%len(stores);provider,store=stores[index]
+            previous=last.get(provider)
+            if previous is None or previous[0] is not store or now-previous[1]>=MAINTENANCE_MIN_INTERVAL:
+                return provider,index
+        return None
+
+    @serialized
+    def maintain_storage(self,entry,identity_sources=None):
+        if not self.running or self.owner is not entry or self.refreshing:
+            return
+        # One due provider per existing timer cycle; no extra provider call.
+        selected=self.next_maintenance_provider()
+        if selected is None:return
+        provider,index=selected;store=self.stores[provider]
+        self._maintenance_index=index+1
+        started=time.monotonic()
+        last=getattr(self,'_maintenance_last',None)
+        if last is None:last={};self._maintenance_last=last
+        # A failed pass also consumes a turn. Otherwise a persistent filesystem
+        # error bypasses the per-provider cadence and is retried every timer tick.
+        last[provider]=(store,started)
+        state=store.maintain_checkpoint(self.clock(),identity_sources=identity_sources,return_state=True)
+        if state:self.cached_states[store.provider]=state
+
     def attach_owner(self,entry):
         from homeassistant.helpers.event import async_track_time_interval
         if self.cancel:self.cancel()
         self.owner=entry;self.running=True
         async def tick(_):
-            if self.owner is entry:await self.tick()
+            if self.owner is not entry or self.lock.locked():
+                return
+            await self.tick()
+            if self.owner is entry and not self.lock.locked():
+                async with lock_wait(self.hass,'routine_async_lock',self.lock):
+                    try:
+                        from .monitoring import KEY as MONITORS
+                        monitors=self.hass.data.get(MONITORS)
+                        registry=getattr(monitors,'identity_registry',None)
+                        selected=self.next_maintenance_provider()
+                        if selected is None:return
+                        if (selected[0] not in ('QLD','VIC') or registry is None or monitors.lock.locked() or registry.lock.locked()):
+                            await self.drained_io(self.maintain_storage,entry)
+                        else:
+                            async with monitors.lock,registry.lock:
+                                sources=None
+                                if (monitors.config is not None and monitors.storage_state=='available'
+                                        and monitors.alias_storage_state=='available'):
+                                    started=time.monotonic();selected_store=self.stores.get(selected[0])
+                                    try:
+                                        snapshot=(registry.unresolved_qld_sources if selected[0]=='QLD'
+                                                  else registry.vic_protected_sources)
+                                        sources=await self.drained_io(snapshot,monitors.config,monitors.favourite_aliases)
+                                    except BaseException:
+                                        # A failed or cancelled identity precheck is
+                                        # also a maintenance attempt. Preserve fair
+                                        # rotation and avoid retrying it every tick.
+                                        last=getattr(self,'_maintenance_last',None)
+                                        if last is None:last={};self._maintenance_last=last
+                                        last[selected[0]]=(selected_store,started)
+                                        self._maintenance_index=selected[1]+1
+                                        raise
+                                await self.drained_io(self.maintain_storage,entry,sources)
+                    except (OSError,ValueError):
+                        import logging
+                        logging.getLogger(__name__).warning('FPA storage checkpoint maintenance could not complete')
         self.cancel=async_track_time_interval(self.hass,tick,timedelta(minutes=1))
         acquisition(self.hass,kind='routine_timer_registered')
         entry.async_on_unload(lambda: self.stop_owner(entry))
@@ -1079,7 +1414,7 @@ class Host:
             report_options(self.hass,p,'routine_read_options',error)
             raise
 
-    async def apply_provider_options(self,p,options=None,*,first=False,resume=False,await_update=False):
+    async def apply_provider_options(self,p,options=None,*,first=False,resume=False,await_update=False,avoid_empty_resume=False):
         """Retire a client before waiting for the current cycle to release its store."""
         async with lock_wait(self.hass,'provider_options_lock',self.provider_options_locks[p]):
             was_paused=p in self.paused
@@ -1092,7 +1427,13 @@ class Host:
                     applying=True
                     def apply():
                         store=self.prepare(p,self.read_options_for_apply(p) if options is None else options,first=first)
-                        if resume:
+                        # The following manual grant records its own resume. A
+                        # freshly verified state with no hold or pending request
+                        # needs no separate empty resume event and replay.
+                        state=self.cached_states.get(p)
+                        empty_resume=(avoid_empty_resume and state is not None and
+                                      not state['pending'] and state['hold'] is None)
+                        if resume and not empty_resume:
                             try:
                                 store.resume(self.clock())
                                 self.cached_states[p]=store.state()
@@ -1112,6 +1453,88 @@ class Host:
                 raise
             if not await_update:
                 self.paused.discard(p)
+
+    async def review_accounting_and_authorise(self,p):
+        """Reconcile an explicitly reviewed NSW hold under the scheduler lock."""
+        async with lock_wait(self.hass,'routine_async_lock',self.lock):
+            if self.enabled(p):
+                store=self.stores[p]
+                def review():
+                    store.resume(self.clock())
+                    return store.state()
+                self.cached_states[p]=await self.drained_io(review)
+        return await self.authorise_recovery(p)
+
+    async def authorise_recovery(self,p,*,validation_reviewed=False,authentication_reviewed=False,processing_reviewed=False):
+        result=await self._authorise_recovery(p,validation_reviewed=validation_reviewed,authentication_reviewed=authentication_reviewed,processing_reviewed=processing_reviewed)
+        if not hasattr(self,'manual_recovery_observations'):self.manual_recovery_observations={}
+        self.manual_recovery_observations[p]={
+            'observed_at':utc(self.clock()).isoformat(),
+            'accepted':result.get('accepted',False),
+            'state':result.get('state'), 'action':result.get('action'),
+            'previous_state':result.get('previous_state',result.get('state')),
+            'reason':result.get('explanation'),
+            'next_permitted_attempt':result.get('next_permitted_attempt'),
+            'authorisation_id':result.get('authorisation_id'),
+            'retention':'current runtime only; accepted authorisations are separately journalled',
+        }
+        if result.get('accepted'):
+            try:
+                from homeassistant.helpers.dispatcher import async_dispatcher_send
+                async_dispatcher_send(self.hass,'fpa_fuelcheck_family_updated')
+            except Exception:
+                pass  # Diagnostic refresh cannot undo a durable authorisation.
+        return result
+
+    async def _authorise_recovery(self,p,*,validation_reviewed=False,authentication_reviewed=False,processing_reviewed=False):
+        """Persist one explicit retry without changing any provider authority."""
+        from . import manual_recovery as manual
+        if p not in ('NSW','QLD','VIC'):
+            return {'accepted':False,'state':'provider_specific_policy',
+                'explanation':'This provider uses its own publication or batch rules. Review its update status; those limits remain in force.'}
+        async with lock_wait(self.hass,'routine_async_lock',self.lock):
+            if not self.enabled(p):
+                if p in self.errors:reason='Stored provider evidence or configuration needs review before a request.'
+                elif p in self.paused:reason='Provider settings are being applied. Wait for them to finish, then try again.'
+                elif p not in self.stores or p not in self.cached_states:reason='The provider journal is not ready. Wait for setup or review storage diagnostics.'
+                elif not self.options(p)['enabled']:reason='Automatic updates are off. Enable them before authorising recovery.'
+                elif not self.seed_verified.get(p,False):reason='Original request accounting has not been verified. Review storage diagnostics.'
+                else:reason='Provider consent, connection availability or another acquisition safeguard is not satisfied. Review provider access and data-use status.'
+                return {'accepted':False,'state':'provider_not_ready',
+                    'explanation':reason}
+            store=self.stores[p]; now=utc(self.clock())
+            def apply():
+                state,charges=store.read_accounting()
+                selected=recovery.decision(self,p,state,charges,self.effective_ceiling(p),now)
+                marker=manual.inspect(state,p)
+                active=marker['grant'] is not None and marker['reservation'] is None
+                if not active and selected.state not in ('retry_limit_reached','repeated_validation_failure','deterministic_validation_review','authentication_failure','processing_review_required'):
+                    return state,{'accepted':False,'state':selected.state,'explanation':selected.explanation,
+                        'next_permitted_attempt':selected.public()['next_permitted_attempt']}
+                reviewed=(marker['reviewed_validation'] if active else
+                    manual.validation_requests(state,p) if validation_reviewed else [])
+                auth=(marker['reviewed_authentication'] if active else
+                    manual.authentication_requests(state,p) if authentication_reviewed else [])
+                processing=(marker['reviewed_processing'] if active else
+                    manual.processing_requests(state,p) if processing_reviewed else [])
+                reason=manual.ineligibility(state,p,reviewed,auth,processing)
+                if reason:
+                    return state,{'accepted':False,'state':'correction_or_review_required',
+                        'explanation':reason}
+                previous=selected.state
+                grant,created=store.authorise_manual_recovery(now,reviewed,auth,processing,previous if not active else None)
+                state,charges=store.read_accounting()
+                selected=recovery.decision(self,p,state,charges,self.effective_ceiling(p),now)
+                result=selected.public()
+                result.update(accepted=True,authorisation='recorded' if created else 'already_recorded',
+                              authorisation_id=grant,previous_state=previous)
+                if result['action'] not in ('ready','wait','reevaluate'):
+                    result['explanation']='The authorisation is recorded, but another restriction still blocks the attempt: '+selected.explanation
+                return state,result
+            state,result=await self.drained_io(apply)
+            self.cached_states[p]=state
+            self.next_check.pop(p,None)
+            return result
 
     def detach(self,entry):
         p=next((p for p,v in POLICIES.items() if v['service']==entry.data.get('service')),None)
@@ -1164,7 +1587,10 @@ class Host:
 
     @serialized
     def recovery_status(self,p):
-        if p=='WA':return None
+        if p=='WA':
+            from .wa_support import operational_status
+            state=self.cached_states.get(p)
+            return operational_status(self,state) if state is not None else None
         if p=='NT':
             from .nt_runtime import recovery_status
             return recovery_status(self)
@@ -1193,18 +1619,32 @@ class Host:
                 result[p]={'status':'storage_unavailable','requires_review':True};continue
             used=sum(now-timedelta(days=31)<at<=now for op,at in charges)
             clock_conflict=any(at>now for op,at in charges)
+            archived=state.get('archived_usage') or {}
+            historical_operations=archived.get('per_operation',{})
+            historical_charged=sum(value['charged'] for value in historical_operations.values())
+            statuses={str(status):list(state['responses'].values()).count(status)
+                      for status in set(state['responses'].values())}
+            for status,count in archived.get('http_status_counts',{}).items():
+                statuses[status]=statuses.get(status,0)+count
             result[p]=dict(enabled=self.options(p)['enabled'],requires_review=bool(p in self.errors or state['pending'] or state['hold'] or clock_conflict),
-                hold=state['hold'],charged_reservations=sum(v['kind']=='reserve' for v in state['events']),
+                hold=state['hold'],charged_reservations=historical_charged+sum(v['kind']=='reserve' for v in state['events']),
                 carried_original_reservations=len(store.origin['seed']),
                 rolling_31_day_charges=used,rolling_remaining=max(0,store.ceiling-used),
                 budget_blocked=used+(2 if p=='NSW' else 1)>self.effective_ceiling(p),clock_conflict=clock_conflict,
                 rolling_limit=store.ceiling,personal_effective_limit=self.effective_ceiling(p),
-                personal_remaining=max(0,self.effective_ceiling(p)-used),transport_handoffs=len(state['handoffs']),
-                observed_http_responses=len(state['responses']),http_status_counts={str(s):list(state['responses'].values()).count(s) for s in set(state['responses'].values())},
-                pending_reservations=len(state['pending']),processing_outcomes=[v['outcome'] for v in state['cycles'][-10:]],
+                personal_remaining=max(0,self.effective_ceiling(p)-used),transport_handoffs=len(state['handoffs'])+archived.get('transport_handoffs_recorded',0),
+                observed_http_responses=sum(statuses.values()),http_status_counts=statuses,
+                pending_reservations=len(state['pending']),processing_outcomes=(archived.get('processing_outcomes',[])+[v['outcome'] for v in state['cycles'][-10:]])[-10:],
                 next_due={op:at.isoformat() for op,at in state['next_due'].items()},government_remaining='unknown',
                 original_test_grants_unchanged=True,incrementals_enabled=False)
             result[p]['recovery']=self.recovery_status(p)
+            if p=='WA':
+                from .wa_support import operational_status
+                operational=operational_status(self,state)
+                result[p]['recovery']=operational
+                result[p].update(fetch_status=operational['fetch_status'],
+                    acquisition_in_progress=operational['acquisition_in_progress'],
+                    requires_review=operational['operator_intervention_required'] or clock_conflict)
             if p=='VIC':
                 from .vic_beta import status,bootstrap
                 result[p].update(status(self.snapshots.get(p),now))
@@ -1222,16 +1662,21 @@ class Host:
                     result[p]['expired_validation']=validation_status(store.expired_validation)
             if p in ('QLD','WA','NT'):
                 from .support import acquisition_evidence
-                latest=next(((i,state['events'][i-1]) for i in range(len(state['events']),0,-1)
-                             if state['events'][i-1]['kind']=='reserve'),None)
+                latest=next(((i,event) for i,event in reversed_events(state)
+                             if event['kind']=='reserve'),None)
                 result[p]['acquisition_lifecycle']=acquisition_evidence(state,latest,provider=p)
             if p=='NT':result[p]['nt_batch_progress']=self.nt_batch_progress(result[p]['recovery'])
             result[p]['credentials_validated_in_process']=p in self.validated
             result[p]['runtime_error']=self.errors.get(p)
-            result[p]['last_processing_diagnostic']=next((v['processing_diagnostic'] for v in reversed(state['cycles']) if 'processing_diagnostic' in v),None)
+            # A newer failed or pending request may have no processing record.
+            # Never present an older request's record as the newer one's cause.
+            from .support import processing_for_request
+            latest_request=(latest[0] if latest else None) if p in ('QLD','WA','NT') else next(
+                (i for i,event in reversed_events(state) if event['kind']=='reserve'),None)
+            result[p]['last_processing_diagnostic']=processing_for_request(state,latest_request)
             if p=='NSW':
                 result[p]['request_states']='NSW|TAS'
-                result[p]['operation_reservations']={op:sum(e['kind']=='reserve' and e.get('endpoint_operation',e.get('operation'))==op for e in state['events']) for op in POLICIES[p]['operations']}
+                result[p]['operation_reservations']={op:historical_operations.get(op,{}).get('charged',0)+sum(e['kind']=='reserve' and e.get('endpoint_operation',e.get('operation'))==op for e in state['events']) for op in POLICIES[p]['operations']}
                 client=self.clients.get(p)
                 latest=next((c['oauth_lifecycle'] for c in reversed(state['cycles']) if 'oauth_lifecycle' in c),None)
                 result[p]['oauth_lifecycle']=dict(current_process=client.token_lifecycle if client is not None else None,

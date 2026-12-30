@@ -22,12 +22,17 @@ credentials=transport.credentials
 
 class OneDispatchSession:
     """Public session facade: native client's existing reservation stays sole owner."""
-    def __init__(self,session):self.session=session
+    def __init__(self,session,*,provider=None,legacy_compliance_guard=None):
+        self.session=session;self.provider=provider;self._legacy_compliance_guard=legacy_compliance_guard
     def request(self,*args,**kwargs):
+        if self.provider is not None:
+            compliance.require_legacy_transport_guard(self.provider,self._legacy_compliance_guard)
         called=False
         async def once(request,handler):
             nonlocal called
             if called:raise AcquisitionError('acquisition_failed')
+            if self.provider is not None:
+                compliance.require_legacy_transport_guard(self.provider,self._legacy_compliance_guard)
             called=True
             return await handler(request)
         request_boundary(self.session)
@@ -36,7 +41,8 @@ class OneDispatchSession:
 
 class Client(transport.Client):
     """Wire existing HA-owned capabilities without implementing provider protocol."""
-    def __init__(self,*args,**kwargs):
+    def __init__(self,*args,legacy_compliance_guard=None,**kwargs):
+        self._legacy_compliance_guard=legacy_compliance_guard
         super().__init__(*args,**kwargs,check_compliance=self._check_compliance,
             document_factory=self._make_document,validate_document=self._validate_document,
             passthrough_errors=(BudgetHold,),observer=self._host_observer)
@@ -46,6 +52,10 @@ class Client(transport.Client):
         if pid is not None:
             compliance.require(pid,getattr(self.store,'compliance_controls',None),action='acquire',
                 status=self.store.restore()['status'],now=self.clock())
+        else:
+            try:compliance.require_legacy_transport_guard(self.provider,self._legacy_compliance_guard)
+            except compliance.ComplianceError as error:
+                raise AcquisitionError('not_authorized') from error
 
     def _make_document(self,operation,raw,started,finished):
         return sources.Document(raw,sources.Envelope(self.provider,operation,

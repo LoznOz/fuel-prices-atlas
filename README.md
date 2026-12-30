@@ -12,44 +12,33 @@ prices, and keep favourite stations within easy reach.
 * **Monitor what matters:** favourites, price history, fixed-area monitors and
   supported Home Assistant sensors for your dashboards and automations.
 * **Keep control:** searches use locally retained prices; provider updates have
-  separate consent, scheduling and request safeguards.
+  separate consent, scheduling and request safeguards. New connections start
+  with updates off until you review accounting and explicitly enable them.
 * **Understand your data:** source attribution, freshness, delayed-price warnings
   and local diagnostics remain visible.
 
-## A look inside
-
-**Demonstration only:** these screenshots use authored synthetic names, prices,
-distances, dates and source states. They are not live
-prices, real locations or confirmed pump availability. Appearance varies with
-your Home Assistant theme and device. [Screenshot provenance](docs/images/README.md)
-
-<img src="docs/images/overview.png" width="960" alt="Fuel overview comparing seven synthetic stations with Nearest selected">
-
-Compare eligible saved prices near your selected location.
-
-<img src="docs/images/monitoring-phone.png" width="300" alt="Mobile Stats view with synthetic cheapest and nearest area-price monitor results">
-
-Keep fixed-area monitoring close at hand on your phone.
-
-<img src="docs/images/sources.png" width="960" alt="Source-management view showing synthetic FuelCheck and Victoria statuses with updates off">
-
-See source status and manage updates separately from browsing prices.
+The [product and architecture overview](docs/PRODUCT_ARCHITECTURE_OVERVIEW.md)
+explains how the interface, Home Assistant sensors and provider connections fit
+together.
 
 ## Coverage
 
-Current connectors cover Australia. FuelCheck provides **New South Wales,
+FPA brings eligible prices from supported Australian sources into one view, so
+searches can cross state and territory borders. FuelCheck provides **New South Wales,
 Australian Capital Territory and Tasmania through one shared connection and the
 same credentials**. Other connections cover **Queensland**, **Victoria** (prices
 published with a 24-hour delay), **Western Australia** (credential-free FuelWatch
 RSS), and **Northern Territory**. Coverage depends on your authorised provider
-access and eligible available data. South Australia is not available for setup.
+access and eligible available data. South Australia is not available for setup:
+its provider has been asked to accommodate personal use under conditions a
+personal user can meet, but has not implemented that change.
 The architecture supports future geographical expansion; no overseas connector
 is currently offered. [Providers and access](docs/user/PROVIDERS.md)
 
 ## Installation
 
-Requires **Home Assistant Core 2026.11.3 or later**. The current public beta is
-**v0.2.0b5**.
+Requires **Home Assistant Core 2026.11.3 or later**. The tester version is
+**v0.2.0b6** (Dev8 tester prerelease).
 
 [![Open Fuel Prices Atlas in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=LoznOz&repository=fuel-prices-atlas&category=integration)
 
@@ -58,24 +47,24 @@ Requires **Home Assistant Core 2026.11.3 or later**. The current public beta is
    → Add from link** with `https://github.com/LoznOz/fuel-prices-atlas`.
 2. Open FPA's **full repository details page**, then **⋮ → Include pre-releases**
    and confirm. If the menu says **Exclude pre-releases**, they are already included.
-3. Choose **⋮ → Install another version → v0.2.0b5**, install and restart when prompted.
+3. Choose **⋮ → Install another version → v0.2.0b6**, install and restart when prompted.
 4. For a new setup, open **Settings → Devices & services → Add integration →
    Fuel Prices Atlas**. If upgrading, keep your existing entries and data; do not
    add FPA again. Confirm Marketplace shows the named beta as **Up-to-date**.
 
 Keep **Include pre-releases** enabled to receive future beta updates.
-For v0.2.0b4, [update earlier extrema sensor references](docs/releases/v0.2.0b4.md);
-earlier entities and Recorder history are retained.
 [Full installation, preserving upgrades and troubleshooting](docs/user/INSTALLATION.md)
+includes guidance for existing users updating older sensor references.
 
-The separate Python library is bundled with the integration. Users do not need
-access to its private repository or a separate library installation. Provider
+The integration includes the Python library it needs. You do not need access to
+a private repository or a separate library installation. Provider
 credentials, where required, belong to your own provider account. Saving them
 does not validate access, enable updates or confirm prices are available.
 
 ## Using FPA and getting help
 
 [Configuration](docs/user/CONFIGURATION.md) ·
+[Product & architecture overview](docs/PRODUCT_ARCHITECTURE_OVERVIEW.md) ·
 [Find fuel and directions](docs/user/FIND_FUEL.md) ·
 [Sensors and history](docs/user/ENTITIES.md) ·
 [Backup and restore](docs/user/SETTINGS_BACKUP.md) ·
@@ -87,6 +76,12 @@ support service is promised. Never post credentials, provider response bodies,
 private locations or backups.
 
 ## Development and licensing
+
+This is a test release: behaviour and storage usage still need real-world
+feedback. **Stats → FPA storage** measures known FPA locations on demand and
+explains its coverage; Home Assistant Recorder is separate. Existing or
+uncertain data is retained when its safe retirement cannot be established.
+See the [changelog](CHANGELOG.md) for changes and known limitations.
 
 [Contributing](CONTRIBUTING.md) · [Developer setup](MAINTAINING.md) ·
 [Architecture](docs/development/ARCHITECTURE.md) · [Changelog](CHANGELOG.md) ·
@@ -100,13 +95,10 @@ for delayed, historical or stale data. Government attribution does not imply
 endorsement.
 
 
-### v0.2.0b5 — provider connection maintenance
-
-QLD/VIC/WA transport now lives in the separately maintained, reviewed Python
-library, making provider connections independently testable and easier to maintain.
-Home Assistant retains configuration, compliance wiring, storage and lifecycle.
-The owner completed all eleven physical acceptance checks. No configuration,
-entity or manual data migration is required for this update from b4.
-See the [release and update notes](docs/releases/v0.2.0b5.md) and
-[architectural boundary](docs/development/ARCHITECTURE.md#permanent-architectural-conformance--fpa-arch-01).
 Onboarding and further architectural requirements remain separate work.
+
+<!-- FPA-PUBLICATION-01: retained disposable protection witness, not release source. -->
+
+<!-- Required-check witness corrected; release source remains on its separate PR. -->
+
+<!-- New unassociated direct-update rejection witness. -->

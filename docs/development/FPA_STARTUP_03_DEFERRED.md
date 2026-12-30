@@ -1,5 +1,32 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## v0.2.0b6 Dev8 tester prerelease — current scope
+
+The owner directed preparation of the verified Dev8 functionality for a
+third-party tester prerelease. Home Assistant's pinned AwesomeVersion comparator
+orders `v0.2.0b6.dev8` below `v0.2.0b5`, so it is unsuitable for the normal
+update journey. The owner selected the existing-gate-compatible `v0.2.0b6`
+prerelease, labelled Dev8 tester; subsequent beta tags must be newer. Previous
+development packages and release tags are retained unchanged.
+
+The candidate includes paused first setup, provider activity and Help revisions,
+local timestamp/age presentation, storage Stats, fresh-store housekeeping,
+bounded fresh-VIC retention and the broad legacy-retirement safeguard. It also
+corrects a physical setup blocking-file-access report and reduces duplicate
+startup identity work. User journeys and source limitations are described in
+the [Overview](../PRODUCT_ARCHITECTURE_OVERVIEW.md) and current user guides.
+Detailed owner-specific operational observations and diagnostic evidence remain
+private; this register does not publish them.
+
+Physical storage savings, sustained growth and responsiveness remain open.
+Locations, Sources, Advanced, recovery, Help and device journeys have selected
+synthetic evidence but not complete physical acceptance. Uncertain evidence can
+hold retirement and cause retained storage growth. Provider rules and recorded
+decisions remain unchanged. Synthetic checks do not constitute provider-use
+authority, live migration, legacy-data removal or blanket production acceptance.
+The exact final source, native, release, package and tester-distribution gates
+must pass before publication; a missing result is not a pass.
+
 Consolidated 2 December 2026. Stable identifiers and unresolved limitations are
 retained here; detailed historical logs and operational evidence remain private.
 Deferred means unresolved. This record does not grant publication or live authority.

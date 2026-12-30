@@ -61,6 +61,28 @@ and stops/joins its observer. It records thread CPU, queue/run/lock waits,
 heartbeat p50/p95/p99/max and process peak/settled RSS/private commit. This is
 repeated restoration/generation replacement, not an actual component reload.
 
+## Approved populated restoration comparison — December 2026
+
+`benchmark_routine.py` reuses authored provider fixtures on actual Core 2026.12.0
+and compares exact b5, PR #6 baseline and candidate source paths in fresh
+processes. `--full-component` invokes actual component and configuration-entry
+setup, including native sensor platforms. The explicit disk-directory and local
+installation provisioning seams do not verify native private filesystem policy.
+The ordinary mode retains a sensor factory seam and must not be described as
+complete component setup. Genuine empty Core/frontend review boot is separate.
+
+```text
+python -X utf8 -B tools/fpa_startup_02/benchmark_routine.py --source <exact-checkout> --scratch <registered-test-root>/restore-benchmark-new --at <aware-ISO-time> --stations 256 --nt-outlets 220 --events 1000 --full-component
+```
+
+Use identical input hashes, fixed acquisition time, journal shape and interruption
+state for each source. `--interrupted` adds old unresolved authentication/data
+reservations; it does not fabricate new pre-transport proof or permit recovery.
+Record provider restoration spans, component/entry and usable-data timing, CPU,
+logical record reads, memory and heartbeat gaps with the harness limitations.
+Separate count/tracing probes from throughput measurements. Never interpret warm
+Windows results as guaranteed physical HAOS savings or permission to defer startup.
+
 ## Permanent correctness and lifecycle matrix
 
 Use `run_offline.py` with pytest and fresh registered `--basetemp`, `--junitxml`,

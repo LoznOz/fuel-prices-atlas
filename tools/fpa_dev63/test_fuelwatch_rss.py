@@ -7,23 +7,10 @@ import pytest
 from fuelpricesau.adapters import fuelwatch_wa
 from custom_components.fuel_prices_atlas import provider_snapshots as snapshots
 from custom_components.fuel_prices_atlas.provider_transport import AcquisitionError, Client, ORIGINS
+from tools.visual_review.synthetic_wa import item, rss
 
 
 AFTER_PUBLICATION = datetime(2028, 2, 28, 6, 30, tzinfo=UTC)
-
-
-def item(day="2028-02-29", price="179.9", station="Example Fuel"):
-    return (
-        f"<item><date>{day}</date><price>{price}</price>"
-        f"<trading-name>{station}</trading-name><address>1 Example Street</address>"
-        "<location>Perth</location><brand>Example</brand>"
-        "<latitude>-31.95</latitude><longitude>115.86</longitude></item>"
-    )
-
-
-def rss(*items, title=fuelwatch_wa.METRO_TITLE):
-    return (f'<rss version="2.0"><channel><title>{title}</title>'
-            + "".join(items) + "</channel></rss>").encode()
 
 
 def document(body, operation="11-tomorrow", started=AFTER_PUBLICATION):
@@ -269,7 +256,7 @@ async def test_transport_reserves_before_send_and_never_returns_wrong_day(case):
     body = rss(item(day="2028-02-28") if case == "wrong_day" else item())
     fixture = TransportFixture(body)
     client = Client("WA", fixture, fixture, {}, fixture.execute,
-                    clock=lambda: fixture.now, enabled=True)
+                    clock=lambda: fixture.now, enabled=True, legacy_compliance_guard=lambda:True)
     if case == "too_early":
         fixture.now -= timedelta(seconds=1)
     if case == "unload":
@@ -293,7 +280,8 @@ def test_cached_station_scope_controls_future_capability_independent_of_publicat
     earlier = AFTER_PUBLICATION - timedelta(hours=1)
     today = document(rss(item(day='2028-02-28')), '11-today', started=earlier - timedelta(minutes=1))
     tomorrow = document(rss(item(price='169.9')))
-    host = SimpleNamespace(snapshots={'WA': snapshots.build('WA', (today,))}, states={}, options={})
+    host = SimpleNamespace(snapshots={'WA': snapshots.build('WA', (today,))}, states={}, options={},
+        hass=SimpleNamespace(data={'_fpa_wa_use_review':{'entry':{'status':'personal_use_confirmed'}}}))
     cache = multi_consumer.Cache(fuelcheck_consumer.Cache((), enabled=True), host)
     request = dict(enabled=True, mode='unified', fuel='premium_diesel', radius_km=12,
                    origin={'latitude': -31.95, 'longitude': 115.86},
@@ -304,6 +292,14 @@ def test_cached_station_scope_controls_future_capability_independent_of_publicat
 
     result = query(earlier)
     assert result['results'][0]['price_exact'] == '1.799'
+    assert cache.lookup_private('Example Fuel','synthetic-user')['total_matches']==1
+    retained=host.snapshots['WA']
+    host.hass.data['_fpa_wa_use_review']['entry']['status']='review_unavailable'
+    assert query(earlier)['results']==[] and host.snapshots['WA'] is retained
+    assert cache.lookup_private('Example Fuel','synthetic-user')['total_matches']==0
+    host.hass.data['_fpa_wa_use_review']['entry']['status']='personal_use_confirmed'
+    assert query(earlier)['results'][0]['price_exact']=='1.799' and host.snapshots['WA'] is retained
+    assert cache.lookup_private('Example Fuel','synthetic-user')['total_matches']==1
     assert result['price_period']['state'] == 'not_yet_published'
     assert result['price_period']['expected_publication'] == '2028-02-28T14:30:00+08:00'
     assert query(earlier, mode='tomorrow')['results'] == []
@@ -339,6 +335,15 @@ def test_cached_station_scope_controls_future_capability_independent_of_publicat
     assert query(after, mode='tomorrow', enabled=False).get('price_period') is None
     assert not query(datetime.fromisoformat(future['price_period']['available_until']), mode='tomorrow')['results']
 
+    from dataclasses import replace
+    from custom_components.fuel_prices_atlas.price_measurement import PriceBasis
+    saved = host.snapshots['WA']
+    for basis in (None, PriceBasis('USD', Decimal(1), 'US gal'), PriceBasis('GBP', Decimal(1), 'L')):
+        host.snapshots['WA'] = replace(saved, rows=tuple(replace(row, basis=basis) for row in saved.rows))
+        assert not query(after)['results']
+        invalid_future = query(after, mode='tomorrow')
+        assert not invalid_future['results'] and 'price_period' not in invalid_future
+
     host.snapshots['WA'] = snapshots.build('WA', (tomorrow,))
     assert query(after)['price_period']['state'] == 'available'
     assert query(after)['results'] == []
@@ -350,8 +355,8 @@ def test_national_extrema_can_include_eligible_wa_without_profile_changes():
     from custom_components.fuel_prices_atlas.monitoring import price_statistics
 
     rows = [
-        {'provider': 'NSW', 'canonical_fuel': 'diesel', 'price_exact': '1.902'},
-        {'provider': 'WA', 'canonical_fuel': 'diesel', 'price_exact': '1.899', 'effective_from': '2028-02-28T22:00:00+00:00'},
+        {'provider': 'NSW', 'canonical_fuel': 'diesel', 'price_basis': 'AUD/L', 'price_exact': '1.902'},
+        {'provider': 'WA', 'canonical_fuel': 'diesel', 'price_basis': 'AUD/L', 'price_exact': '1.899', 'effective_from': '2028-02-28T22:00:00+00:00'},
     ]
     national = price_statistics(rows, {'fuel': 'diesel', 'jurisdiction': 'AU'})
     assert national['jurisdictions'] == ['NSW', 'WA']
@@ -381,7 +386,8 @@ def test_regional_prices_use_the_same_admission_ranking_and_attribution(title):
     assert len(snapshot.rows) == 8
     assert snapshot.source_selections == (title,)
     assert not snapshot.rejected
-    host = SimpleNamespace(snapshots={'WA': snapshot}, states={}, options={})
+    host = SimpleNamespace(snapshots={'WA': snapshot}, states={}, options={},
+        hass=SimpleNamespace(data={'_fpa_wa_use_review':{'entry':{'status':'personal_use_confirmed'}}}))
     cache = multi_consumer.Cache(fuelcheck_consumer.Cache((), enabled=True), host)
     now = AFTER_PUBLICATION + timedelta(minutes=1)
     assert cache.domain_status(now)['WA']['coverage_status'] == 'coverage_unverified'

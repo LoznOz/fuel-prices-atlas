@@ -1,4 +1,5 @@
 """VIC routine phase evidence. The original accounting journal stays authoritative."""
+from .routine_sequence import numbered_events, reversed_events
 
 import logging
 from collections import Counter
@@ -60,6 +61,16 @@ def append(store, request_id, phase, at, details):
         raise storage.StorageError("vic_lifecycle_fields_invalid")
     path = _path(store, request_id)
     parent = storage.PrivateDirectory(path.parent, create=not path.parent.exists())
+    if getattr(store,'_vic_flat_lifecycle',False):
+        try:
+            name=f'r-{request_id:09d}-'+phase.replace('_','-')+'.json'
+            with parent.locked():
+                if not parent.exists(name):
+                    parent.write_once(name,storage.encode({
+                        **_identity(store,request_id),'phase':phase,'at':utc(at).isoformat(),**details,
+                    }))
+        finally:parent.close()
+        return
     parent.close()
     directory = storage.PrivateDirectory(path, create=not path.exists())
     try:
@@ -75,16 +86,19 @@ def append(store, request_id, phase, at, details):
 
 def read(store, request_id):
     path = _path(store, request_id)
+    flat=getattr(store,'_vic_flat_lifecycle',False)
+    if flat:path=path.parent
     if not path.exists() and not path.is_symlink():
         return {}
     directory = storage.PrivateDirectory(path)
     try:
         phases = {}
         identity = _identity(store, request_id)
-        names = set(directory.names())
+        names = None if flat else set(directory.names())
         for phase, fields in _PHASES.items():
             name = phase.replace("_", "-") + ".json"
-            if name not in names:
+            if flat:name=f'r-{request_id:09d}-'+name
+            if not (directory.exists(name) if flat else name in names):
                 continue
             row = storage.decode(directory.read(name))
             if (type(row) is not dict or set(row) != set(identity) | {"phase", "at", *fields}
@@ -136,6 +150,26 @@ def retained_document(store, reservation, status, phases, now):
     if len(raw) != completed["byte_count"] or sources.sha(raw) != envelope.body_sha256:
         raise storage.StorageError("vic_lifecycle_body_conflict")
     return sources.Document(raw, envelope)
+
+
+def retirement_failure_proven(store,cycle):
+    """Prove a failed single request has one bound body, or failed before download."""
+    requests=cycle.get('requests') or []
+    if len(requests)!=1:return False
+    try:phases=read(store,requests[0])
+    except (OSError,ValueError,TypeError,KeyError,RecursionError,OverflowError):return False
+    diagnostic=cycle.get('processing_diagnostic') or {}
+    envelope=diagnostic.get('response_envelope')
+    if (diagnostic.get('original_retained') is True
+            and diagnostic.get('retention_verification')=='persistent_readback_sha256'
+            and isinstance(envelope,dict)):
+        return ('body_persisted' in phases and 'download_completed' in phases
+                and phases['download_completed'].get('envelope')==envelope)
+    failure=phases.get('failure_observed') or {}
+    stage=failure.get('failed_stage')
+    return (stage in ('preflight','connection_or_headers','response_metadata')
+            and failure.get('failure_code') in (stage+'_failed','timeout')
+            and set(phases)<={'failure_observed','headers_uncommitted'})
 
 
 class Trace:
@@ -202,16 +236,17 @@ class Trace:
 
 def public(store, state):
     """Report only the latest reservation and its correlated durable phases."""
-    request_id = next((i for i in range(len(state["events"]), 0, -1)
-                       if state["events"][i-1]["kind"] == "reserve"), None)
-    if request_id is None:
+    latest = next(((i,event) for i,event in reversed_events(state) if event["kind"] == "reserve"), None)
+    if latest is None:
         return None
-    reserve = state["events"][request_id-1]
+    request_id, reserve = latest
     result = {
         "request_id": request_id, "correlation_id": f"vic-{request_id:09d}",
         "operation": reserve["operation"], "reserved_at": reserve["at"],
     }
-    for event in state["events"][request_id:]:
+    for sequence, event in numbered_events(state):
+        if sequence <= request_id:
+            continue
         if event.get("request") == request_id and event["kind"] in ("handoff", "response"):
             result[event["kind"] + "_at"] = event["at"]
             if event["kind"] == "response":

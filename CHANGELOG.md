@@ -1,5 +1,390 @@
 # Changelog
 
+## v0.2.0b6 — Dev8 tester prerelease
+
+- Prepare the reviewed Dev8 functionality for third-party beta testing under an
+  update-compatible prerelease version. The retained development builds and
+  their hashes are unchanged.
+- Consolidate setup, source, search, support and recovery guidance for testers.
+- Correct source-status wording when an eligible-price count is unavailable.
+- Retain the existing release tag checks; add a version-order regression for the
+  Home Assistant comparator. Physical storage outcomes and broader real-world
+  acceptance remain open.
+
+## Unreleased — v0.2.0b6.dev8 controlled test candidate
+
+- Prevent nested cache and support details from overflowing phone screens.
+  Carries forward the staged Dev7 date, identity and startup corrections;
+  physical acceptance and the separate public release gate remain outstanding.
+
+## Unreleased — v0.2.0b6.dev7 controlled test candidate
+
+- Present cache acquisition timestamps locally with seconds and show a readable
+  age, while retaining exact machine-readable diagnostic values.
+- Carry forward the Dev6 native onboarding blocking-call correction. Physical
+  acceptance, storage outcomes and public b6 release remain outstanding.
+- Reduce repeated identity payload serialization and index VIC station metadata
+  by native ID while retaining integrity and identity checks. Limit routine
+  startup log noise while retaining slow, failure and recovery diagnostics.
+
+## Unreleased working continuation — not a new candidate
+
+- Correct the physically observed native setup event-loop file read by loading
+  the cached provider onboarding catalogue through Home Assistant's executor.
+  Provider definitions and setup behaviour are unchanged. Isolated native HA
+  blocking-detector checks passed; physical re-acceptance remains outstanding.
+- Hold legacy or uncertain VIC body retirement while independent lifecycle and
+  identity references cannot be ruled out. Journal compaction remains separate.
+- Hold fresh VIC accounting creation if its routine store is missing or its
+  initialization is incomplete while separate VIC lifecycle or replay evidence
+  exists. Completed stores can reopen with their own evidence.
+- Add bounded recurring retirement for verified superseded VIC data from a
+  genuinely new store, retaining current, replay, identity and uncertain data.
+  Source-bound native verification and physical acceptance remain outstanding.
+
+## Unreleased — v0.2.0b6.dev6 controlled test candidate
+
+This candidate is for controlled testing. Physical storage outcomes, public b6
+acceptance and the reviewed one-off reset remain open. No migration, provider
+request or deletion is authorised by the candidate; an existing broad retirement
+marker is preserved; it does not authorise legacy deletion.
+
+- Prepare a provably new, empty routine store for checkpointing and recurring
+  housekeeping before its first acquisition, including WA. Existing or seeded
+  stores are not implicitly migrated. Provider updates remain separately enabled.
+  Fresh-store native and final-source acceptance remain in progress.
+- VIC's ordinary superseded source bodies remain retained; their storage can grow.
+  WA's separate operational cache uses two slots. Physical savings remain unverified.
+
+- Hold legacy deletion under an existing broad retirement marker while allowing
+  ordinary journal compaction. Separately authorised recurring body housekeeping
+  requires verified pre-cutover roots; otherwise those bodies remain retained.
+- Simplify Provider API activity and move accounting scope to its Help bullets;
+  show truthful provider update and hold states.
+- Leave newly configured providers' updates off; review accounting and holds before
+  explicitly enabling updates. Existing saved provider settings are not reset.
+
+- Correct the isolated native evidence export to bind its actual native test
+  collection, while retaining the independent full Atlas contribution checks.
+- Enrol local verification collections and fixture profiles only after both full
+  lanes succeed, retaining the library's existing evidence references.
+- Harden shared navigation-icon positioning so circular backgrounds stay within
+  their controls when the panel stylesheet is active.
+- Add an administrator-initiated incremental Stats measurement of known FPA
+  storage locations, including inactive providers and nested journals. Report
+  logical and allocated bytes, categories, measurement time and incomplete
+  coverage; Home Assistant Recorder remains separate. Synthetic native inventory
+  checks passed; final-source and physical verification remain outstanding.
+- Show FuelWatch publication timing in the user's preferred time zone alongside
+  the Perth reference where they differ.
+- Queue superseded NT cohort bodies for authorised recurring housekeeping while
+  retaining current, pending, held and pre-cutover bodies. Existing classified
+  NT checkpoints without a retirement queue are reconstructed conservatively.
+- Keep the last stable provider-status details during rapid source changes,
+  show the current status as unknown until it is refreshed, and coalesce updates
+  that arrive while a status refresh is in progress.
+  Diagnostic reports retain other available sections and explicitly mark the
+  source-status projection unavailable when that same transient occurs.
+- Honour an explicit issue reminder even when recurring reminders are disabled;
+  schedule it independently of later provider-status changes, cancel it when
+  the issue resolves and suppress it if its owner is no longer current.
+- Check a single content-addressed body directly during acquisition instead of
+  enumerating the provider directory, retaining write-once conflict checks.
+- Reduce routine journal work by replaying retirement transitions as one batch,
+  checking fixed journal files without directory enumeration and calculating QLD
+  identity protection only on its maintenance turn. Reuse the same strict
+  protected-root pattern instead of looking it up for each root.
+  A bounded VIC replay scan
+  uses the verified private directory boundary, conservatively retains evidence
+  and retries when absence cannot be established.
+  Whole-pass and native filesystem verification remain in progress.
+- Limit routine maintenance turns to one per provider per five minutes on the
+  existing one-minute scheduler, with round-robin selection and restart catch-up.
+  Provider update scheduling and restrictions are unchanged.
+- Increase the provisional recurring body batch from eight to 32 after
+  disposable-file comparison, while retaining a 64-entry candidate scan and
+  the separate legacy-retirement authority. Native filesystem validation and
+  whole-pass workload verification remain open.
+- Increase the separately authorised legacy-event retirement batch from eight
+  to 32 after native synthetic comparisons; combined-pass verification remains
+  in progress. This does not authorise live legacy-data removal.
+- Prepare an unconnected single-pass legacy-event prototype that refuses
+  ambiguous pre-cutover body classification. A usable one-time cleanup workflow
+  and its separate operational approval remain outstanding.
+- Bound the Queensland identity-reference work used by housekeeping. If the
+  maintenance limit is reached, FPA retains affected catalogues and records a
+  warning; ordinary station lookup and saved identities remain unchanged.
+- Limit Queensland identity-body checks during compaction and retain unchecked
+  evidence for later eligible compaction passes.
+- Apply the maintenance interval after failed or cancelled attempts as well as
+  successful ones, while allowing other providers to take their turns.
+- Reformat Routine updates Help into contextual bullets and correct its
+  Restore defaults guidance to describe the reviewable unsaved draft.
+- Improve readability of Settings Help using shorter paragraphs and lists.
+- Validate area-monitor radius against the existing server limit before saving,
+  with a clear explanation and support for valid small positive distances.
+- Show the correct category Help in Favourite and area-monitor removal dialogs,
+  regardless of the item's name.
+- Keep removal dialogs open while a request is in progress and require a saved
+  state review before retrying an unconfirmed removal.
+- Require a fresh saved-place review before retrying an unconfirmed rename or
+  deletion.
+- Hold further saved-place or provider-flow submissions after an unconfirmed
+  result until the saved state has been reviewed.
+- Correct the support summary's station-association review path to the
+  consolidated Edit Locations menu.
+- Recheck a previously failed FuelWatch preflight review locally so a restored
+  valid review can resume the existing engine. Missing or invalid review remains
+  held, and the transport still checks authority before dispatch.
+- Apply the existing FuelWatch personal-use review to cached display and lookup,
+  and recheck authority around operational cache staging. Existing saved data
+  remains intact when review is unavailable.
+- Apply the shared FuelCheck transport guard to its existing authorised account
+  and active client, including rechecks before handoff; existing request
+  accounting, provider conditions and per-jurisdiction use remain unchanged.
+- Apply the recorded FuelCheck operational-use conditions to cache commits,
+  display and local lookup while retaining the shared account, existing records
+  and ACT's separate geography.
+- Present unverified provider wall-clock timestamps with the HA user's locale
+  and clock preference, including seconds, without inferring or shifting their
+  time zone. Retain the original source text and uncertainty label.
+- Simplify source-card update, price-count and allowance wording. Retain NT
+  initial-download and held-state details, while omitting completed batch details
+  from the normal overview. Display a next attempt only for a scheduled or ready
+  recovery state. Further Sources, Help, storage, compliance and other Dev6
+  requirements remain in progress and have not been accepted.
+- Consolidate location management under Settings → Edit Locations and expose
+  location selection from Locations. Existing saved-place, test-location,
+  favourite and monitor records are retained; consistent presentation and
+  complete journeys remain under development and verification.
+- List configured area monitors on Locations using a bounded local response
+  without loading price history or requesting provider data.
+- Add a read-only provider-scoped checkpoint preview primitive. The supported
+  user-facing activation and safe legacy-retirement separation remain unfinished;
+  this preview does not migrate or delete data.
+- Add an authenticated admin-only checkpoint preview and token-bound activation
+  endpoint; the preview does not grant authority or start storage changes.
+  An administrator can review a configured provider in Diagnostics & support;
+  activation requires a separately authorised live operation and backup and
+  enables recurring new-data housekeeping without granting legacy retirement.
+  Native lifecycle, bounded-work and physical verification remain unfinished.
+- Prototype separate recurring body-retirement authority that records bodies
+  present at migration as protected legacy evidence. Existing v2 checkpoints
+  without that classification fail closed. Production activation, bounded-work
+  analysis, wider provider checks and operational acceptance remain outstanding.
+- Add links to existing public user documentation in shared panel Help. Native
+  dialogs, screen-specific completeness and final documentation remain under review.
+- Rewrite native setup Help as short steps with a link to the existing public
+  provider guide; the full Help audit remains open.
+- Clarify issue and backup Help using action lists and links to their relevant
+  public guides.
+- Link Diagnostics and Attributions Help to their respective public guides and
+  make the diagnostics guidance easier to scan.
+- Label station-point lookup accurately: it searches saved station names and
+  addresses, while manual map selection remains available for other points.
+- Tell users when the local station lookup returns a limited set of matches.
+- Remove duplicate, misleading saved-place Help from the temporary-map dialog.
+- Seed native Advanced sections with the saved effective catalogue interval and
+  local request limit, retaining the one-attempt recovery control as off. The
+  panel Restore defaults and native prepare-defaults controls produce a draft
+  without resetting accounting; wider native and physical verification remains.
+- Explain rejected provider price intervals, station intervals and request limits
+  using the existing policy ranges while retaining the previous saved settings.
+- Require an explicit assessed-use flag in declared shared provider policies;
+  record the existing Queensland private-consumer assessment without changing
+  its review or entitlement requirements. Legacy null bindings remain open.
+- Recheck the existing owner-bound WA personal-use authorisation at the shared
+  transport boundary; missing or revoked review cannot send a new request.
+  WA display/retention and FuelCheck shared-policy integration remain incomplete.
+- Format shared panel timestamps using the HA user's locale, clock and time-zone
+  preferences, including seconds. Comprehensive screen and native-dialog audit
+  remains open.
+- Present supported providers' conservative scheduled-request estimate as a
+  count and percentage of the local FPA limit, with shared FuelCheck and NT
+  batch qualifications. The panel recalculates proposed settings locally;
+  an estimate is not the actual remaining allowance.
+
+## Unreleased — v0.2.0b6.dev5 in progress
+
+- Acknowledge dedicated-interface recovery authorisation immediately while the
+  result is pending, and distinguish authorisation from price publication.
+- Show native recovery authorisation progress and avoid a redundant empty resume
+  when freshly verified accounting has no pending request or hold.
+- Track an authorised recovery outcome for a single user-facing notification,
+  including across restart, without asserting publication when it is unknown.
+  Update an existing issue notification when its recovery status changes.
+- Report recorded HTTP 401, 403 and 429 responses with more specific safe
+  diagnostic categories without assuming why a provider refused access.
+- Move notification preferences to Diagnostics and use explicit blocked/waiting
+  status where the recorded scheduler state supports it.
+- Present user-facing instants with seconds and a twelve-hour clock in the
+  configured time zone. Machine-readable timestamps remain unchanged.
+- Recovery outcome notification, native interaction, latency investigation,
+  complete date/time audit and final candidate verification remain in progress.
+
+## Unreleased — v0.2.0b6.dev4 recovery correction
+
+- Offer one explicitly authorised recovery attempt after the automatic allowance
+  is exhausted, with a durable single-use reservation and the existing accounting,
+  provider restrictions and cooldowns retained. Historical charges are not reset.
+- Show the evaluated recovery result in native settings and the FPA Issues dialog;
+  retain an active issue while the authorised attempt is waiting or in progress.
+- Add correlated recovery authorisation and outcome to sanitised diagnostics.
+  Known deterministic faults remain held for correction or review. Physical HAOS
+  acceptance and the original unrecorded Queensland exception remain outstanding.
+
+## Unreleased — v0.2.0b6.dev3 corrective development
+
+- Associate displayed processing diagnostics with the corresponding most recent
+  acquisition request; an older incident is no longer presented as its cause.
+- Stop presenting an unclassified older HTTP 200 failure as a confirmed validation
+  rejection. Capture and report additional safe, attempt-bound acquisition and
+  validation facts across the existing provider paths.
+- Reuse verified journal state during reservation and handoff to remove repeated
+  full accounting replays without removing the separate append integrity check.
+- Keep the cumulative network request deadline separate from durable local
+  accounting and validation; preserve provider limits and drain in-flight writes
+  before returning cancellation. Local work has a separate bounded wait.
+- Correct issue-dialog navigation icon and checkbox sizing, replace unrelated
+  Help, and offer an issue-specific sanitised report and reporting links.
+- Queensland's physical acquisition failure remains under investigation; this
+  diagnostic correction does not establish its cause or authorise recovery.
+
+## Unreleased — v0.2.0b6.dev2 candidate
+
+- Prevent a routine-status and catalogue lock inversion that could indefinitely
+  block the FPA panel and native provider diagnostics on populated installations.
+- Show an actionable message if initial local settings do not respond within 30
+  seconds; no automatic retry or provider request is started.
+- This is an offline development candidate; physical HAOS acceptance is pending.
+
+## Unreleased — v0.2.0b6.dev1 candidate
+
+- Give the next local acceptance candidate a distinct development version.
+- Isolate the UI Review Git-discovery test from the Windows process environment,
+  preventing it from disrupting subsequent synthetic Git tests.
+- Prepare a guarded native-acceptance option and portable synthetic test receipts
+  for review; activation and source-bound packaging acceptance remain pending.
+- Make the synthetic WA test helper import independent of the runner's Python path.
+- Prepare complementary full-suite and isolated native receipts for acceptance,
+  retaining native ED-32 coverage and the existing isolation guard.
+
+## Unreleased — ED-32 storage development
+
+- Exercise checkpoint restoration across an isolated synthetic Core restart.
+- Place native Linux storage tests in a fresh private runner fixture, preserving ACL checks.
+- Clarify where existing users can find upgrade and sensor-transition guidance.
+- Remove obsolete development-build labels from configuration, entity and source guidance while retaining applicable safeguards.
+- Clarify search limitations and remove installation-specific incident history from general support guidance.
+- Add a development-only migration entry point for the routine journal. It preserves
+  legacy records, verifies the new state before switching authority and fences old
+  readers after cutover.
+- Verify a bounded journal tail on reopen. Background maintenance consolidates the
+  tail and folds eligible closed accounting into lifetime counters while preserving
+  the recent timestamps used for rolling limits and daily reports.
+- Prepare bounded retirement of superseded NSW and Queensland bodies and migrated
+  legacy event files. Retirement requires separate activation. Existing live cache
+  roots, open recovery evidence and retained identity references are protected.
+- Store a compact VIC validation outcome when a later complete publication
+  supersedes it. Keep unresolved recovery and live replay evidence intact.
+- Use persisted QLD favourite bindings to release inactive station catalogues
+  without losing evidence needed by existing unresolved favourites or imports.
+
+## Unreleased — native monitoring administration
+
+- Manage favourites, area monitors and statistics through Home Assistant integration settings.
+
+## Unreleased — native initial provider setup
+
+- Preserve saved advanced update settings when the Advanced section stays closed.
+
+- Allow an optional favourite name to be omitted; use the station name by default.
+
+- Correct update-settings guidance to explain automatic initial activation and
+  the option to pause updates later.
+- Completing native setup enables routine updates for new connections with the
+  recommended defaults after applicable source-use confirmation and accounting
+  preparation. Existing provider settings are retained. Home Assistant saves
+  configuration on its normal schedule. An interruption retains FPA accounting
+  evidence and an unmatched journal holds the connection for review.
+
+
+## Unreleased — measurement conformance
+
+* Carry the admitted price basis into cached comparisons and reject missing or
+  incompatible bases before ranking, monitoring or recording a price. Australian
+  sensor values, `AUD/L` units, identities and kilometre attributes are preserved.
+* Respect the Home Assistant length unit for panel distance and radius summaries.
+  Kilometre entry fields, stored radii and geometry retain their existing meaning.
+  Panel price formatting uses the explicit basis and retains exact fractional digits.
+* Bundle the verified shared measurement library, including exact same-currency
+  volume conversion. Provider coverage remains Australian.
+
+## Unreleased — native onboarding and administration, 8 December 2026
+
+* Open the same portable YAML backup and restore workflow from Home Assistant
+  integration settings or the dedicated interface. The administrator backup
+  screen stays accessible with the fuel price panel disabled and creates no
+  sidebar item. Both paths preserve separate browser preferences and report
+  incomplete restores so the same file can be reviewed and safely retried.
+
+* Combine country and coverage selection, group NSW/ACT/TAS into one connection,
+  and continue through supported native provider, fuel-search and update-option
+  flows without repeating Add integration. Save access details without claiming
+  authentication or acquiring data; reuse existing explicit source-use review
+  and scheduler controls. Add native progress using existing issue classification
+  and actual HA price-entity readiness. Full native candidate verification pending.
+* Keep automatic update enablement prominent and place station-information
+  timing, the local 31-day request safeguard and reviewed recovery in a collapsed
+  native Advanced section. Preserve all existing provider defaults, schedules,
+  request limits and operational option schemas.
+* Add a reversible native owner option for the dedicated FPA sidebar interface.
+  Keep acquisition, native entities, monitors, settings and authenticated APIs
+  independent of panel visibility. Existing installations keep the panel enabled
+  unless explicitly disabled. Consolidated onboarding work remains in progress.
+
+## Unreleased — approved engineering improvements, 7 December 2026
+
+* Reduce repeated validation signatures, NT JSON decoding, FuelCheck timestamp
+  parsing and unchanged admission-record scans during restoration. Keep journal
+  verification, original acquisition/expiry, publication and accounting checks.
+* Add narrowly proven local reconciliation for new guarded NT/FuelCheck data
+  reservations interrupted before transport. Retain charges and original spacing;
+  durably record closure. Old, ambiguous, authentication/compound, handed-off and
+  unverifiable outcomes remain held. No startup deferral or broader recovery.
+* Extend developer UI Review with matching genuine HA frontend/Core and isolated
+  synthetic configuration dialogs. Keep published b5 and historical feedback;
+  candidates identify intended version and exact source. Windows native dialogs
+  remain explicitly blocked by official HA audio dependencies; backend/login
+  health is separate from complete journey verification. No runtime dependency,
+  provider request, operational storage access, version advance or release.
+
+## Unreleased — notification and diagnostic corrections, 6 December 2026
+
+* Distinguish a live, generation-owned acquisition from an unfinished request in
+  notifications, including the reservation and final-write stages. Preserve real
+  uncertainty, permission and integrity holds without new provider requests.
+* Use one FuelCheck notification for its shared NSW/ACT/TAS connection, clear
+  resolved and historical regional notifications, and describe impact/action in
+  plain language while retaining technical evidence in diagnostics.
+* Project healthy FuelWatch status and normal daily waits accurately; keep saved
+  prices, update progress, scheduling limits and geographic completeness separate.
+  Do not invent an exact next download time from a per-selection retry deadline.
+* Accept the current public version format in Support/admission diagnostics while
+  preserving bounded validation and earlier diagnostic records.
+* Retain startup, automatic-recovery and interactive-review assessments for owner
+  decisions. No new recovery policy, version advance, installation ZIP or release.
+
+## UI Review procedure maintenance — 6 December 2026
+
+* Review published releases directly from their verified immutable source archive;
+  identify reviews by public version, with exact source, generation date and status.
+* Identify development candidates by intended version and source revision. Keep
+  Dev76 and existing feedback/captures explicitly historical, without rewriting them.
+* Separate the maintained reviewer implementation from the reviewed source in the
+  local Startup procedure; retain provenance/default and export safeguards.
+* Developer tooling/documentation only: no FPA runtime, release or HAOS change.
+
 ## v0.2.0b5 — provider transport maintenance, 6 December 2026
 
 * Release the owner-accepted FPA-ARCH-01 transport extraction: QLD/VIC/WA protocols

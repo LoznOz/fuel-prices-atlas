@@ -1,6 +1,7 @@
 # Documentation
 
-Start with the [product overview](../README.md) and [installation](user/INSTALLATION.md).
+Start with the [product overview](PRODUCT_ARCHITECTURE_OVERVIEW.md) and
+[installation](user/INSTALLATION.md).
 
 ## User guides
 
@@ -17,7 +18,10 @@ Start with the [product overview](../README.md) and [installation](user/INSTALLA
 
 [Contributor setup](../MAINTAINING.md) · [Contribution policy](../CONTRIBUTING.md) · [Architecture](development/ARCHITECTURE.md) · [Release history](../CHANGELOG.md)
 
-Versioned contracts and historical designs retain their stated scope; current user guides describe Dev76. Historical tests/benchmarks are labelled evidence, not blanket current acceptance. Internal operational/delivery records are retained privately and are not user instructions.
+Versioned contracts and historical designs retain their stated scope. The user
+guides describe the current tester version. Historical tests and benchmarks are
+evidence for their recorded scope, not blanket acceptance. Private operational
+and delivery records are not user instructions.
 
 - [FPA COORDINATE REPRESENTATION 01](decisions/FPA_COORDINATE_REPRESENTATION_01.md)
 - [FPA ENGINEERING WORKING AGREEMENT 2026-11-03](decisions/FPA_ENGINEERING_WORKING_AGREEMENT_2026-11-03.md)

@@ -60,17 +60,20 @@ class Store:
         return records
 
     def _prune(self,records,now,keep=None):
+        changed=False
         ordered=sorted(records,key=lambda row:(row[1]['report']['retrieval_started_at'],row[0]),reverse=True)
         for index,(name,value) in enumerate(ordered):
             created=datetime.fromisoformat(value['report']['retrieval_started_at'])
-            if (index>=MAX_ATTEMPTS or now-created>MAX_AGE) and name!=keep:self.io.remove(name)
+            if (index>=MAX_ATTEMPTS or now-created>MAX_AGE) and name!=keep:
+                self.io.remove(name);changed=True
         for name in self.io.names():
-            if STAGE.fullmatch(name):self.io.remove(name)
+            if STAGE.fullmatch(name):self.io.remove(name);changed=True
+        return changed
 
     def load(self,now):
         with self.io.locked():
-            records=self._records();self._prune(records,now)
             records=self._records()
+            if self._prune(records,now):records=self._records()
             return [v['report'] for n,v in sorted(records,key=lambda row:(row[1]['report']['retrieval_started_at'],row[0]))
                 if v['binding']==self.binding]
 

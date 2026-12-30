@@ -8,6 +8,7 @@ from decimal import Decimal
 from . import provider_snapshots as sources
 from ._vendor.fuelpricesau.adapters import myfuel_nt as adapter
 from ._vendor.fuelpricesau.models import Coordinates
+from ._vendor.fuelpricesau._validation_context import generation
 
 NAMESPACE = 'myfuel_nt.outlets.v1'
 BATCH_SIZE = 10
@@ -18,6 +19,7 @@ VALIDATION_REASONS = frozenset((
     'nt_price_envelope', 'nt_catalogue_after_price', 'nt_outlet_scope_conflict',
     'nt_price_shape_rejected', 'nt_price_payload_rejected', 'nt_cohort_incomplete',
     'nt_cohort_time_order', 'nt_cohort_without_usable_observations',
+    'nt_price_outside_supported_range', 'nt_pending_cohort_invalid',
 ))
 PRODUCTS = {
     'U91': ('Unleaded 91', 'u91'),
@@ -95,8 +97,7 @@ def prepare(document, catalogue, ids):
     # Exact selector membership also checks empty outlets, which carry no
     # candidate rows. Missing or extra outlets cannot replace a good snapshot.
     try:
-        raw = adapter._parse(document.body)
-        outlets = tuple(item.get('FuelOutletIdentifier').value for item in raw.values)
+        outlets = adapter.outlet_identifiers(document.body)
         if len(outlets) != len(ids) or set(outlets) != set(ids):
             raise ValueError('nt_outlet_scope_conflict')
     except (AttributeError, TypeError, UnicodeError, RecursionError, ArithmeticError):
@@ -107,6 +108,7 @@ def prepare(document, catalogue, ids):
     return result
 
 
+@generation
 def build(documents):
     first, *prices = documents
     catalogue = reference(first)
@@ -147,7 +149,7 @@ def build(documents):
                 Coordinates(float(raw.get('Latitude').value), float(raw.get('Longitude').value)),
                 code, canonical, price, c.raw_fuel.get('Price').value, None,
                 None, document.envelope, 'provider_current', original=Evidence(c, outlet, brand),
-                suburb=raw.get('Suburb').value.strip() or None))
+                suburb=raw.get('Suburb').value.strip() or None,basis=sources.AU_BASIS))
     if not rows and not unavailable:
         raise ValueError('nt_cohort_without_usable_observations')
     return Snapshot('NT', tuple(documents), tuple(rows), tuple(sorted(rejected.items())),
@@ -155,6 +157,7 @@ def build(documents):
                     'myfuel-nt.current.v1', unavailable=tuple(unavailable))
 
 
+@generation
 def restore(value):
     snapshot = build(value.accepted) if value.accepted else None
     batch_total = None

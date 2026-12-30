@@ -38,26 +38,26 @@
     "linux-library"
   ],
   "native_evidence": {
-    "linux-library": {
-      "file": "dev76-acceptance/linux-library.json",
-      "sha256": "6a560d87675e9b78f07d1d1abd93fa6daf3790afe2b2eedfdf6dcdeaed45e9b4"
-    },
     "linux-posix": {
-      "file": "dev76-acceptance/linux-atlas.json",
-      "sha256": "3e085ca2304e01c484cfb548eeea72b43036a366e7a5f55b8fa2619dceb4f0e4"
+      "file": "dev8-gates/native-atlas.json",
+      "sha256": "98aefff24d00c3c7d404251876c5f663cd7f4829660449a38ca642fbe838e04e"
     },
     "linux-core": {
-      "file": "dev76-acceptance/linux-atlas.json",
-      "sha256": "3e085ca2304e01c484cfb548eeea72b43036a366e7a5f55b8fa2619dceb4f0e4"
+      "file": "dev8-gates/native-atlas.json",
+      "sha256": "98aefff24d00c3c7d404251876c5f663cd7f4829660449a38ca642fbe838e04e"
+    },
+    "linux-library": {
+      "file": "dev6-native-normalized-safeguards/native-library.json",
+      "sha256": "60f4b95ec4f627b144a06a84a30b9be75d3b796153c568f2dffc9c169b7c4087"
     }
   },
   "owner_decisions": {},
-  "status": "Dev75 full local/native acceptance passed; exact-source G-01..G-06 must independently verify before packaging.",
+  "status": "Dev6 controlled candidate: current source-bound offline and native evidence enrolled; hosted browser and exact-ZIP review remain required.",
   "component_notices": {},
   "expected_collections": {
-    "library": "3bb545e339dd7d60961f47ef5d49b9579a2d2fb3ee5c79c313fe3bdca571389f",
-    "atlas": "643c32ca41ca3cde754e361155ac50727da3be3c8836229a0c7329d61a177262",
-    "native": "e15b774ed950f65413cfb508009b622a7726f2fcbf77bac4ebfe08a0cd9d4fe6"
+    "library": "facda61ba351f891c5879e5340b8f874e613e4ed5dae4c3731a14f163e467cf7",
+    "atlas": "4eff6adf1ac5b26c1e91c89865d718bc6fd24dee6e6642c9278be1975c2539e7",
+    "native": "8f73a23c3d940cdb1c42dcb56a177f699e639414f93d9700fbf8c6f712f54281"
   },
   "expected_fixture_profiles": {
     "library": [
@@ -78,15 +78,15 @@
     "nsw_tas_fuel"
   ],
   "privacy_evidence": {
-    "file": "dev76-acceptance/privacy_evidence.json",
-    "sha256": "2b3032d7b808422aac99fe4b3d6b3e869eb9c2909cf565fc1b0451ba9ae251a0"
+    "file": "dev8-gates/privacy-review.json",
+    "sha256": "2fc2e0975b3ec4f07bcec4845bd8d14370cd0176387d229101f69b8c2e6eddc4"
   },
   "adversarial_evidence": {
-    "file": "dev76-acceptance/adversarial_evidence.json",
-    "sha256": "1069c550ef78b272631d78d9618780f4cfcb9c78537ccf20dd89e2cc088d9c57"
+    "file": "dev8-gates/adversarial-review.json",
+    "sha256": "69a676bd21613fa50946cdcb8680de84d1a50209d062bdf9118994006a339ac0"
   },
   "metadata_evidence": {
-    "file": "dev76-acceptance/metadata_evidence.json",
-    "sha256": "e3a2d8ba7365a8d94051492e393864011cc32ae96463a87de26a990b5c5d634b"
+    "file": "dev8-gates/metadata-review.json",
+    "sha256": "392321d88f9e055a4d67359c5c0916cf8c14876d0ce1c54894c26307087d7416"
   }
 }
