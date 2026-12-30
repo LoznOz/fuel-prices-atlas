@@ -6,6 +6,9 @@
   age, while retaining exact machine-readable diagnostic values.
 - Carry forward the Dev6 native onboarding blocking-call correction. Physical
   acceptance, storage outcomes and public b6 release remain outstanding.
+- Reduce repeated identity payload serialization and index VIC station metadata
+  by native ID while retaining integrity and identity checks. Limit routine
+  startup log noise while retaining slow, failure and recovery diagnostics.
 
 ## Unreleased working continuation — not a new candidate
 

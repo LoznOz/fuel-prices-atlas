@@ -227,7 +227,7 @@
       "source": "Owner directed the next distinct controlled candidate be versioned Dev7 and include the ongoing physical-acceptance corrections and prior onboarding fix.",
       "conditions": ["all_G01_through_G06", "source_bound_native_acceptance", "matching_hosted_browser_verification", "exact_ZIP_review_activation", "disclose_incomplete_storage_and_reset", "disclose_vic_uncertainty_holds_and_rollback"],
       "version": "v0.2.0b6.dev7",
-      "code_sha256": "84e2df423a99d5d2622bddce2b25e7f91fb8c1c24197b20d0bf8902a1cdc854c",
+      "code_sha256": "0b034c0c1f0b6ed74201be7f38d10e970ffd7c8cd25c3a5ae25776907675957d",
       "held": ["live_reset_or_deletion", "provider_requests", "main_integration", "public_release"]
     },
     "B6-DEV6-ONBOARDING-BLOCKING-CONTROLLED-20261229": {

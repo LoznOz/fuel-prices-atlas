@@ -4,6 +4,10 @@ If the FPA interface reports that settings are taking too long, check Home
 Assistant's integration status and reload the page. The message does not start
 a provider request or automatically repeat the pending local request.
 
+Routine startup diagnostics keep ordinary progress concise. Slow or failed
+operations and holds remain visible; sampled stage information does not by
+itself establish a deadlock or a particular cause.
+
 Open **Settings → Diagnostics & support**. This reads a sanitised local snapshot;
 it does not request provider prices. Health, API activity, cache quality, automatic
 updates, environment and troubleshooting explain the current state. Expand

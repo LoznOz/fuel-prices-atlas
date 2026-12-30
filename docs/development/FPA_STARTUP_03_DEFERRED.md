@@ -1,5 +1,58 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## Physical Dev startup identity and log-volume investigation
+
+The owner reports a completed `slow_success` owner-entry setup of 80.213 s,
+including monitor initialisation 21.323 s, identity load/validation 8.781 s
+and one identity reconciliation 8.964 s (8.644 s executor worker). Sampled
+routine locks were acquired quickly. These observations do not prove deadlock
+or identify lock contention. The owner also reports 36 verbose routine startup
+diagnostic log occurrences.
+
+Impact before implementation: owner-entry lifecycle, persistent station
+identity, monitor/favourite references and logging. Trace repeated parsing,
+validation, registry reconciliation, storage/locking and actual consumers
+before changing behaviour; retain atomicity, alias/identity continuity and
+two-repository boundaries. Verify any correction on representative populated
+stores through startup/restart, readiness and event-loop responsiveness, with
+failure and interruption coverage. Normal diagnostics may be less verbose but
+slow, failure and recovery evidence must remain actionable. No live requests or
+physical restart are authorised by this investigation.
+
+The existing registry load parses the HA Store, verifies its envelope hash and
+capacity, and validates both current and retained previous identity generations.
+Reconciliation rebuilds candidates and indexes, validates/copies the previous
+state, resolves references and validates the result; a final validation is
+needed after metadata/import changes. The previous packet check serialized its
+large payload twice. VIC metadata awareness also scanned every current station
+for every event. Both repeated operations are now reduced: reuse the already
+encoded payload for the exact canonical packet-size check, and index current VIC
+stations once by native ID. The same checks, identities, references, commit and
+readback are retained. Routine root-start messages are debug-level and slow
+outstanding warnings are rate-limited; provider completions remain visible
+even if the recent-event ring rolls over, and failures and holds remain warnings.
+
+Existing isolated synthetic 4,096-station/2,048-history-point profiles show the
+1,024-event VIC metadata case at 1.171 s before and 0.635 s after in single warm
+Windows runs; restart registry load was 0.247 s and 0.199 s respectively. A
+separate post-change run reached populated monitor readiness on startup in
+0.845 s and restart in 1.201 s with 62 heartbeat samples and 0.141 s maximum
+observed loop delay. It used a real HA Store and coordinator with an authored
+cache seam; the heartbeat includes test work, and neither measurement is a
+physical HAOS prediction. Registry/favourite identity survived restart and no
+provider requests were made. Focused integrity, interruption, restart and
+logging checks passed; physical re-acceptance remains outstanding. Without the
+owner's complete 36 log entries the exact contribution of each logging branch
+is unverified; the throttling is supported by a repeated-state witness.
+
+The first complete local suite exposed that suppressing normal provider
+completion logs would lose evidence after the 64-event memory ring rolls over.
+That suppression was reverted; provider completion records remain, with shorter
+routine details, and the failed retention test and affected regressions pass.
+The previously rejected isolated browser launch was retried once after the
+approval-review reset time and both synthetic engines passed. No guard or
+security setting was changed.
+
 ## Dev6 physical observations — 30 December
 
 Owner reports active checkpoint and routine housekeeping authority, separate

@@ -58,10 +58,15 @@ def envelope(scope,state,previous=None):
 
 
 def checked(value,scope):
-    if (type(value) is not dict or set(value)!={'payload','sha256'}
-            or sha256(encode(value['payload'])).hexdigest()!=value['sha256']):
+    if type(value) is not dict or set(value)!={'payload','sha256'}:
         raise ValueError('identity_registry_integrity')
-    if len(encode(value))>32*1024*1024:raise ValueError('identity_registry_capacity_requires_review')
+    payload_bytes=encode(value['payload'])
+    if sha256(payload_bytes).hexdigest()!=value['sha256']:
+        raise ValueError('identity_registry_integrity')
+    # The packet has exactly these two fields; its canonical size can be
+    # computed without serializing the potentially large payload a second time.
+    overhead=len(encode({'payload':None,'sha256':value['sha256']}))-len(encode(None))
+    if len(payload_bytes)+overhead>32*1024*1024:raise ValueError('identity_registry_capacity_requires_review')
     p=value['payload']
     if type(p) is not dict or set(p)!={'schema','scope','current','previous'} or type(p['schema']) is not int or p['schema']!=1 or p['scope']!=scope or type(scope) is not str or len(scope)!=32 or any(c not in '0123456789abcdef' for c in scope):
         raise ValueError('identity_registry_scope_or_version')
@@ -182,10 +187,16 @@ class Registry:
             if runtime is not None:
                 store=runtime.stores.get('VIC')
                 meta=(getattr(store,'local_replay',None) or {}).get('cache') or runtime.cached_states.get('VIC',{}).get('cache') or {}
-                for event in meta.get('station_metadata',[]):
+                events=meta.get('station_metadata',[])
+                vic_by_native={}
+                if events:
+                    for c in current.values():
+                        if c['provider']=='VIC':vic_by_native.setdefault(c['native'],[]).append(c)
+                for event in events:
                     if not event.get('awareness'):continue
-                    matches=[c for c in current.values() if c['provider']=='VIC' and c['native']==event['station_id']]
-                    for c in matches:
+                    station_id=event['station_id']
+                    if type(station_id) is not str:continue
+                    for c in vic_by_native.get(station_id,()):
                         uid=index.get(model.alias(c['key']))
                         if uid and not state['records'][uid].get('change'):
                             state['records'][uid]['change']={k:event.get(k) for k in ('previous_name','current_name','previous_brand','current_brand','detected_at')}

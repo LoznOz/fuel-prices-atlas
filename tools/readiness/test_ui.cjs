@@ -104,6 +104,7 @@ const out=process.argv[2],engine=process.argv[3]||'chromium';fs.mkdirSync(out,{r
   const cacheText=await cache.innerText();
   assert.match(cacheText,/16 Dec 2026, 11:23:05\s*pm/i);
   assert.match(cacheText,/1 day 2 hours 3 minutes 5 seconds/);
+  assert.match(cacheText,/acquisition age/);assert.doesNotMatch(cacheText,/acquisition age seconds/);
   assert.doesNotMatch(cacheText,/2026-12-16T12:23:05|93784\.987654/);
   await page.evaluate(()=>{window.supportBlobs=[];window.realBlobUrl=URL.createObjectURL;URL.createObjectURL=blob=>{window.supportBlobs.push(blob);return window.realBlobUrl(blob);};});
   await root.getByRole('button',{name:'Download sanitised diagnostics',exact:true}).click();

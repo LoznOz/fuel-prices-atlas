@@ -1982,7 +1982,7 @@ function fpaInstallAtlasUx(Panel){
   const entries=Object.entries(value);if(!entries.length){this.el('span','None recorded',parent);return;}
   const list=this.el('dl','',parent);list.className='provider-summary';
   for(const [key,item]of entries.slice(0,40)){
-   this.el('dt',key.replaceAll('_',' '),list);const detail=this.el('dd','',list);
+   this.el('dt',key==='acquisition_age_seconds'?'acquisition age':key.replaceAll('_',' '),list);const detail=this.el('dd','',list);
    this.renderSupportDetails(detail,item,depth+1);
   }
   if(entries.length>40)this.el('p','Additional details are in the downloaded report.',parent);
