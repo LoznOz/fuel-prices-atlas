@@ -2537,3 +2537,15 @@ The first hosted runtime executed all 1,429 cases and 21 subtests successfully,
 but receipt export correctly rejected the previous collection fingerprint. The
 fingerprint is updated to the reviewed complete collection; no case is removed and
 no gate is relaxed. A corrected source-bound hosted result remains required.
+
+### Controlled Dev8 evidence binding
+
+Dev8 carries the physical-startup identity efficiency and concise diagnostic
+logging corrections, plus the cache-quality phone layout correction. The
+source-bound hosted runtime at `34b9d3cd0134b83b49a911da6b54284e79505990`
+passed 1,701 cases and 21 subtests (run 52682229227); native isolated Linux
+verification passed 45 cases (run 52682220687). G-01 through G-06 passed for
+the unchanged combined code identity
+`0eaa1bdd8c37a4ba9680fd54e4d83c1dcf1c7ada368f17dd0e9d426443ecae58`.
+Browser, exact-package review and physical acceptance are separate gates; these
+results do not establish physical storage savings or public b6 readiness.
