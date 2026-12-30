@@ -29,6 +29,19 @@ Existing synthetic warm-run comparisons and the previously corrected WA lock
 inversion do not establish the cause or a present performance defect. Current
 stage breakdown and workload evidence remain needed for a defensible diagnosis.
 
+The 30 December owner screenshot reports component setup 70.8891 s, config
+and owner entry setup 34.9630 s (the same measurement under two labels), owner
+cache 17.7719 s, owner monitor 10.5513 s, routine restore 59.3985 s and its
+executor worker 43.3443 s. These overlap and must not be summed. For a single
+matched invocation the approximately 16.0542 s difference is elapsed outside
+the measured worker, which can include executor queueing and coroutine
+resumption; the screenshot does not isolate those causes or event-loop lag.
+The displayed RSS is for the shared HA process, not FPA. The cache screenshot
+shows 7,156 source prices, 214 rejected and last successful VIC acquisition
+2026-12-29T12:20:43.727725+00:00; it gives no reason breakdown. The earlier
+supplied native diagnostic is a separate reference-staging operation, not a
+matching price event. Current matching issue counts remain unknown.
+
 The available sanitised 6 December report has 239 VIC excluded records, with
 235 reporting both unavailable and missing/null price and four identity
 continuity conflicts. Issue counts can overlap; they are not additive. This

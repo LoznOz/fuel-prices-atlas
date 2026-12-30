@@ -39,12 +39,12 @@
   ],
   "native_evidence": {
     "linux-posix": {
-      "file": "onboarding-gates/native-atlas.json",
-      "sha256": "3bad5f83a19b10450e3798eaa33ec66651021f48d581fd59987f98ce35f48c21"
+      "file": "dev7-gates/native-atlas.json",
+      "sha256": "7d103a0b4a7ee08a17460e381ce8eb46cdf963ee3402d292c79535247e935d67"
     },
     "linux-core": {
-      "file": "onboarding-gates/native-atlas.json",
-      "sha256": "3bad5f83a19b10450e3798eaa33ec66651021f48d581fd59987f98ce35f48c21"
+      "file": "dev7-gates/native-atlas.json",
+      "sha256": "7d103a0b4a7ee08a17460e381ce8eb46cdf963ee3402d292c79535247e935d67"
     },
     "linux-library": {
       "file": "dev6-native-normalized-safeguards/native-library.json",
@@ -78,15 +78,15 @@
     "nsw_tas_fuel"
   ],
   "privacy_evidence": {
-    "file": "onboarding-gates/privacy-review.json",
-    "sha256": "07f60f4d0dee49bf931020e3ee31cf28364c5ab2b7b1327aa07380d560241e58"
+    "file": "dev7-gates/privacy-review.json",
+    "sha256": "7722f511faff6f82d6222ed1502831feeadc5acae3750c9749c7c52fba6d83aa"
   },
   "adversarial_evidence": {
-    "file": "onboarding-gates/adversarial-review.json",
-    "sha256": "706fb33a2074f42a26cec4c648201c3b1f86c7a8837176a36f4f8ee3d7532756"
+    "file": "dev7-gates/adversarial-review.json",
+    "sha256": "e112a481bff708db42a016de36c32ec7a6dbfe0084d24ec5d67e3c134c0ebcd5"
   },
   "metadata_evidence": {
-    "file": "onboarding-gates/metadata-review.json",
-    "sha256": "8cd1f3232b4df656a0fd16c1296f7717e581f7e17afd55bbadf2474a17448177"
+    "file": "dev7-gates/metadata-review.json",
+    "sha256": "9b44cca10836dd7ab132eef50665b9c31ba30a137a8c31c97ed26055cb6876ca"
   }
 }

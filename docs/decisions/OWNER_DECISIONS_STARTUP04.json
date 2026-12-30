@@ -222,6 +222,14 @@
       "code_sha256": "b5d932ac8ab07013af0c0109c243c5cd5eee97cf4b81a0feb389c36c3c30bfa9",
       "held": ["live_reset_or_deletion", "provider_requests", "main_integration", "public_release"]
     },
+    "B6-DEV7-PHYSICAL-CACHE-CONTROLLED-20261230": {
+      "actions": ["create_installation_package", "verify_contents_provenance_checksum", "deliver_fpa_dev_zip", "installation_rollback_instructions"],
+      "source": "Owner directed the next distinct controlled candidate be versioned Dev7 and include the ongoing physical-acceptance corrections and prior onboarding fix.",
+      "conditions": ["all_G01_through_G06", "source_bound_native_acceptance", "matching_hosted_browser_verification", "exact_ZIP_review_activation", "disclose_incomplete_storage_and_reset", "disclose_vic_uncertainty_holds_and_rollback"],
+      "version": "v0.2.0b6.dev7",
+      "code_sha256": "84e2df423a99d5d2622bddce2b25e7f91fb8c1c24197b20d0bf8902a1cdc854c",
+      "held": ["live_reset_or_deletion", "provider_requests", "main_integration", "public_release"]
+    },
     "B6-DEV6-ONBOARDING-BLOCKING-CONTROLLED-20261229": {
       "actions": ["create_installation_package", "verify_contents_provenance_checksum", "deliver_fpa_dev_zip", "installation_rollback_instructions"],
       "source": "Owner reported a physical Dev6 onboarding blocking defect and authorised its correction in the next controlled candidate with applicable final source/package gates.",
