@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — v0.2.0b6.dev8 controlled test candidate
+
+- Prevent nested cache and support details from overflowing phone screens.
+  Carries forward the staged Dev7 date, identity and startup corrections;
+  physical acceptance and the separate public release gate remain outstanding.
+
 ## Unreleased — v0.2.0b6.dev7 controlled test candidate
 
 - Present cache acquisition timestamps locally with seconds and show a readable

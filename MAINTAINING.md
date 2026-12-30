@@ -214,8 +214,9 @@ physical HAOS and accepted by the owner.
 
 Owner decision, 30 December 2026: every distinct installable development build
 must increment its development version. Following the previously delivered
-`v0.2.0b6.dev6` candidates, the next build is `v0.2.0b6.dev7`, unless a later
-version has already been delivered. Match the manifest, visible interface,
+`v0.2.0b6.dev6` candidates, Dev7 was assigned; do not reuse a version already
+used for a distinct assembled build, even if that build was not delivered.
+Match the manifest, visible interface,
 package filename, delivery directory, UI Review and verification record; bind
 each delivery to its exact source and ZIP SHA-256. Preserve historical ZIPs,
 review revisions and references. Rollback guidance must account for changed

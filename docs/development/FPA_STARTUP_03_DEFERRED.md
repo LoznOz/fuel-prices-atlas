@@ -1,5 +1,22 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## Dev7 review finding — phone diagnostic overflow
+
+The exact Dev7 package review detected horizontal overflow in Cache & data
+quality on the 390 px synthetic phone. Nested diagnostic definition lists each
+reserve a fixed-width label column, clipping the data. Impact is support-screen
+presentation only; fix the phone layout and exercise the actual nested cache
+view on phone, tablet and desktop, preserving the raw export and all prior
+reviews. The Dev7 ZIP and its failed preflight remain retained. As this requires
+a distinct installable build after Dev7 was assembled, the next build is Dev8
+under the owner's incrementing version rule.
+
+The phone layout stacks support details and wraps long values within their
+container; wider layouts retain their existing grid. Synthetic source captures
+show no horizontal overflow on phone, tablet or desktop. The changed support
+journey and raw JSON export passed WebKit and Chromium at all three sizes and
+both themes. Final source, package and exact-ZIP review gates remain required.
+
 ## Physical Dev startup identity and log-volume investigation
 
 The owner reports a completed `slow_success` owner-entry setup of 80.213 s,
@@ -2520,3 +2537,15 @@ The first hosted runtime executed all 1,429 cases and 21 subtests successfully,
 but receipt export correctly rejected the previous collection fingerprint. The
 fingerprint is updated to the reviewed complete collection; no case is removed and
 no gate is relaxed. A corrected source-bound hosted result remains required.
+
+### Controlled Dev8 evidence binding
+
+Dev8 carries the physical-startup identity efficiency and concise diagnostic
+logging corrections, plus the cache-quality phone layout correction. The
+source-bound hosted runtime at `34b9d3cd0134b83b49a911da6b54284e79505990`
+passed 1,701 cases and 21 subtests (run 52682229227); native isolated Linux
+verification passed 45 cases (run 52682220687). G-01 through G-06 passed for
+the unchanged combined code identity
+`0eaa1bdd8c37a4ba9680fd54e4d83c1dcf1c7ada368f17dd0e9d426443ecae58`.
+Browser, exact-package review and physical acceptance are separate gates; these
+results do not establish physical storage savings or public b6 readiness.
