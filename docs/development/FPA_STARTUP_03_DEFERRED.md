@@ -1,6 +1,15 @@
 # FPA consolidated engineering defects, risks and improvements
 
-## v0.2.0b6 Dev8 tester prerelease — current scope
+## v0.2.0b7 Dev9 tester candidate — official validation correction
+
+The first official validator trial passed Marketplace validation but hassfest
+rejected literal URLs in three native Help translation descriptions. Dev9
+preserves their public links through supported description placeholders. The
+`v0.2.0b6` ZIP and review remain retained as an unpublished candidate. The
+successor requires new source-bound checks, packaging and UI Review; physical
+and real-tester acceptance remain separate.
+
+## v0.2.0b6 Dev8 tester candidate — retained scope
 
 The owner directed preparation of the verified Dev8 functionality for a
 third-party tester prerelease. Home Assistant's pinned AwesomeVersion comparator

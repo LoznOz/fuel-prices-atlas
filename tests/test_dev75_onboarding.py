@@ -92,7 +92,7 @@ def test_native_routine_help_explains_limits_and_links_public_documentation():
     assert 'Disabling updates pauses price collection.' in description
     assert 'Increasing the FPA limit does not increase a provider allowance.' in description
     assert 'NSW, ACT and Tasmania share one allowance.' in description
-    assert 'https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/CONFIGURATION.md' in description
+    assert '({documentation_url})' in description and 'https://' not in description
 
 
 @pytest.mark.parametrize('flow_type',['config','options'])
@@ -103,7 +103,30 @@ def test_native_setup_help_has_readable_steps_and_public_documentation(flow_type
     description=json.loads(path.read_text(encoding='utf-8'))[flow_type]['step']['help']['description']
     assert '**Provider setup**' in description and '\n1. ' in description and '\n3. ' in description
     assert 'Saving credentials does not verify them or start updates.' in description
-    assert description.endswith('https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/PROVIDERS.md)')
+    assert description.endswith('({documentation_url})') and 'https://' not in description
+
+
+@pytest.mark.asyncio
+async def test_native_help_flows_supply_public_links_and_return_to_settings(monkeypatch):
+    from custom_components.fuel_prices_atlas import routine_options
+    from custom_components.fuel_prices_atlas.routine_policy import KEY
+
+    assert issubclass(config_flow.FPAConfigFlow, consumer_flow.ConsumerFlowMixin)
+    assert issubclass(config_flow.FPAOptionsFlow, consumer_flow.ConsumerFlowMixin)
+    async def back(): return 'returned'
+    flow=NS(async_show_form=lambda **kw:kw, async_step_init=back)
+    result=await consumer_flow.ConsumerFlowMixin.async_step_help(flow)
+    assert result['description_placeholders']['documentation_url'].endswith('/docs/user/PROVIDERS.md')
+    assert await consumer_flow.ConsumerFlowMixin.async_step_help(flow,{}) == 'returned'
+
+    monkeypatch.setattr(routine_options,'provider',lambda entry:'NSW')
+    flow=NS(config_entry=NS(options={}),hass=NS(data={KEY:object()}),
+            async_show_form=lambda **kw:kw,_provider_options_copy=lambda:{'options_provider':'NSW'},
+            async_step_provider_settings=back)
+    result=await routine_options.help_step(flow)
+    assert result['description_placeholders']['documentation_url'].endswith('/docs/user/CONFIGURATION.md')
+    assert result['description_placeholders']['estimate']
+    assert await routine_options.help_step(flow,{}) == 'returned'
 
 
 def test_only_registered_reviewed_providers_are_selectable():

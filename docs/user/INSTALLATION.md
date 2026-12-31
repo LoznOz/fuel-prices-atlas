@@ -1,7 +1,7 @@
 # Install and update Fuel Prices Atlas
 
 Fuel Prices Atlas (FPA) is a test release for **Home Assistant Core 2026.11.3 or
-later**. The tester prerelease is **v0.2.0b6** (Dev8 tester). The integration includes its
+later**. The tester prerelease is **v0.2.0b7** (Dev9 tester). The integration includes its
 Python library: you do not need private repository access or a separate library
 installation. You need any provider access applicable to the sources you choose.
 
@@ -13,12 +13,12 @@ installation. You need any provider access applicable to the sources you choose.
    `https://github.com/LoznOz/fuel-prices-atlas` and select **Integration**.
 2. Open FPA's full repository details page. Choose **⋮ → Include pre-releases**.
    If the menu says **Exclude pre-releases**, they are already included.
-3. Choose **⋮ → Install another version → v0.2.0b6**, install and restart
+3. Choose **⋮ → Install another version → v0.2.0b7**, install and restart
    when prompted. Keep pre-releases included to receive test updates.
 4. For a new installation, open **Settings → Devices & services → Add
    integration → Fuel Prices Atlas**, choose your coverage and follow setup.
    For an update, retain your existing FPA entries; do not add them again.
-5. Open FPA and check that the displayed version is **v0.2.0b6**. If it
+5. Open FPA and check that the displayed version is **v0.2.0b7**. If it
    does not match, or Home Assistant reports a frontend mismatch, refresh the
    page and follow the restart prompt before continuing.
 

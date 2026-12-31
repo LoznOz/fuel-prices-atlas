@@ -52,11 +52,11 @@
     }
   },
   "owner_decisions": {},
-  "status": "Dev8 tester candidate: source-bound offline and native evidence enrolled; final hosted browser and exact-ZIP review remain required.",
+  "status": "Dev9 tester candidate: source-bound offline, native, browser and exact-ZIP review evidence must be re-enrolled.",
   "component_notices": {},
   "expected_collections": {
     "library": "facda61ba351f891c5879e5340b8f874e613e4ed5dae4c3731a14f163e467cf7",
-    "atlas": "4eff6adf1ac5b26c1e91c89865d718bc6fd24dee6e6642c9278be1975c2539e7",
+    "atlas": "7594ad497b35c56aa044b234e5a6c609cbfb829497153586946178f248fc9270",
     "native": "8f73a23c3d940cdb1c42dcb56a177f699e639414f93d9700fbf8c6f712f54281"
   },
   "expected_fixture_profiles": {

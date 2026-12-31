@@ -38,7 +38,7 @@ is currently offered. [Providers and access](docs/user/PROVIDERS.md)
 ## Installation
 
 Requires **Home Assistant Core 2026.11.3 or later**. The tester version is
-**v0.2.0b6** (Dev8 tester prerelease).
+**v0.2.0b7** (Dev9 tester prerelease).
 
 [![Open Fuel Prices Atlas in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=LoznOz&repository=fuel-prices-atlas&category=integration)
 
@@ -47,7 +47,7 @@ Requires **Home Assistant Core 2026.11.3 or later**. The tester version is
    → Add from link** with `https://github.com/LoznOz/fuel-prices-atlas`.
 2. Open FPA's **full repository details page**, then **⋮ → Include pre-releases**
    and confirm. If the menu says **Exclude pre-releases**, they are already included.
-3. Choose **⋮ → Install another version → v0.2.0b6**, install and restart when prompted.
+3. Choose **⋮ → Install another version → v0.2.0b7**, install and restart when prompted.
 4. For a new setup, open **Settings → Devices & services → Add integration →
    Fuel Prices Atlas**. If upgrading, keep your existing entries and data; do not
    add FPA again. Confirm Marketplace shows the named beta as **Up-to-date**.

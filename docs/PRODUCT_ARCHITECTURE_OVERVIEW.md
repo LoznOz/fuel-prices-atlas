@@ -2,9 +2,9 @@
 
 Product and Architecture Overview
 
-Dev8 tester prerelease · v0.2.0b6
+Dev9 tester prerelease · v0.2.0b7
 
-Product and architecture reference for the Dev8 tester prerelease. Synthetic checks support testing; real-world storage savings and complete physical-device acceptance remain outstanding.
+Product and architecture reference for the Dev9 tester prerelease. Synthetic checks support testing; real-world storage savings and complete physical-device acceptance remain outstanding.
 
 ## 1. Introduction and design intent
 
@@ -321,7 +321,7 @@ Alongside architecture, practical testing and user feedback guide corrections to
 
 ## 6. Current status and next steps
 
-The Dev8 tester prerelease builds on source-bound packaging, hosted runtime and browser checks, native Linux checks and a synthetic UI review. These do not establish every physical journey or long-term storage and responsiveness outcome.
+The Dev9 tester prerelease builds on source-bound packaging, hosted runtime and browser checks, native Linux checks and a synthetic UI review. These do not establish every physical journey or long-term storage and responsiveness outcome.
 
 - Use the current tester installation guide and report problems through the public issue tracker.
 - Verify remaining Locations, Sources, Advanced, recovery, Help and physical-device journeys against the actual candidate.

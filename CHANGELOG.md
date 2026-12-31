@@ -1,6 +1,12 @@
 # Changelog
 
-## v0.2.0b6 — Dev8 tester prerelease
+## v0.2.0b7 - Dev9 tester prerelease
+
+- Correct native setup and routine Help links to use Home Assistant translation placeholders.
+- Retain v0.2.0b6 as an unpublished local candidate and preserve earlier builds and reviews.
+- Physical storage savings and outstanding tester journeys remain unverified.
+
+## Unpublished v0.2.0b6 — Dev8 tester candidate
 
 - Prepare the reviewed Dev8 functionality for third-party beta testing under an
   update-compatible prerelease version. The retained development builds and

@@ -452,4 +452,5 @@ class ConsumerFlowMixin:
     async def async_step_add_jurisdiction(self,user_input=None):return await begin(self,add=True)
     async def async_step_help(self,user_input=None):
         if user_input is not None:return await self.async_step_init()
-        return self.async_show_form(step_id='help',data_schema=vol.Schema({}))
+        return self.async_show_form(step_id='help',data_schema=vol.Schema({}),
+            description_placeholders={'documentation_url': 'https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/PROVIDERS.md'})

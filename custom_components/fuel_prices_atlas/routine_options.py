@@ -237,4 +237,5 @@ async def help_step(flow,user_input=None):
     current=parse(p,flow.config_entry.options.get(OPTION))
     return flow.async_show_form(step_id='routine_help',data_schema=vol.Schema({}),
         description_placeholders={**flow._provider_options_copy(),
-            'estimate':accounting_summary(p,current)})
+            'estimate':accounting_summary(p,current),
+            'documentation_url':'https://github.com/LoznOz/fuel-prices-atlas/blob/main/docs/user/CONFIGURATION.md'})

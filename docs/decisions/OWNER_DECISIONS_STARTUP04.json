@@ -2,6 +2,31 @@
   "schema": 1,
   "source": "Owner's consolidated STARTUP-04 authority confirmation, 30 November 2026",
   "decisions": {
+    "B7-DEV9-TESTER-PRERELEASE-20261231": {
+      "actions": [
+        "create_installation_package",
+        "verify_contents_provenance_checksum",
+        "deliver_fpa_dev_zip",
+        "installation_rollback_instructions"
+      ],
+      "source": "Owner authorised the Dev8 tester release or a properly incremented successor if correction is required; official hassfest found native Help URL translation errors.",
+      "conditions": [
+        "all_G01_through_G06",
+        "source_bound_native_acceptance",
+        "matching_hosted_browser_verification",
+        "exact_ZIP_review_activation",
+        "disclose_physical_and_journey_limits"
+      ],
+      "version": "v0.2.0b7",
+      "code_sha256": "3e6b2b7f377069ece3ecc7183428640777d973e4a907d303281d8c9937bb135d",
+      "held": [
+        "live_haos_changes",
+        "provider_requests",
+        "live_migration",
+        "legacy_deletion",
+        "stable_release"
+      ]
+    },
     "S04-OWNER-LOCAL-01": {
       "actions": [
         "adopt_engineering_controls",

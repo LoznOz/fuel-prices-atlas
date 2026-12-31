@@ -47,6 +47,8 @@ def test_tester_release_is_an_update_from_previous_beta():
     assert previous < tester
     assert development < tester
     verify_tag('v0.2.0b6', 'v0.2.0b6', True)
+    assert tester < AwesomeVersion('v0.2.0b7')
+    verify_tag('v0.2.0b7', 'v0.2.0b7', True)
     with pytest.raises(ValueError, match='Release tag'):
         verify_tag('v0.2.0b6.dev8', 'v0.2.0b6.dev8', True)
 
