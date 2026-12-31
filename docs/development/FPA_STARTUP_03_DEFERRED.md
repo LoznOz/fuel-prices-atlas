@@ -163,3 +163,39 @@ the protected merge. No new configuration, entity or manual data migration.
 Retain expanded-load/device/other-provider limitations, ARCH-02–07, BETA-02–05,
 FPA-OVERVIEW-01 and remaining BETA-07/08 requirements. No further refactoring,
 onboarding change, provider call or HAOS action by Codex is part of this release.
+
+### Station Details wording — owner b7 feedback, 31 December 2026
+
+**Status: recorded for the next development build; not implemented or verified.**
+Owner reference: `FPA b7 Station Details feedback 2026-12-31.jpg`. The owner
+asked to stop implementation now and carry this feedback forward to the next
+Dev build. The observed screen uses `event meaning unknown`, `Provisional price`,
+`Availability: not_provided`, a provisional-interpretation paragraph, and a
+standalone live-pump confirmation sentence.
+
+For that build:
+
+- Explain an unknown event in plain English, such as “The source did not specify
+  what this time represents”; move diagnostic-only explanation into Advanced /
+  Technical diagnostics where appropriate. Preserve the distinction between a
+  reported and an inferred time zone.
+- Replace “Provisional price” with concise wording that reflects the underlying
+  status without claiming the price is confirmed or current.
+- Rename “Availability” to “Fuel availability”, render values in plain English,
+  and show `not_provided` as “Not reported”.
+- Remove or rewrite “Provisional price interpretation” in plain English; where
+  further explanation is needed, end with “See Advanced diagnostics for station
+  source details.” Remove the standalone “Live pump price & availability are
+  not confirmed” sentence from this view.
+- Apply consistent wording to applicable providers and states; retain detailed
+  source evidence in Advanced diagnostics and update affected Help. Preserve
+  price eligibility, source data, attribution and provider controls.
+- Verify Station Details at phone and desktop sizes, including missing fuel
+  availability and uncertain timestamps, and include the result in the next
+  applicable source-bound development build and matching UI Review.
+
+Initial source trace: the screenshot wording is present in
+`custom_components/fuel_prices_atlas/fuelcheck_panel.js` `stationDetails`;
+`multi_consumer.py` supplies the interpretation and availability values. This
+trace is not implementation or verification. The b7 release remains unchanged;
+no HAOS access, provider request or new release is authorised by this record.
