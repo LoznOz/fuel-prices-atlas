@@ -323,7 +323,7 @@ async function detailsNoticesJourney({page,root,policy,screenshot}){
   panel.stationAddress({address:'9 Example Rd',provider:'NSW',geographical_jurisdiction:null}),
   panel.stationAddress({address:' ',provider:'QLD'})
  ]);
- assert.deepEqual(addressCases,['9 Example Rd, Albury NSW 2640, Australia','9 Example Rd, Canberra, ACT, Australia',(await page.evaluate(()=>(Number(/\.dev(\d+)/.exec(panel.catalog.integration_version)?.[1])>=73 || /^v?0\.2\.0b6/.test(panel.catalog.integration_version)))?'9 Example Rd':'9 Example Rd, Australia'),'Address not supplied']);
+ assert.deepEqual(addressCases,['9 Example Rd, Albury NSW 2640, Australia','9 Example Rd, Canberra, ACT, Australia','9 Example Rd','Address not supplied']);
  assert.match(await root.locator('.station-dialog > details > summary').textContent(),/^Station source details & diagnostics$/i);
  await screenshot('details');await closeDetails(root);
  await page.evaluate(()=>panel.openStationDetails({...rows[0],availability:'not_provided',interpretation:'provisional'},panel.shadowRoot.querySelector('#find .station-card-action')));
