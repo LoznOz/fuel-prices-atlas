@@ -153,6 +153,11 @@ class MonitorPrice(CoordinatorEntity,SensorEntity):
                 if link:=(row.get('compliance') or {}).get('licence_url'):result['source_link']=link
             for key in keys:
                 if row.get(key) is not None:result[key]=row[key]
+            zone=row.get('source_timezone_interpretation') or {}
+            if zone.get('status')=='inferred':
+                result['source_update_zone_description']='The time zone is inferred. The source did not specify what this time represents.'
+            elif zone.get('status')=='unknown':
+                result['source_update_zone_description']='The source time zone is not known.'
             if type(result.get('distance_km')) in (int,float):result['distance_km']=round(result['distance_km'],1)
             result['temporal_class']=temporal(row)
             if row.get('compliance'):

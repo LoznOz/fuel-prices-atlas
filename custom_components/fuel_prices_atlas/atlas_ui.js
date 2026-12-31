@@ -2157,6 +2157,7 @@ const FPA_ATLAS_STYLE=`
 .favourite-view-hidden{display:none!important}
 .settings-category>summary{min-height:44px;align-content:center;cursor:pointer;font-weight:700}
 .stats-section{margin-block:16px 24px}
+.storage-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.9rem}.storage-table th,.storage-table td{padding:8px 4px;text-align:start;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
 .appearance-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:8px}
 .appearance-fields label{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
 .appearance-fields input[type=color]{width:40px;height:34px;padding:2px}

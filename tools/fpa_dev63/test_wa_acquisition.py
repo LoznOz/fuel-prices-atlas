@@ -199,6 +199,36 @@ async def test_retry_and_server_hold_survive_restart(journal):
     assert len(feed.requests) == 2
 
 
+@pytest.mark.parametrize('error', [TimeoutError(), OSError('synthetic connection failure')])
+async def test_terminal_network_failure_keeps_charge_and_retries_after_restart(journal, error):
+    feed = Feed()
+    original_get = feed.get
+    def fail_once(url, *, params, middlewares, allow_redirects, **kwargs):
+        middleware, = middlewares
+        async def send(_):
+            feed.requests.append(params.copy())
+            raise error
+        @asynccontextmanager
+        async def response():
+            yield await middleware(SimpleNamespace(url=URL(url)), send)
+        return response()
+    feed.get = fail_once
+    engine = feed.engine(journal)
+    await engine.tick()
+    state, charges = journal.read_accounting()
+    assert len(charges) == 1 and not state['pending'] and state['hold'] is None
+    assert state['cycles'][-1]['outcome'] == 'retryable_transport'
+    assert state['cycles'][-1]['processing_diagnostic']['lifecycle_outcome'] == 'transport_failure'
+    feed.get = original_get
+    feed.now += timedelta(hours=5)
+    await feed.engine(journal).tick()
+    assert len(feed.requests) == 1
+    feed.now += timedelta(hours=2)
+    await feed.engine(journal).tick()
+    assert len(feed.requests) == 2 and len(journal.charges()) == 2
+    assert journal.state()['cycles'][-1]['outcome'] == 'success'
+
+
 async def test_wa_slow_local_accounting_does_not_consume_network_budget(journal,monkeypatch):
     from custom_components.fuel_prices_atlas.core_bridge import core_module
     budget=core_module('network_budget');original=budget.operation

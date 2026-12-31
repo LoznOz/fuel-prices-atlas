@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — consolidated corrective development
+
+- Recover eligible FuelWatch network interruptions automatically within the
+  existing request, timing and accounting safeguards; genuine reviews remain held.
+- Align displayed acquisition ages with their timestamps and distinguish the
+  latest request from the last recorded HTTP response.
+- Clarify Station Details and add a readable explanation beside preserved
+  machine-readable source time-zone attributes.
+- Present storage measurements as compact tables and add a six-hour allocated
+  storage sensor that is unavailable for partial or unsupported measurements.
+- Physical follow-up, sustained storage savings and owner acceptance remain open.
+
 ## Unreleased — example dashboard correction
 
 - Update the example source-status and combined-extrema IDs, include NT, and

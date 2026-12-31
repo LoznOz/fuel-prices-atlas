@@ -78,6 +78,13 @@ history or long-term statistics; they are separate from FPA's own Favourite hist
 Combined extrema may include eligible current, daily or delayed prices and cover
 only configured sources.
 
+The diagnostic **FPA known storage allocated** sensor reports measured
+filesystem-allocated bytes for known FPA locations. It is unavailable for an
+incomplete scan or when allocated sizes are unavailable, rather than reporting a
+partial result as a total. Measurements run approximately every six hours and
+when requested in Stats. Recorder and backups are excluded from the sensor's
+scope; Recorder may graph the sensor when enabled. The scan is not a snapshot.
+
 A normal HA automation can use a numeric-state trigger below a chosen threshold. Add a condition on `temporal_class` if delayed prices are unsuitable. Unavailable states do not become zero. FPA supplies no parallel alert engine and no sensor/dashboard read dispatches a provider request.
 
 These are shared native HA entities and follow HA's normal entity/dashboard permissions; they are not a per-device private search. Use HA's access controls when deciding who may see configured monitor results. The authenticated FPA API separately checks source use and administrator-only configuration changes.

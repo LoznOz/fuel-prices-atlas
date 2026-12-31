@@ -154,7 +154,9 @@ def project(domains,*,versions,timings=None,worker_timings=None,activity=None,re
     counts={}
     for code in ('NSW','QLD','VIC','WA',*(['NT'] if 'NT' in sources else [])):
         d=(activity or {}).get(code,{})
-        counts[code]={key:number(d.get(key)) for key in ('attempts','rolling_used','rolling_remaining','local_ceiling','last_http_status','pending_reservations')}
+        counts[code]={key:number(d.get(key)) for key in ('attempts','rolling_used','rolling_remaining','local_ceiling','last_http_status','last_recorded_http_status','latest_request_http_status','pending_reservations')}
+        counts[code]['latest_request_outcome']=d.get('latest_request_outcome')
+        counts[code]['last_recorded_http_at']=stamp(d.get('last_recorded_http_at'))
         counts[code]['accounting_scope']='One shared NSW/ACT/TAS source' if code=='NSW' else 'Independent source'
         counts[code]['allowance_meaning']='FPA effective rolling 31-day routine allowance; provider account remaining unknown'
         counts[code]['last_request_at']=stamp(d.get('last_request_at'))
@@ -332,6 +334,10 @@ def routine_facts(routine,configuration_failures):
             prior=sum(value['charged'] for value in archived.get('per_operation',{}).values())
             activity[p]={'attempts':len(reserve)+prior if s else None,'last_request_at':reserve[-1][1]['at'] if reserve else None,
                 'last_http_status':responses[-1].get('status') if responses else None,
+                'last_recorded_http_status':responses[-1].get('status') if responses else None,
+                'last_recorded_http_at':responses[-1].get('at') if responses else None,
+                'latest_request_http_status':s['responses'].get(reserve[-1][0]) if s and reserve else None,
+                'latest_request_outcome':next((c.get('outcome') for c in reversed(cycles) if reserve and reserve[-1][0] in c['requests']),None),
                 'server_not_before':max((e['server_not_before'] for e in responses if e.get('server_not_before')),default=None),
                 'next_due':cycles[-1].get('next_due') if cycles else None,'pending_reservations':len(s['pending']) if s else None,
                 'local_ceiling':allowance.get('limit'),'rolling_used':allowance.get('used'),'rolling_remaining':allowance.get('remaining')}

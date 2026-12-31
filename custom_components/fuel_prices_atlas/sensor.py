@@ -55,6 +55,8 @@ def resource_unique_id(resource_id):
 async def async_setup_entry(hass, entry, async_add_entities):
     from .entity_naming import migrate
     await migrate(hass,entry)
+    from .storage_sensor import StorageAllocated
+    async_add_entities([StorageAllocated(hass, entry)])
     from .monitor_sensor import setup as setup_monitors
     await setup_monitors(hass,entry,async_add_entities)
     from .fuelcheck_consumer import DATA as FAMILY_DATA

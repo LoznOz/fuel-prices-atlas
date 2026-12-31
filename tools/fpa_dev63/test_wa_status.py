@@ -34,6 +34,14 @@ def test_healthy_daily_states_preserve_cache_and_do_not_invent_a_download_time(r
     assert state == before
 
 
+def test_recorded_transport_failure_waits_without_claiming_integrity_damage():
+    host, state = lane('retryable_transport')
+    value = wa_support.operational_status(host, state)
+    assert value['fetch_status'] == 'acquisition_failed'
+    assert value['state'] == 'scheduled' and value['action'] == 'wait'
+    assert not value['operator_intervention_required']
+
+
 def test_in_progress_stopped_and_restarted_pending_have_distinct_meaning():
     host, state = lane('due', pending=True, active=True)
     value = wa_support.operational_status(host, state)

@@ -66,7 +66,11 @@ async function gestures(page,root,scope,section){
  assert.doesNotMatch(await dialog.innerText(),/Provisional price|Availability unconfirmed|Reported price - check/);
  assert.match(await dialog.locator('.station-time').innerText(),/Time zone inferred/i);
  const advanced=dialog.locator('details').filter({hasText:'Source details & diagnostics'}).first();
- await advanced.locator(':scope>summary').click();assert.match(await advanced.innerText(),/UTC inferred|Cache retrieval timestamp/);await advanced.locator(':scope>summary').click();
+ await advanced.locator(':scope>summary').click();
+ assert.match(await advanced.innerText(),/UTC inferred|Cache retrieval timestamp/);
+ assert.match(await advanced.innerText(),/Fuel availability/);
+ assert.doesNotMatch(await advanced.innerText(),/event meaning unknown|Provisional price interpretation|Live pump price & availability are not confirmed/);
+ await advanced.locator(':scope>summary').click();
  await closeDetails(root);
  // Wait for the application's hold-ready marker, not a guessed sleep interval.
  await body.scrollIntoViewIfNeeded();const box=await body.boundingBox();assert.ok(box,'Visible card must have a hit box');

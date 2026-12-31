@@ -1,5 +1,33 @@
 # FPA consolidated engineering defects, risks and improvements
 
+## Consolidated b7 corrective cycle — owner approval, 1 January 2027
+
+Before implementation: base `d9a3c192d4f89f8973bdf59e749e79f3e919de7c`;
+the owner now approves offline correction and one consolidated candidate. This
+supersedes the record-only holds on the three b7 feedback sections below, not
+the separate restrictions on live recovery, provider activation or releases.
+The WA physical timeout investigation is retained privately. Its required
+work covers safely recorded transient failure recovery, charged accounting,
+accurate request/status notification and shared acquisition-age semantics.
+The other outstanding b7 requests are Station Details wording, HA sensor
+attribute readability/compatibility, storage table and graphable storage
+sensors. Existing physical/device/journey, privacy, provider and storage
+acceptance limitations above remain open; do not claim them from synthetic tests
+or reopen unrelated settled provider decisions. The illustrative storage image
+is a design reference, not an acceptance of unsupported housekeeping status.
+
+Impact and test scope: provider scheduling/restart, accounting and recovery;
+shared diagnostics; HA entity identities, state/availability and Recorder;
+frontend, Help and storage measurement responsiveness. Preserve raw timestamps,
+existing entity contracts, eligible prices, prior data, source attribution and
+the independent library boundary. Use offline fixtures to exercise timeout,
+interruption, restart, retained charge/cache and real holds across applicable
+providers; verify source/age pairing, partial scans, sensor availability and
+frequency, and phone/tablet/desktop layouts. Source-bound full, native,
+packaging and exact-ZIP review gates precede one versioned installable delivery.
+The owner has not authorised HAOS writes, requests, provider activation, tag,
+release or protected-main promotion.
+
 ## v0.2.0b7 Dev9 tester candidate — official validation correction
 
 The first official validator trial passed Marketplace validation but hassfest
@@ -248,3 +276,10 @@ evidence establishes it, and do not infer activity from unknown markers.
 No implementation, build or verification is authorised by this record-only
 instruction. Review this request with the retained Station Details and sensor
 attribute feedback when the owner instructs development to proceed.
+
+Physical incident follow-up: the owner reports recovery on b7, supported by a
+subsequent supplied WA diagnostic showing the hold clear, prior charged requests
+retained, zero pending and the prior cached price counts unchanged. FPA is
+waiting for the daily schedule; a successful subsequent live acquisition has
+not been established. This does not verify the offline correction or authorise
+further live actions. The owner-specific diagnostic remains private.

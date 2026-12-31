@@ -74,6 +74,9 @@ def operational_status(host, state):
     elif raw == 'uncertain_dispatch':
         fetch, reason, action, review = 'acquisition_failed', 'uncertain_request', 'hold', True
         explanation = 'A FuelWatch request stopped without a confirmed outcome. Its charge is retained.'
+    elif raw == 'retryable_transport':
+        fetch = 'acquisition_failed'
+        explanation = 'The latest FuelWatch download was interrupted. The request remains counted; FPA will check again within the existing restrictions.'
     elif raw in ('retryable_http', 'empty_selection'):
         fetch = 'acquisition_failed'
         explanation = 'The latest FuelWatch selection did not supply usable prices. FPA will recheck within the existing restrictions.'

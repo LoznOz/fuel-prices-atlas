@@ -71,6 +71,19 @@ contract; remove obsolete alias references only after reviewing dashboards.
 
 ## Primary states, HA metadata and Recorder
 
+The diagnostic `FPA known storage allocated` sensor has a stable unique ID,
+`data_size` device class, bytes unit and `measurement` state class. A complete
+known-location scan supplies its value; partial coverage or unavailable allocated
+sizes make it unavailable. Its attributes give measurement time, coverage,
+scope and the six-hour interval. Recorder and backups are excluded from the
+measured scope; Recorder may retain the sensor's own history.
+
+Existing machine-readable attributes, including `source_update_zone` and coded
+status values, retain their contracts for dashboards and automations. Where the
+source time-zone status is inferred or unknown, price sensors additionally expose
+`source_update_zone_description` in plain language; it does not establish what
+the source timestamp represents or change the raw timestamp.
+
 | Family | State values and transitions | Units/classes/precision | Availability and statistics |
 | --- | --- | --- | --- |
 | Monitor, Favourite, extrema | Positive exact decimal price; HA `unavailable` on failed coordinator, no eligible row, revoked source use, expired display deadline or explicitly unavailable fuel | `AUD/L`, `state_class: measurement`, no device class, display precision 3 | Not restored as a usable price from Recorder. Re-evaluated from retained source and saved configuration. Qualifies for numeric Recorder/short-term and long-term statistics when enabled, included by Recorder and sampled successfully. No price uses zero as a missing-data sentinel. |
