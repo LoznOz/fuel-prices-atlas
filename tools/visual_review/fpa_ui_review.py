@@ -748,7 +748,7 @@ def preview_asset(directory, manifest, path, theme='light', proof=None):
     css = ';'.join('--' + name + ':' + value for name, value in zip(names, palette))
     query = '?revision=' + revision
     return (f'<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<title>FPA {revision} controlled preview</title><style>html{{font-size:14px}}html,body{{margin:0;height:100%;{css}}}body{{display:grid;grid-template-rows:auto minmax(0,1fr)}}aside{{font:12px system-ui;padding:6px;background:#fff3ce;color:#222}}aside a{{color:#164b8c}}</style>'
+            f'<title>FPA {revision} controlled preview</title><style>html{{font-size:14px}}html,body{{margin:0;height:100%;{css}}}body{{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}}aside{{font:12px system-ui;padding:6px;background:#fff3ce;color:#222;overflow-wrap:anywhere}}aside a{{color:#164b8c}}</style>'
             f'<aside>{escape(badge)} · Exact source frontend; synthetic data/backend. HA maps/native backend and custom themes are not reproduced. Physical parity unconfirmed. <a href="/preview{query}&amp;theme=light">Light</a> · <a href="/preview{query}&amp;theme=dark">Dark</a> · <a href="/{query}">Review feedback</a></aside><fuel-prices-atlas></fuel-prices-atlas>'
             f'<script src="/preview-panel.js{query}"></script><script src="/preview-fixture.js{query}"></script>').encode('utf-8'), 'text/html; charset=utf-8'
 
