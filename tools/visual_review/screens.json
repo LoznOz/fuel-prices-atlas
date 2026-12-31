@@ -39,6 +39,12 @@
     "Check Back returns to the originating search and restores focus."
   ],
   [
+    "station-source-details",
+    "Station source details and availability",
+    ["FPA-STATION-DETAILS"],
+    "Review price status, fuel availability and source-time wording using synthetic data."
+  ],
+  [
     "locations",
     "Locations",
     [

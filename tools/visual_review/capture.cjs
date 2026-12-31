@@ -73,10 +73,11 @@ async function scenario(id, page, root) {
     await root.getByRole('button',{name:/^use home$/i}).waitFor();
     await root.getByRole('button',{name:/^change search$/i}).click();
   }
-  if (id === 'station-details') {
+  if (id === 'station-details' || id === 'station-source-details') {
     await root.locator('#find .station-card-action').first().click();
     await root.locator('.station-dialog').waitFor();
     await root.locator('.station-dialog > details > summary').filter({hasText:'Station source details & diagnostics'}).click();
+    if(id==='station-source-details')await root.locator('.station-dialog .station-facts dt').filter({hasText:'Price status'}).evaluate(el=>el.scrollIntoView({block:'center'}));
   }
   if (id === 'storage-complete' || id === 'storage-partial') {
     await page.evaluate(partial=>{

@@ -108,9 +108,9 @@ function fpaInstallMonitorUx(Panel){
     if(inventory.allocated_bytes===null)this.el('p','Allocated disk space is unavailable for at least part of this measurement.',output).className='detail';
     if(inventory.coverage==='partial')this.el('p','Incomplete because: '+(inventory.issues||[]).join(', ')+'.',output).className='detail';
     this.el('h4','Provider breakdown',output);
-    this.el('p','These top-level observations overlap the table above; do not add them to the total.',output).className='detail';
+    this.el('p','These top-level observations overlap the table above; do not add them to the total. Housekeeping review is not a live status.',output).className='detail';
     if(!data.providers.length)this.el('p','No loaded routine provider stores were sampled.',output);
-    const pt=this.el('table','',output),ph=this.el('tr','',this.el('thead','',pt));pt.className='storage-table';for(const label of ['Provider','Files','Disk space','Housekeeping'])this.el('th',label,ph);
+    const pt=this.el('table','',output),ph=this.el('tr','',this.el('thead','',pt));pt.className='storage-table';for(const label of ['Provider','Files','Disk space','Review'])this.el('th',label,ph);
     const pb=this.el('tbody','',pt);
     for(const row of data.providers){
      if(!['complete','partial','unavailable','not_measured'].includes(row.coverage))throw Error('invalid coverage');

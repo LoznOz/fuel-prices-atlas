@@ -975,7 +975,7 @@ class FpaFuelCheckReview extends HTMLElement {
   this.el('p','FPA retrieval is when this saved price response was downloaded; it is not the time the price was checked at the pump.',advanced).className='detail';
   if(row.inferred_source_instant)this.el('p','The source-report time zone is inferred as UTC; the source has not confirmed it. The source did not specify what this time represents.',advanced).className='detail';
   else if(row.interpretation==='provisional')this.el('p','What this source time represents has not been confirmed.',advanced).className='detail';
-  if(row.interpretation==='provisional')this.el('p','The source price has not been independently confirmed. See Advanced diagnostics for station source details.',parent).className='detail';
+  if(row.interpretation==='provisional')this.el('p','See Advanced diagnostics for station source details.',parent).className='detail';
   if(row.interpretation==='delayed')this.el('p','This source publishes delayed observations. Its reported price and availability describe that delayed source, not the pump now.',parent).className='detail';
   if(!row.availability||['unknown','not_provided'].includes(row.availability))this.el('p','Current fuel availability is not established. Check with the station before travelling.',parent).className='detail';
   parent.append(advanced);
