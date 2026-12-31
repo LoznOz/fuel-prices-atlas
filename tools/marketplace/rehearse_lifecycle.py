@@ -188,6 +188,14 @@ def main():
         logging.basicConfig(level=logging.WARNING)
         # Cache lazy processor metadata before the hook blocks local subprocesses.
         platform.uname().processor
+        if sys.platform=='linux':
+            # Resolve libc through the standard loader before the guard. Later
+            # lookups return the exact cached result and cannot spawn ldconfig.
+            import ctypes.util
+            find_library=ctypes.util.find_library
+            libc=find_library('c')
+            if not libc:raise RuntimeError('Unable to establish libc location')
+            ctypes.util.find_library=lambda name:libc if name=='c' else find_library(name)
         sys.path.insert(0, str(config))
         sys.addaudithook(offline)
         try:
