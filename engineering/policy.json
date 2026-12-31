@@ -39,12 +39,12 @@
   ],
   "native_evidence": {
     "linux-posix": {
-      "file": "b7-gates/native-atlas.json",
-      "sha256": "1678eb4fd83d0dba8e2261af318468c8cfa52918f95a293dcf51e49d7071ce8e"
+      "file": "dev10-gates/native-atlas.json",
+      "sha256": "2f9e661f0fc4d84b6df6754a6aa436802813eb1b187ea9a2522ecdca412170c7"
     },
     "linux-core": {
-      "file": "b7-gates/native-atlas.json",
-      "sha256": "1678eb4fd83d0dba8e2261af318468c8cfa52918f95a293dcf51e49d7071ce8e"
+      "file": "dev10-gates/native-atlas.json",
+      "sha256": "2f9e661f0fc4d84b6df6754a6aa436802813eb1b187ea9a2522ecdca412170c7"
     },
     "linux-library": {
       "file": "dev6-native-normalized-safeguards/native-library.json",
@@ -52,7 +52,7 @@
     }
   },
   "owner_decisions": {},
-  "status": "Dev9 tester candidate: source-bound offline and native evidence enrolled; final hosted browsers and exact-ZIP review remain required.",
+  "status": "Unpublished Dev10 corrective candidate: exact-source offline, native, browser, packaging and UI Review gates remain required.",
   "component_notices": {},
   "expected_collections": {
     "library": "facda61ba351f891c5879e5340b8f874e613e4ed5dae4c3731a14f163e467cf7",
@@ -78,15 +78,15 @@
     "nsw_tas_fuel"
   ],
   "privacy_evidence": {
-    "file": "b7-gates/privacy-review.json",
-    "sha256": "34dd80a3c5ac11d25ff4e8dacbbf20da667af99a7f6084039dd6da0b81173c90"
+    "file": "dev10-gates/privacy-review.json",
+    "sha256": "4f8c940bd42daee8cac758c11507eaabeef3f34aceac2c7bef74a70c2e96e126"
   },
   "adversarial_evidence": {
-    "file": "b7-gates/adversarial-review.json",
-    "sha256": "9ec2664da9e1014fc79165bd1e293bd98ddfd8f2f33d684948b756f202881e75"
+    "file": "dev10-gates/adversarial-review.json",
+    "sha256": "4650c10585c8b786249b93cb9ce46cbe56f0be5d0fec6b7a6dfbcc584cdaf5e6"
   },
   "metadata_evidence": {
-    "file": "b7-gates/metadata-review.json",
-    "sha256": "b979321cfd00789b25b5deb4e53dcabe6827f45cea61d6499d3a5bdddc2e3180"
+    "file": "dev10-gates/metadata-review.json",
+    "sha256": "1f31cd4ab4e5b6d279d0bbf5a928607735d86dc9ffb816fabcbabbb2060ca395"
   }
 }

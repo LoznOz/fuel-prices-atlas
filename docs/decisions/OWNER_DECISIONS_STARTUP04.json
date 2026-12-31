@@ -18,7 +18,7 @@
         "disclose_physical_and_journey_limits"
       ],
       "version": "v0.2.0b8",
-      "code_sha256": "b23b9358b29cd9fddfa871ae8a977f4b4c7fddc6e8b58508cece941aa2103b1e",
+      "code_sha256": "c2bd184ead45f78567b2a4395133eed19b298e7f4fe0dea25b4167c06f236e99",
       "held": [
         "live_haos_changes",
         "provider_requests",

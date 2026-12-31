@@ -298,3 +298,34 @@ retained, zero pending and the prior cached price counts unchanged. FPA is
 waiting for the daily schedule; a successful subsequent live acquisition has
 not been established. This does not verify the offline correction or authorise
 further live actions. The owner-specific diagnostic remains private.
+
+### Dev10 consolidated feedback reconciliation — verification in progress
+
+- WA timeout recovery: implemented for terminal recorded network timeout,
+  connection and body-read failures after handoff. Charges and existing cache
+  remain; recorded retry floors, attempt caps, rate limits and other holds still
+  apply. Focused synthetic restart/cache/accounting cases passed. Physical b7
+  hold recovery is separately recorded above; a later live acquisition and this
+  corrective behaviour are not physically accepted.
+- Acquisition age and request diagnostics: implemented same-response age and
+  timestamp pairing, with cache eligibility still based on each source time.
+  Last recorded response is distinguished from latest-request response/outcome.
+  Full installed-data/provider matrix and physical acceptance remain open.
+- Station Details: plain-language price, availability and source-time wording
+  implemented without changing eligibility; detailed evidence remains in
+  Advanced diagnostics. Synthetic phone/desktop states passed. Owner visual
+  acceptance remains open.
+- Sensor readability: existing machine values and identifiers are retained;
+  additional plain-language source-time, status, temporal and provider-status
+  descriptions cover the relevant ordinary sensor projections. The entity guide
+  documents compatibility. Physical sensor and automation acceptance remains open.
+- Storage: compact category and provider tables, overlap and partial-scan
+  labelling, measurement time and Recorder exclusions implemented. A diagnostic
+  allocated-bytes measurement sensor uses the bounded inventory on a six-hour
+  interval and reuses manual measurements; partial/unavailable scans do not yield
+  a reliable sensor value. Focused coverage and cancellation cases passed. No
+  physical growth, savings or owner acceptance is inferred.
+- Exact package, captured/activated matching UI Review and source-bound final
+  browser gates remain pending. Historical broader Locations, Sources, Advanced,
+  recovery, Help and device-matrix limitations above remain open where not
+  specifically verified in this cycle.
