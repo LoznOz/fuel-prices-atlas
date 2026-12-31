@@ -61,7 +61,9 @@ async def core_stage(config, stage, state, port):
         assert first["step_id"] == "consumer_country", first["step_id"]
         flow = first["flow_id"]
         step = await flows.async_configure(flow, {"country": "AU"})
-        assert step["step_id"] == "consumer_jurisdiction", 'unexpected setup step '+str(step.get('step_id'))
+        version=json.loads((config/'custom_components'/DOMAIN/'manifest.json').read_bytes())['version']
+        assert step["step_id"] == "consumer_jurisdiction", ('unexpected setup step '+str(step.get('step_id'))+
+            ' error '+str((step.get('errors') or {}).get('base','none'))+' version '+version)
         return flow, await flows.async_configure(flow, {"jurisdiction": jurisdiction})
 
     try:

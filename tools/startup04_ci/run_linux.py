@@ -124,6 +124,12 @@ def child_failure(name,result,out):
         if match:summary['denied_library_probe']=match.group(1)
         step=re.search(r'AssertionError: unexpected setup step ([a-zA-Z0-9_]{1,80})',result.stderr)
         if step:summary['unexpected_setup_step']=step.group(1)
+        error=re.search(r'AssertionError: unexpected setup step [a-zA-Z0-9_]{1,80} error ([a-zA-Z0-9_]{1,80})',result.stderr)
+        if error:summary['setup_error']=error.group(1)
+        version=re.search(r'AssertionError: unexpected setup step [a-zA-Z0-9_]{1,80} error [a-zA-Z0-9_]{1,80} version (v[0-9A-Za-z.]{1,40})',result.stderr)
+        if version:summary['setup_version']=version.group(1)
+        completed=re.findall(r'^PASS (install|update-restart|restart|rollback-restart|remove-entries):',result.stdout,re.M)
+        if completed:summary['completed_stages']=completed
     try:
         last=json.loads(getattr(result,'stdout','').strip().splitlines()[-1])
     except (ValueError,IndexError):last={}
