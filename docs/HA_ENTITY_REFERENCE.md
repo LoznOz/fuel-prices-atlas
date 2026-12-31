@@ -15,9 +15,9 @@ available for explicit UI previews with statistics sensors OFF.
 
 Names and IDs below describe default generation. HA keeps existing registered
 IDs, user names and customisations across upgrades; renaming a station does not
-rename an existing entity ID. The verification dashboard uses IDs captured from
-a real disposable HA registry with synthetic configuration, **not the owner's
-production registry**. See dashboard setup.
+rename an existing entity ID. The verification dashboard uses representative
+IDs and synthetic configuration, **not the owner's production registry**.
+Map them to your own entities; see [dashboard setup](user/ENTITIES.md).
 
 ## Families and identities
 
@@ -28,8 +28,8 @@ Dev65 uses `fuel_prices_atlas` as the registry platform. Sensor ID formulas, mea
 | Area monitor / `MonitorPrice` | Two numeric entities per fixed location, fuel and radius; dashboard price and automation threshold | FPA Home Premium Diesel Cheapest Price / `sensor.fpa_home_premium_diesel_cheapest_price`; equivalent Nearest | `fpa-monitor:{owner_resource_id}:monitors:{monitor_id}:{cheapest\|nearest}` |
 | Favourite / `MonitorPrice` | One fixed station/fuel price per saved Favourite; at most five canonical combinations | FPA Mobil Ballina Premium Diesel Price / `sensor.fpa_mobil_ballina_premium_diesel_price` | `fpa-monitor:{owner_resource_id}:favourites:{favourite_id}:observed` |
 | State extrema / `MonitorPrice` | Explicit Settings → Manage Sources selection enables two combined lowest/highest sensors for one chosen fuel/area | FPA NSW combined Unleaded 91 Lowest Price / `sensor.fpa_nsw_u91_combined_lowest_price` | `fpa-monitor:{owner_resource_id}:statistics:v2:{jurisdiction}:{canonical_fuel}:combined:{lowest\|highest}` |
-| FuelCheck cache / `FuelCheckDomainStatus` | One NSW/ACT source-domain and one TAS source-domain status when the family runtime exists; actionable cache/connection status | FPA FuelCheck NSW cache / `sensor.fpa_fuelcheck_nsw_cache`; TAS equivalent | `fpa-fuelcheck-family:{NSW\|TAS}:cache:v1` |
-| Independent cache / `IndependentProviderStatus` | One per configured independent provider runtime option, including QLD, VIC, WA and MyFuel NT; shared schema, provider-specific evidence | FPA QLD cache / `sensor.fpa_qld_cache` (VIC, WA and NT equivalents) | `fpa-provider:{provider}:cache:v1` |
+| FuelCheck cache / `FuelCheckDomainStatus` | One NSW/ACT source-domain and one TAS source-domain status when the family runtime exists; actionable cache/connection status | FPA NSW status / `sensor.fpa_nsw_status`; TAS equivalent | `fpa-fuelcheck-family:{NSW\|TAS}:cache:v1` |
+| Independent cache / `IndependentProviderStatus` | One per configured independent provider runtime option, including QLD, VIC, WA and MyFuel NT; shared schema, provider-specific evidence | FPA QLD status / `sensor.fpa_qld_status` (VIC, WA and NT equivalents) | `fpa-provider:{provider}:cache:v1` |
 | Saved location / `SavedLocationConfiguration` | Only when that saved-location subentry explicitly opts into `emit_status`; confirms saved configuration, not price coverage | {saved location title} configuration / `sensor.{slug}_configuration` | `saved-location:{resource_id}:configuration` |
 | Legacy NSW review / `NSWReviewStatus` | Only the explicitly configured older NSW offline-review runtime; confirms profile mode | FPA NSW provisional review / `sensor.fpa_nsw_provisional_review` | `fpa-nsw-provisional-review:profile-status:v2` |
 | Sealed development price / `DevelopmentPrice` | Explicitly registered sealed-snapshot developer host only; ten inspection slots (Cheapest/Nearest ranks 1–5), not normal operational FPA entities | FPA development {cheapest\|nearest} {selected fuel} {rank} | `fpa-development-sealed-vic:{cheapest\|nearest}:{1..5}` |
@@ -49,7 +49,7 @@ saved-location and sealed developer entities are diagnostic-category sensors,
 enabled by default when their explicit creation condition is satisfied. HA user
 disablement remains respected. FPA does not create an entity for every station.
 
-Dev72 adds the MyFuel NT diagnostic entity `sensor.fpa_nt_cache` with unique ID
+The MyFuel NT diagnostic entity is normally `sensor.fpa_nt_status`, with unique ID
 `fpa-provider:NT:cache:v1`. Eligible NT current prices can feed the existing
 area, favourite and extrema sensor families. Their source update time is
 absent and their acquisition timestamp is the outlet batch retrieval time.
@@ -152,16 +152,16 @@ custom geographic boundary must enter the identity. Area monitors and fixed
 station Favourites are separate entity families, not statewide extrema slots.
 
 Settings → Manage Sources controls activation; viewing filters do not change
-configured identities. Current, daily-locked, 24-hour delayed and other delayed
-series remain distinct even when a source's classification changes. Missing
-classes become unavailable; no value moves into another class's old series.
-Old evaluation results cannot be published under a new fuel/area identity.
+configured identities. The active combined pair can include eligible current,
+daily and delayed observations, and retains the winning observation's temporal
+classification. Earlier separate temporal-class sensors are retired and remain
+disabled. Old evaluation results cannot be published under a new fuel/area identity.
 
 **Dev59+ux2 compatibility correction:** Dev58 and the first Dev59 candidate used
 mutable temporal/role slots. Their registry entries are retired (disabled by the
 integration) and their IDs reserved. Their existing Recorder samples are kept
 untouched, never copied to a new series or inferred to belong to the last saved
-selection. Fresh `fpa_extrema_v2_...` entity IDs start unambiguous new statistics.
+selection. The active combined pair has fixed fuel and area identity.
 Do not rename an old slot/statistic ID onto a new fixed entity ID: HA can move
 statistics when an entity ID is renamed. See the official
 [long-term statistics guide](https://www.home-assistant.io/docs/configuration/long-term-statistics/).
@@ -329,7 +329,7 @@ Use [the verified dashboard YAML](user/fpa_entity_verification.yaml) after mappi
 the disposable entity IDs to your installation. A price threshold condition can
 use `numeric_state` below `1.80`; require the sensor to be neither unknown nor
 unavailable before announcing a recommendation. A template for download age can
-calculate `(now() - as_datetime(state_attr('sensor.fpa_qld_cache','acquired_utc')))`
+calculate `(now() - as_datetime(state_attr('sensor.fpa_qld_status','acquired_utc')))`
 when the attribute is present, without storing a changing age on every entity.
 For provider attention, trigger on `error` or `blocked`; `partial` is normal for
 incomplete but usable covered data and does not mean provider failure.

@@ -64,6 +64,20 @@ entities:
   - sensor.fpa_home_premium_diesel_nearest_price
 ```
 
+For a fuller example, use the [entity verification dashboard](fpa_entity_verification.yaml).
+Its IDs are synthetic examples, not a list of entities that every installation
+has. In **Settings → Devices & services → Entities**, find your own Favourite,
+Home monitor, enabled combined extrema and configured source-status IDs. Replace
+the examples in each card and in the Markdown card's `sources` list; remove rows
+for sources or sensors you do not use. Existing or renamed IDs can differ from
+the suggested names. The Markdown card formats original acquisition times in
+Home Assistant's configured local time, including seconds; a missing or invalid
+time is shown as **Not available**. Original provider report text remains unchanged.
+History and statistics graphs use HA Recorder and require its corresponding
+history or long-term statistics; they are separate from FPA's own Favourite history.
+Combined extrema may include eligible current, daily or delayed prices and cover
+only configured sources.
+
 A normal HA automation can use a numeric-state trigger below a chosen threshold. Add a condition on `temporal_class` if delayed prices are unsuitable. Unavailable states do not become zero. FPA supplies no parallel alert engine and no sensor/dashboard read dispatches a provider request.
 
 These are shared native HA entities and follow HA's normal entity/dashboard permissions; they are not a per-device private search. Use HA's access controls when deciding who may see configured monitor results. The authenticated FPA API separately checks source use and administrator-only configuration changes.
