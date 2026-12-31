@@ -88,7 +88,11 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
  if(process.platform==='linux')assert.equal(fs.statSync(parent).mode&0o777,0o700,'Fresh native fixture must be private');
  const workspace=path.join(parent,'FPA_UI_Review_Native'),port=await freePort(),reviewerPort=await freePort();
  const commit=spawnSync('git',['-C',source,'rev-parse','HEAD'],{encoding:'utf8'});assert.equal(commit.status,0);
- const revision=commit.stdout.trim(),args=['-X','utf8','-B',helper,'prepare','--workspace',workspace,'--source',source,'--commit',revision,'--status','development_candidate','--intended-version','v0.2.0b6','--port',String(port),'--reviewer-port',String(reviewerPort)];
+ const revision=commit.stdout.trim();
+ const version=JSON.parse(fs.readFileSync(path.join(source,'custom_components/fuel_prices_atlas/manifest.json'),'utf8')).version;
+ const intended=version.replace(/\.dev\d+$/,'');
+ assert(/^v\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?$/.test(intended),'Native review requires an explicit public version');
+ const args=['-X','utf8','-B',helper,'prepare','--workspace',workspace,'--source',source,'--commit',revision,'--status','development_candidate','--intended-version',intended,'--port',String(port),'--reviewer-port',String(reviewerPort)];
  if(process.env.FPA_FRONTEND_ASSETS)args.push('--frontend-assets',process.env.FPA_FRONTEND_ASSETS);
  const prepared=spawnSync(python,args,{cwd:source,encoding:'utf8',timeout:60000});
  assert.equal(prepared.status,0,'Native fixture preparation failed: '+prepared.stderr);

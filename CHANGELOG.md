@@ -3,6 +3,7 @@
 ## v0.2.0b7 - Dev9 tester prerelease
 
 - Correct native setup and routine Help links to use Home Assistant translation placeholders.
+- Bind native browser review labels to the component's actual intended version.
 - Retain v0.2.0b6 as an unpublished local candidate and preserve earlier builds and reviews.
 - Physical storage savings and outstanding tester journeys remain unverified.
 
