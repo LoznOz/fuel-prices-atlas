@@ -199,3 +199,22 @@ Initial source trace: the screenshot wording is present in
 `multi_consumer.py` supplies the interpretation and availability values. This
 trace is not implementation or verification. The b7 release remains unchanged;
 no HAOS access, provider request or new release is authorised by this record.
+
+### Sensor attribute readability — owner feedback, 31 December 2026
+
+**Status: recorded for the next development build; review, implementation and
+verification have not started. Wait for the owner’s instruction to proceed.**
+Alongside the Station Details feedback above, review all FPA Home Assistant
+sensor attributes and their possible values for technical, coded or unclear
+wording. The owner’s example is `sensor.fpa_home_premium_diesel_cheapest_price`:
+its **Source update zone** can display `UTC (inferred; event meaning unknown)`.
+Identify other affected values and propose concise, human-readable wording.
+
+Preserve source timestamp accuracy and the meaning of each state, including
+reported versus inferred time zones and uncertain event semantics. Before any
+attribute value changes, assess compatibility with existing dashboards,
+automations and history; do not silently break machine consumers. Record the
+proposed wording, compatibility implications and any needed migration or
+presentation-only alternative for review in the next build’s work. No code
+changes, build, tests or other verification are authorised by this record-only
+instruction.
