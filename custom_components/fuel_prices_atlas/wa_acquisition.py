@@ -222,6 +222,13 @@ class Engine:
                     except Exception:pass
                     if attempt.status in RETRYABLE_HTTP:
                         await self.finish(attempt, operation, 'retryable_http',processing_diagnostic=processing)
+                    elif (attempt.handed_off and attempt.status in (None, 200)
+                          and error.reason in ('timeout', 'connection_error', 'body_read_error')):
+                        # A terminal network failure is not evidence that the
+                        # journal or retained publication is corrupt. The
+                        # reservation remains charged and finish preserves the
+                        # normal retry floor and per-period attempt limit.
+                        await self.finish(attempt, operation, 'retryable_transport',processing_diagnostic=processing)
                     else:
                         await self.finish(attempt, operation, 'admission_or_transport_review', hold='wa_acquisition_review',processing_diagnostic=processing)
             except (ValueError, OSError):

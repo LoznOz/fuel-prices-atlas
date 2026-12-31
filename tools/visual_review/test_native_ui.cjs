@@ -502,9 +502,9 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     const storage=panel.locator('#stats details.stats-section').filter({hasText:'FPA storage'});
     await storage.locator('summary').first().click();
     await storage.getByRole('button',{name:'Measure storage'}).click();
-    await storage.getByText(/^(Complete scan of known FPA storage locations|Partial measurement, not a total):/).waitFor();
-    await storage.getByText(/^Measurement finished /).waitFor();
-    assert.match(await storage.innerText(),/Recorder, backups/);
+    await storage.getByText(/^(Total measured|Partial amount observed)$/).waitFor();
+    await storage.getByText(/^(Measured|Measurement attempted) /).waitFor();
+    assert.match(await storage.innerText(),/Recorder and backups/);
     results.push({device,journey:'native FPA storage measurement and exclusions',outcome:'PASS'});
     await panel.locator('.header-back').click();
     await panel.locator('a[href="#fpa-settings"]').click();

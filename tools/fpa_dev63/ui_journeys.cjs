@@ -66,7 +66,11 @@ async function gestures(page,root,scope,section){
  assert.doesNotMatch(await dialog.innerText(),/Provisional price|Availability unconfirmed|Reported price - check/);
  assert.match(await dialog.locator('.station-time').innerText(),/Time zone inferred/i);
  const advanced=dialog.locator('details').filter({hasText:'Source details & diagnostics'}).first();
- await advanced.locator(':scope>summary').click();assert.match(await advanced.innerText(),/UTC inferred|Cache retrieval timestamp/);await advanced.locator(':scope>summary').click();
+ await advanced.locator(':scope>summary').click();
+ assert.match(await advanced.innerText(),/UTC inferred|Cache retrieval timestamp/);
+ assert.match(await advanced.innerText(),/Fuel availability/);
+ assert.doesNotMatch(await advanced.innerText(),/event meaning unknown|Provisional price interpretation|Live pump price & availability are not confirmed/);
+ await advanced.locator(':scope>summary').click();
  await closeDetails(root);
  // Wait for the application's hold-ready marker, not a guessed sleep interval.
  await body.scrollIntoViewIfNeeded();const box=await body.boundingBox();assert.ok(box,'Visible card must have a hit box');
@@ -319,9 +323,19 @@ async function detailsNoticesJourney({page,root,policy,screenshot}){
   panel.stationAddress({address:'9 Example Rd',provider:'NSW',geographical_jurisdiction:null}),
   panel.stationAddress({address:' ',provider:'QLD'})
  ]);
- assert.deepEqual(addressCases,['9 Example Rd, Albury NSW 2640, Australia','9 Example Rd, Canberra, ACT, Australia',(await page.evaluate(()=>(Number(/\.dev(\d+)/.exec(panel.catalog.integration_version)?.[1])>=73 || /^v?0\.2\.0b6/.test(panel.catalog.integration_version)))?'9 Example Rd':'9 Example Rd, Australia'),'Address not supplied']);
+ assert.deepEqual(addressCases,['9 Example Rd, Albury NSW 2640, Australia','9 Example Rd, Canberra, ACT, Australia','9 Example Rd','Address not supplied']);
  assert.match(await root.locator('.station-dialog > details > summary').textContent(),/^Station source details & diagnostics$/i);
  await screenshot('details');await closeDetails(root);
+ await page.evaluate(()=>panel.openStationDetails({...rows[0],availability:'not_provided',interpretation:'provisional'},panel.shadowRoot.querySelector('#find .station-card-action')));
+ const evidence=dialog.locator('details').filter({hasText:'Station source details & diagnostics'}).first();
+ await evidence.locator(':scope>summary').click();
+ assert.match(await evidence.innerText(),/Fuel availability\s+Not reported/);
+ assert.match(await evidence.innerText(),/Source-reported price; not independently confirmed/);
+ assert.match(await evidence.innerText(),/See Advanced diagnostics for station source details\./);
+ assert.doesNotMatch(await evidence.innerText(),/event meaning unknown|Provisional price interpretation|Live pump price & availability are not confirmed/);
+ await evidence.locator('.technical-diagnostics > summary').click();
+ assert.match(await evidence.innerText(),/time zone is inferred as UTC/i);
+ await closeDetails(root);
  await page.evaluate(()=>panel.openStationDetails({...rows[0],inferred_source_instant:null,station_phone:null},panel.shadowRoot.querySelector('#find .station-card-action')));
  assert.match(await root.locator('.station-time small').innerText(),/Time zone unverified/);
  await closeDetails(root);

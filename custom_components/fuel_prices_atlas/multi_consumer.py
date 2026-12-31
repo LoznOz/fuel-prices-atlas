@@ -342,7 +342,7 @@ class Cache(BaseCache):
             phase='missing' if snap is None else 'unknown_acquisition' if not ages else 'future_acquisition' if min(ages)<0 else 'expired' if max(ages)>s.MAX_AGE[provider].total_seconds() else 'acquired_cache'
             result[provider]={**(snap.summary() if snap else {}),'cache_state':phase,'fetch_status':state.get('status','not_configured'),
                 'requires_review':state.get('requires_review',False),'acquisition_finished_at':max(times,key=s.utc).isoformat() if times else None,
-                'age_seconds':max(ages) if ages else None,'coverage_complete':False}
+                'age_seconds':min(ages) if ages else None,'coverage_complete':False}
             if provider=='WA' and snap is not None:
                 result[provider]['coverage_status']='coverage_unverified'
         local=getattr(self.host,'local_installation',None)

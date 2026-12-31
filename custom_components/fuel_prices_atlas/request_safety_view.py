@@ -65,6 +65,14 @@ class RequestSafety(HomeAssistantView):
                     if hass.data.get(KEY) is not host or not host.running or not user.is_active or not user.is_admin:
                         raise ValueError('storage_statistics_unavailable')
                     result['inventory']=inventory.result()
+                    try:
+                        from .storage_sensor import publish
+                        publish(hass, result['inventory'])
+                    except Exception:
+                        # A diagnostic sensor must not prevent the measured
+                        # result being returned to the administrator.
+                        import logging
+                        logging.getLogger(__name__).warning('FPA storage sensor update unavailable')
                 finally:
                     try:
                         await host.drained_io(inventory.close)

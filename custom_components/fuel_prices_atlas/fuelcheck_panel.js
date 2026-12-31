@@ -1,5 +1,5 @@
 /* One HA panel. Search preferences belong to this HA user/server and browser. Device fixes remain transient. */
-const FPA_FRONTEND_BUILD='v0.2.0b7';
+const FPA_FRONTEND_BUILD='v0.2.0b8';
 const FPA_STATION_TERM_REQUIRED='Enter a station name, address or suburb';
 class FpaFuelCheckReview extends HTMLElement {
  constructor(){super();this.attachShadow({mode:'open'});this.sequence=0;this.lookupSequence=0;this.locationSequence=0;this.userId=null;this.deviceFix=null;}
@@ -963,19 +963,21 @@ class FpaFuelCheckReview extends HTMLElement {
   const p=this.presentation(),dl=this.el('dl','',parent);dl.className='station-facts';
   const fuel=this.catalog.products.find(product=>product.code===row.canonical_fuel)?.label||row.canonical_fuel;
   const price=this.price(row);
-  for(const [label,value]of [['Station',row.station_name],['Address',row.address],['Fuel type',fuel],['Displayed price',price.text+(price.unit?' '+price.unit:'')],[row.provider==='VIC'?'Price changed':'Source-report timestamp',row.inferred_source_instant?p.instant(row.inferred_source_instant)+' (UTC inferred; event meaning unknown)':p.instant(row.source_instant)],['Cache retrieval timestamp',p.instant(row.acquired_utc)],['Price status',row.interpretation==='provisional'?'Provisional price':(row.interpretation||'Unverified').replaceAll('_',' ')],['Availability',row.availability==='unknown'?'Unconfirmed':row.availability||'Unconfirmed']]){this.el('dt',label,dl);this.el('dd',value||'Not supplied',dl);}
+  const priceStatus=({provisional:'Source-reported price; not independently confirmed',delayed:'Delayed source-reported price',current_effective_published:'Published daily price',tomorrow_effective_published:'Published price for tomorrow',historical_published_daily:'Historical published daily price'})[row.interpretation]||'Price status not confirmed';
+  const fuelAvailability=({reported_available:'Reported available',reported_unavailable:'Reported unavailable',not_provided:'Not reported',unknown:'Unknown'})[row.availability]||'Not reported';
+  const sourceTime=row.inferred_source_instant?p.instant(row.inferred_source_instant)+' (UTC inferred)':p.instant(row.source_instant);
+  for(const [label,value]of [['Station',row.station_name],['Address',row.address],['Fuel type',fuel],['Displayed price',price.text+(price.unit?' '+price.unit:'')],[row.provider==='VIC'?'Price changed':'Source-report timestamp',sourceTime],['Cache retrieval timestamp',p.instant(row.acquired_utc)],['Price status',priceStatus],['Fuel availability',fuelAvailability]]){this.el('dt',label,dl);this.el('dd',value||'Not supplied',dl);}
   if(row.provider==='VIC')this.el('p',`Native fuel: ${row.native_fuel} — ${row.source_fuel_name}. FPA category: ${fuel}. Original price: ${row.compliance?.source_fields?.raw_price_cents_per_litre?.source_text||'See source information'} cents/L.`,parent).className='detail';
   if(row.provider==='WA'&&row.station_brand){this.el('dt',row.brand_last_reported?'Last reported brand':'Brand',dl);this.el('dd',row.station_brand,dl);}
   if(row.provider==='WA'&&row.source_selection){this.el('dt','FuelWatch selection',dl);this.el('dd',row.source_selection,dl);}
   const advanced=this.el('details','',parent);advanced.className='technical-diagnostics';
   this.el('summary','Advanced / Technical diagnostics',advanced);
   this.el('p','FPA retrieval is when this saved price response was downloaded; it is not the time the price was checked at the pump.',advanced).className='detail';
-  if(row.inferred_source_instant)this.el('p','The source-report timezone is inferred as UTC. The provider has not confirmed that timezone or what event this timestamp describes.',advanced).className='detail';
-  else if(row.interpretation==='provisional')this.el('p','The source-report timestamp describes a provider event; its meaning is not fully verified.',advanced).className='detail';
-  if(row.interpretation==='provisional')this.el('p','Provisional price interpretation; see Advanced diagnostics for source evidence.',parent).className='detail';
+  if(row.inferred_source_instant)this.el('p','The source-report time zone is inferred as UTC; the source has not confirmed it. The source did not specify what this time represents.',advanced).className='detail';
+  else if(row.interpretation==='provisional')this.el('p','What this source time represents has not been confirmed.',advanced).className='detail';
+  if(row.interpretation==='provisional')this.el('p','See Advanced diagnostics for station source details.',parent).className='detail';
   if(row.interpretation==='delayed')this.el('p','This source publishes delayed observations. Its reported price and availability describe that delayed source, not the pump now.',parent).className='detail';
-  if(!row.availability||row.availability==='unknown')this.el('p','Current stock availability is not established by this result. Check with the station before travelling.',parent).className='detail';
-  this.el('p','Live pump price & availability are not confirmed.',parent);
+  if(!row.availability||['unknown','not_provided'].includes(row.availability))this.el('p','Current fuel availability is not established. Check with the station before travelling.',parent).className='detail';
   parent.append(advanced);
   this.el('p','Local evidence for this authorised result. No automatic upload or provider request.',advanced).className='detail';
   this.el('p',row.interpretation_evidence||'Source semantics remain unverified.',advanced);

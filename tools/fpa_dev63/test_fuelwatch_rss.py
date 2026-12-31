@@ -367,6 +367,21 @@ def test_national_extrema_can_include_eligible_wa_without_profile_changes():
     assert state['jurisdictions'] == ['NSW']
 
 
+def test_wa_acquisition_age_matches_newest_document_without_changing_expiry():
+    from types import SimpleNamespace
+    from custom_components.fuel_prices_atlas import fuelcheck_consumer, multi_consumer
+    older = document(rss(item(day='2028-02-27')), '4-today', AFTER_PUBLICATION - timedelta(hours=25))
+    newer = document(rss(item(day='2028-02-29')), '11-tomorrow', AFTER_PUBLICATION)
+    snapshot = snapshots.build('WA', (older, newer))
+    host = SimpleNamespace(snapshots={'WA': snapshot}, states={}, options={},
+        hass=SimpleNamespace(data={'_fpa_wa_use_review':{'entry':{'status':'personal_use_confirmed'}}}))
+    cache = multi_consumer.Cache(fuelcheck_consumer.Cache((), enabled=True), host)
+    now = AFTER_PUBLICATION + timedelta(minutes=1)
+    result = cache.domain_status(now)['WA']
+    assert result['acquisition_finished_at'] == newer.envelope.finished.isoformat()
+    assert result['age_seconds'] == (now - newer.envelope.finished).total_seconds()
+
+
 @pytest.mark.parametrize('title', [fuelwatch_wa.METRO_TITLE, 'FuelWatch daily prices'])
 def test_regional_prices_use_the_same_admission_ranking_and_attribution(title):
     from types import SimpleNamespace
