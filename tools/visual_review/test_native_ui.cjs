@@ -725,6 +725,15 @@ print(json.dumps(dict(euid=os.geteuid(),ancestors=rows)))`,parent],{encoding:'ut
 }
 module.exports={runNative,selection,collectNativeResults};
 if(require.main===module){
+ if(process.env.GITHUB_ACTIONS==='true'){
+  const out=path.join(process.env.RUNNER_TEMP,'collection-probe');
+  const args=['-X','utf8','-B','tools/fpa_startup_02/run_offline.py','-q','tests','tools/fpa_dev72','tools/fpa_dev63/test_dev63.py','tools/fpa_dev63/test_fuelwatch_rss.py','tools/fpa_dev63/test_settings_backup.py','tools/fpa_dev63/test_wa_acquisition.py','tools/fpa_dev73','tools/provider_validation','tools/fpa_vic_01_investigation','tools/visual_review','tools/housekeeping','tools/marketplace','tools/fpa_startup_02','tools/fpa_startup_03','tools/engineering','tools/readiness','--collect-only'];
+  const r=spawnSync('python',args,{cwd:source,encoding:'utf8',env:{...process.env,FPA_GATE_OBSERVATIONS:out,FPA_GATE_CODE_SHA256:'collection-probe-only'},timeout:180000});
+  if(r.status!==0){console.error(r.stdout,r.stderr);process.exit(1);}
+  const value=JSON.parse(fs.readFileSync(path.join(out,'collection.json'),'utf8'));
+  console.log('COLLECTION_PROBE_BASE64='+Buffer.from(JSON.stringify(value.nodes),'utf8').toString('base64'));
+  console.error('Collection-only probe; native journey intentionally not executed.');process.exit(1);
+ }
  const [out,engine,journey,...extra]=process.argv.slice(2);
  if(extra.length||!journey||journey==='all'||!['chromium','webkit'].includes(engine)){
   console.error('Usage: test_native_ui.cjs OUTPUT chromium|webkit JOURNEY');
