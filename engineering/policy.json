@@ -39,12 +39,12 @@
   ],
   "native_evidence": {
     "linux-posix": {
-      "file": "b6-gates/native-atlas.json",
-      "sha256": "88f22ac0a23a371ecd46fd1311735f5a4e2e9a1f0f4ba9adc8228fd45ddeda33"
+      "file": "b7-gates/native-atlas.json",
+      "sha256": "1678eb4fd83d0dba8e2261af318468c8cfa52918f95a293dcf51e49d7071ce8e"
     },
     "linux-core": {
-      "file": "b6-gates/native-atlas.json",
-      "sha256": "88f22ac0a23a371ecd46fd1311735f5a4e2e9a1f0f4ba9adc8228fd45ddeda33"
+      "file": "b7-gates/native-atlas.json",
+      "sha256": "1678eb4fd83d0dba8e2261af318468c8cfa52918f95a293dcf51e49d7071ce8e"
     },
     "linux-library": {
       "file": "dev6-native-normalized-safeguards/native-library.json",
@@ -52,7 +52,7 @@
     }
   },
   "owner_decisions": {},
-  "status": "Dev9 tester candidate: source-bound offline, native, browser and exact-ZIP review evidence must be re-enrolled.",
+  "status": "Dev9 tester candidate: source-bound offline and native evidence enrolled; final hosted browsers and exact-ZIP review remain required.",
   "component_notices": {},
   "expected_collections": {
     "library": "facda61ba351f891c5879e5340b8f874e613e4ed5dae4c3731a14f163e467cf7",
@@ -78,15 +78,15 @@
     "nsw_tas_fuel"
   ],
   "privacy_evidence": {
-    "file": "b6-gates/privacy-review.json",
-    "sha256": "906667faf2bfc4fa53cd99d2c413d0e87213a4069f79ddcfbf9668b6d699fec7"
+    "file": "b7-gates/privacy-review.json",
+    "sha256": "34dd80a3c5ac11d25ff4e8dacbbf20da667af99a7f6084039dd6da0b81173c90"
   },
   "adversarial_evidence": {
-    "file": "b6-gates/adversarial-review.json",
-    "sha256": "59a40756fe673e2601735ee1a3f38fe5a4551bd782b20eec136b9d9926539c50"
+    "file": "b7-gates/adversarial-review.json",
+    "sha256": "9ec2664da9e1014fc79165bd1e293bd98ddfd8f2f33d684948b756f202881e75"
   },
   "metadata_evidence": {
-    "file": "b6-gates/metadata-review.json",
-    "sha256": "88253bc6a06d927910b00b2705680fb9c49f937129a3cc06019043f8259593da"
+    "file": "b7-gates/metadata-review.json",
+    "sha256": "b979321cfd00789b25b5deb4e53dcabe6827f45cea61d6499d3a5bdddc2e3180"
   }
 }
