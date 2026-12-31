@@ -4,11 +4,14 @@ Only public distribution requirements from the selected Core defaults and their
 manifest dependency closure are used. No Core or provider is started here.
 """
 from importlib import metadata,util
+from hashlib import sha256
+from io import BytesIO
 import json
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tarfile
 from packaging.requirements import Requirement
 
 def requirements(root,core,defaults):
@@ -45,5 +48,20 @@ def main():
     domains,pins=requirements(root,core,{'CORE_INTEGRATIONS':CORE_INTEGRATIONS,'DEFAULT_INTEGRATIONS':DEFAULT_INTEGRATIONS})
     print(json.dumps({'core':'2026.11.3','component_domains':domains,'public_requirements':pins}),flush=True)
     if pins:subprocess.run([sys.executable,'-m','pip','install',*pins],check=True)
+    # Only this disposable rehearsal branch prepares the public released b5
+    # component. Pin both the Git commit and every extracted component byte.
+    commit='3e456db2e8389cba495298286f67b830837ce432'
+    subprocess.run(['git','-C',str(root),'fetch','--no-tags','--depth=1',
+        'https://github.com/LoznOz/fuel-prices-atlas.git',commit],check=True)
+    assert subprocess.check_output(['git','-C',str(root),'rev-parse',commit+'^{commit}'],text=True).strip()==commit
+    archive=subprocess.check_output(['git','-C',str(root),'archive',commit,'custom_components/fuel_prices_atlas'])
+    fixture=root/'dist/b5-install-fixture';fixture.mkdir(parents=True,exist_ok=False)
+    with tarfile.open(fileobj=BytesIO(archive),mode='r:') as source:
+        source.extractall(fixture,filter='data')
+    component=fixture/'custom_components/fuel_prices_atlas'
+    rows={p.relative_to(component).as_posix():sha256(p.read_bytes()).hexdigest() for p in component.rglob('*') if p.is_file()}
+    digest=sha256(json.dumps(rows,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+    assert len(rows)==211 and digest=='4a577542fa1128489b1e0c98dddf29478836cef79f4fbd9aca3515dcca712eb7'
+    print('Prepared exact public b5 component: 211 files; SHA-256 '+digest,flush=True)
 
 if __name__=='__main__':main()

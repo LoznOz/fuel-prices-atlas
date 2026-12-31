@@ -220,6 +220,11 @@ def main():
             assert row['status']=='PASS' and row['provider_cohort_restored']
             if mode=='cancel':assert row['active_restore_cancellation_proven']
             facts.append(row)
+        child('marketplace-install','../marketplace/rehearse_lifecycle.py',
+              '--baseline',root/'dist/b5-install-fixture/custom_components/fuel_prices_atlas',
+              '--candidate',root/'custom_components/fuel_prices_atlas','--scratch-parent',home)
+        print('PASS: isolated b5-to-tester install, restart, rollback and fresh install',flush=True)
+        facts.append({'scope':'isolated b5-to-tester file installation and rollback','tests':1})
     versions={d.metadata['Name']:d.version for d in metadata.distributions()}
     report={'status':'PASS','role':args.role,'python':platform.python_version(),
         'runtime_versions':versions,'logical_cpus':os.cpu_count(),
