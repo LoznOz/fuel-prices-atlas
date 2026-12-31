@@ -224,6 +224,11 @@ instruction.
 **Status: recorded for the next development build; design, implementation and
 verification have not started. Do not start a build until instructed.**
 Owner visual reference: `FPA b7 stats - FPA Storage 2026-12-31.jpg`.
+Illustrative layout only: `FPA b7 Storage example only 2026-12-31.jpg`.
+The example suggests a compact category/files/disk-space table with total,
+measurement time and a separate overlapping provider table. Its proposed
+housekeeping labels are illustrative; show an active state only where current
+evidence establishes it, and do not infer activity from unknown markers.
 
 - Replace repetitive Stats storage paragraphs with a readable table showing
   storage categories, file counts and filesystem-allocated disk space, followed
