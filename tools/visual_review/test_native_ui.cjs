@@ -236,8 +236,9 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
      for(const region of ['nsw','tas','qld','vic','wa','nt'])fixtures['sensor.fpa_'+region+'_status']=['ready',{
       friendly_name:'FPA '+region.toUpperCase()+' status',acquired_utc:region==='nt'?null:region==='vic'?'invalid':'2026-12-28T01:51:18+00:00'}];
      for(const [id,[state,attributes]] of Object.entries(fixtures))await hass.callApi('POST','states/'+id,{state,attributes});
-     await hass.callWS({type:'lovelace/dashboards/create',url_path:'fpa-example',title:'Synthetic FPA example',icon:'mdi:gas-station',show_in_sidebar:true,require_admin:false});
-     await hass.callWS({type:'lovelace/config/save',url_path:'fpa-example',config});
+     const bounded=(operation,label)=>Promise.race([operation,new Promise((_,reject)=>setTimeout(()=>reject(Error(label+' timed out')),15000))]);
+     await bounded(hass.callWS({type:'lovelace/dashboards/create',url_path:'fpa-example',title:'Synthetic FPA example',icon:'mdi:gas-station',show_in_sidebar:true,require_admin:false}),'dashboard creation');
+     await bounded(hass.callWS({type:'lovelace/config/save',url_path:'fpa-example',config}),'dashboard save');
     },dashboard);
     await page.goto(origin+'/fpa-example/fpa-verification');
     await page.getByText('Original acquisition times (Home Assistant local time)',{exact:true}).waitFor();
