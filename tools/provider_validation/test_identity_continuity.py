@@ -6,6 +6,7 @@ import json
 import pytest
 from custom_components.fuel_prices_atlas import provider_snapshots as s, nt_snapshots, monitor_model as m, monitoring
 from custom_components.fuel_prices_atlas.core_bridge import core_module
+from custom_components.fuel_prices_atlas.price_measurement import AU_BASIS, basis_label
 
 NOW=datetime(2026,11,26,tzinfo=UTC)
 
@@ -39,7 +40,17 @@ def rows(provider,updated=False):
     return dataset.observations
 
 def projected(row,provider,at,amount):
-    return dict(provider=provider,source_domain=row.source_domain,station_code=row.station_code,native_fuel=row.native_product,canonical_fuel=row.canonical if hasattr(row,'canonical') else core_module('adapters.fuelcheck_family').canonical_for(row.native_product),station_name=row.station_name,price_exact=amount,acquired_utc=at.isoformat())
+    # The synthetic projection stands in for Atlas's admitted Australian rows.
+    # A missing source basis must fail this fixture rather than invent a default.
+    assert row.basis == AU_BASIS
+    return dict(
+        provider=provider, source_domain=row.source_domain, station_code=row.station_code,
+        native_fuel=row.native_product,
+        canonical_fuel=(row.canonical if hasattr(row, 'canonical')
+                        else core_module('adapters.fuelcheck_family').canonical_for(row.native_product)),
+        station_name=row.station_name, price_exact=amount,
+        price_basis=basis_label(row.basis), acquired_utc=at.isoformat(),
+    )
 
 @pytest.mark.parametrize(('provider','stable'), [('QLD',False),('WA',False),('NSW',True),('ACT',True),('TAS',True),('NT',True)])
 @pytest.mark.parametrize('mutation',['name','coordinate','brand','precision'])

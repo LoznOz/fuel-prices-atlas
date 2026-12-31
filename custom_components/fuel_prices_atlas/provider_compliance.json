@@ -9,10 +9,36 @@
     "WA": null,
     "NT": "nt.private.current.v1"
   },
+  "legacy_transport_guards": {
+    "NSW": {
+      "kind": "bound_existing_authority",
+      "assessment_reference": "NSW-FC-DOC-009 and recorded FuelCheck owner decisions",
+      "scope": "Existing shared FuelCheck account and acquisition authority; jurisdiction-specific data-use and retention checks remain separate"
+    },
+    "ACT": {"kind":"bound_existing_authority","assessment_reference":"Recorded FuelCheck NSW-side ACT decisions","scope":"Existing shared FuelCheck account and acquisition authority"},
+    "TAS": {"kind":"bound_existing_authority","assessment_reference":"Recorded FuelCheck TAS owner decisions","scope":"Existing shared FuelCheck account and acquisition authority"},
+    "WA": {
+      "kind": "bound_personal_use_review",
+      "assessment_reference": "WA4 and consolidated WA FuelWatch written-reply assessments",
+      "scope": "Existing attributed personal RSS acquisition and operational cache; not history, backup or redistribution clearance"
+    }
+  },
+  "legacy_use_policies": {
+    "NSW": {"kind":"recorded_personal_use","assessment_reference":"NSW-FC-DOC-009 and recorded FuelCheck owner decisions","scope":"Existing personal installation and operational cache","actions":["store","display","lookup"]},
+    "ACT": {"kind":"recorded_personal_use","assessment_reference":"Recorded FuelCheck NSW-side ACT decisions","scope":"Existing personal installation and operational cache","actions":["store","display","lookup"]},
+    "TAS": {"kind":"recorded_personal_use","assessment_reference":"Recorded FuelCheck TAS owner decisions","scope":"Existing personal installation and operational cache","actions":["store","display","lookup"]},
+    "WA": {"kind":"bound_existing_review","assessment_reference":"WA4 and recorded FuelWatch personal-use decisions","scope":"Existing personal installation and operational cache","actions":["store","display","lookup"],"review_key":"_fpa_wa_use_review","approved_status":"personal_use_confirmed"}
+  },
+  "legacy_store_dependencies": {"NSW":["NSW","ACT"],"TAS":["TAS"]},
+  "legacy_geographic_scopes": {"NSW":["ACT"]},
   "integration_scope": "QLD declaration preserved; evidence-reviewed VIC private-beta implementation with separate live activation authority; reviewed NT current-price personal-use integration",
   "policies": {
     "qld.private.consumer.v1": {
       "revision": 1,
+      "intended_use_verified": true,
+      "activation_blocker": null,
+      "assessment_reference": "PC-QLD-001: defined private authorised Data Consumer use, 26 October 2026",
+      "assessed_actions": ["metadata", "acquire", "store", "display", "lookup"],
       "source": "Fuel Prices Queensland - State of Queensland data via Informed Sources",
       "licence_title": "Fuel Price Data Licence Terms and Conditions - 2024",
       "licence_url": "https://www.fuelpricesqld.com.au/documents/LimitedUseLicence.pdf?v=3",
@@ -135,6 +161,7 @@
         "activation_blocker": "vic_current_terms_and_derived_use_permission_unverified"
       },
       "assessment_reference": "FPA-VIC-PRIVATE-BETA-01: operator decisions 2026-11-01",
+      "assessed_actions": ["metadata", "acquire", "store", "display", "lookup"],
       "readiness": "private_beta",
       "live_activation_authority": "separate_operator_approval_required",
       "acknowledgement": {
@@ -167,6 +194,7 @@
         "prices"
       ],
       "assessment_reference": "Dev72 MyFuel NT decisions NT-01 to NT-05, 23 November 2026",
+      "assessed_actions": ["metadata", "acquire", "store", "display", "lookup"],
       "source_links": [
         {
           "label": "MyFuel NT",

@@ -216,8 +216,9 @@ class FuelCheckDomainStatus(SensorEntity):
     _attr_translation_key='provider_cache'
     def __init__(self,hass,selector):
         self._host=hass;self.selector=selector
-        self._details={};self._source_available=False;self._profile_enabled=False
-        self._refresh_task=None;self._removed=False
+        self._details={};self._source_available=False;self._profile_enabled=False;self._projection_unavailable=False
+        self._projection_viewer=None
+        self._refresh_task=None;self._refresh_pending=False;self._removed=False
         self._attr_name='FPA '+selector+' status'
         self._attr_suggested_object_id='fpa_'+selector.lower()+'_status'
         self._attr_unique_id='fpa-fuelcheck-family:'+selector+':cache:v1'
@@ -228,17 +229,29 @@ class FuelCheckDomainStatus(SensorEntity):
         from homeassistant.core import callback
         @callback
         def update(*args):
-            if self._removed or self._refresh_task is not None and not self._refresh_task.done():return
+            if self._removed:return
+            if self._refresh_task is not None and not self._refresh_task.done():
+                self._refresh_pending=True
+                return
             self._refresh_task=self._host.async_create_task(self._async_refresh())
+            def finished(task):
+                if self._refresh_task is not task:return
+                self._refresh_task=None
+                if self._removed:return
+                if self._refresh_pending:
+                    self._refresh_pending=False
+                    update()
+            self._refresh_task.add_done_callback(finished)
         def remove():
             self._removed=True
             if self._refresh_task is not None:self._refresh_task.cancel()
         self.async_on_remove(remove)
         # Entity properties are read synchronously by HA. Precompute their
         # shared domain projection outside the event loop, including at setup.
-        await self._async_refresh()
+        initial=await self._async_refresh()
         self.async_on_remove(async_dispatcher_connect(self.hass,'fpa_fuelcheck_family_updated',update))
         self.async_on_remove(async_track_time_interval(self.hass,update,timedelta(minutes=1)))
+        if initial is False:update()
     async def _async_refresh(self):
         from datetime import UTC,datetime
         from .fuelcheck_consumer import DATA
@@ -248,34 +261,70 @@ class FuelCheckDomainStatus(SensorEntity):
         from .monitoring import KEY
         owner=self._host.data.get(KEY)
         viewer=getattr(owner,'owner_id',None)
-        domains=await async_status(self._host,cache,viewer,include_counts=True) if cache is not None else {}
+        if self._source_available and self._projection_viewer!=viewer:
+            self._details={};self._source_available=False;self._projection_unavailable=True
+            if not self._removed and self.hass is not None and self.entity_id is not None:self.async_write_ha_state()
+        try:
+            domains=await async_status(self._host,cache,viewer,include_counts=True) if cache is not None else {}
+        except ValueError as error:
+            if str(error)!='status_inputs_changed':raise
+            if self._removed or self._host.data.get(DATA) is not cache:return False
+            if not self._owner_is_current(KEY,viewer):return False
+            # Retain the last details, but don't present them as current while
+            # the source is changing. A later event or timer requests a retry.
+            changed=not self._projection_unavailable
+            self._projection_unavailable=True
+            if changed and self.hass is not None and self.entity_id is not None:self.async_write_ha_state()
+            return False
         if self._removed:return
         if self._host.data.get(DATA) is not cache:return
+        if not self._owner_is_current(KEY,viewer):return False
         if cache is not None and signature(cache)!=revision:return
-        self._source_available=cache is not None
-        self._profile_enabled=bool(cache is not None and cache.enabled)
-        self._details=domains.get(self.selector,{})
+        profile_enabled=bool(cache is not None and cache.enabled)
         try:
             from .operational_issues import manager
-            await manager(self._host).update(self.selector,self._details,self._profile_enabled,
-                current=lambda:not self._removed and self._host.data.get(DATA) is cache)
+            from .operational_issues import connection
+            source=connection(self.selector)
+            await manager(self._host).update(source,domains.get(source,{}),profile_enabled,
+                current=lambda:not self._removed and self._host.data.get(DATA) is cache
+                    and getattr(self._host.data.get(KEY),'owner_id',None)==viewer
+                    and (cache is None or signature(cache)==revision))
         except Exception:
             # Diagnostic preferences must not interrupt provider status or prices.
             self._host.data['_fpa_issue_diagnostic_status']='preferences_require_review'
         if self._removed:return
+        if self._host.data.get(DATA) is not cache:return
+        if not self._owner_is_current(KEY,viewer):return False
+        if cache is not None and signature(cache)!=revision:return
+        self._source_available=cache is not None
+        self._profile_enabled=profile_enabled
+        self._details=domains.get(self.selector,{})
+        self._projection_viewer=viewer
+        self._projection_unavailable=False
         self.async_write_ha_state()
+    def _owner_is_current(self,key,viewer):
+        if getattr(self._host.data.get(key),'owner_id',None)==viewer:return True
+        # Never retain another owner's viewer-specific projection as current.
+        self._details={};self._source_available=False;self._projection_unavailable=True
+        if self._refresh_task is not None:self._refresh_pending=True
+        if not self._removed and self.hass is not None and self.entity_id is not None:self.async_write_ha_state()
+        return False
     @property
     def native_value(self):
+        if self._projection_unavailable:return 'unknown'
         return cache_status(self._details,self._profile_enabled,self._source_available)
     @property
     def extra_state_attributes(self):
+        from .operational_issues import connection
         details=self._details
         return {'source_selector':self.selector,
+            'projection_status':('temporarily_unavailable_source_changed' if self._projection_unavailable else
+                                 'available' if self._source_available else 'unavailable'),
             'source_domain':'nsw-side-including-act' if self.selector=='NSW' else 'tas-side' if self.selector=='TAS' else self.selector,
             'coverage_complete':details.get('coverage_complete',False),
             'source_timezone':details.get('source_timezone','unknown'),
             'acquired_utc':details.get('acquisition_finished_at'),
-            'operational_issue_count':sum(item['provider']==self.selector for item in
+            'operational_issue_count':sum(item['provider']==connection(self.selector) for item in
                 getattr(self._host.data.get('_fpa_operational_issues_v1'),'active',{}).values()),
             **operational_attributes(details)}
 
@@ -303,4 +352,6 @@ class ProviderAcquiredTimestamp(FuelCheckDomainStatus):
         return utc(datetime.fromisoformat(value))
     @property
     def extra_state_attributes(self):
-        return {'provider':self.selector,'meaning':'original response acquisition; not station update or freshness guarantee'}
+        return {'provider':self.selector,'meaning':'original response acquisition; not station update or freshness guarantee',
+                'projection_status':('temporarily_unavailable_source_changed' if self._projection_unavailable else
+                                     'available' if self._source_available else 'unavailable')}

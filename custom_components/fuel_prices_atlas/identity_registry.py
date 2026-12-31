@@ -1,6 +1,7 @@
 """Owner-scoped atomic identity registry. Queries only read committed indexes."""
 from .startup_observer import observed, phase, note, lock_wait, run_executor
 import asyncio
+import re
 from copy import deepcopy
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -11,6 +12,8 @@ from homeassistant.helpers.storage import Store
 from . import station_identity as model
 
 KEY = '_fpa_station_identity_v1'
+MAINTENANCE_REFERENCE_LIMIT = 256
+MAINTENANCE_REDIRECT_LIMIT = 64
 
 
 class IdentityStore(Store):
@@ -55,10 +58,15 @@ def envelope(scope,state,previous=None):
 
 
 def checked(value,scope):
-    if (type(value) is not dict or set(value)!={'payload','sha256'}
-            or sha256(encode(value['payload'])).hexdigest()!=value['sha256']):
+    if type(value) is not dict or set(value)!={'payload','sha256'}:
         raise ValueError('identity_registry_integrity')
-    if len(encode(value))>32*1024*1024:raise ValueError('identity_registry_capacity_requires_review')
+    payload_bytes=encode(value['payload'])
+    if sha256(payload_bytes).hexdigest()!=value['sha256']:
+        raise ValueError('identity_registry_integrity')
+    # The packet has exactly these two fields; its canonical size can be
+    # computed without serializing the potentially large payload a second time.
+    overhead=len(encode({'payload':None,'sha256':value['sha256']}))-len(encode(None))
+    if len(payload_bytes)+overhead>32*1024*1024:raise ValueError('identity_registry_capacity_requires_review')
     p=value['payload']
     if type(p) is not dict or set(p)!={'schema','scope','current','previous'} or type(p['schema']) is not int or p['schema']!=1 or p['scope']!=scope or type(scope) is not str or len(scope)!=32 or any(c not in '0123456789abcdef' for c in scope):
         raise ValueError('identity_registry_scope_or_version')
@@ -179,10 +187,16 @@ class Registry:
             if runtime is not None:
                 store=runtime.stores.get('VIC')
                 meta=(getattr(store,'local_replay',None) or {}).get('cache') or runtime.cached_states.get('VIC',{}).get('cache') or {}
-                for event in meta.get('station_metadata',[]):
+                events=meta.get('station_metadata',[])
+                vic_by_native={}
+                if events:
+                    for c in current.values():
+                        if c['provider']=='VIC':vic_by_native.setdefault(c['native'],[]).append(c)
+                for event in events:
                     if not event.get('awareness'):continue
-                    matches=[c for c in current.values() if c['provider']=='VIC' and c['native']==event['station_id']]
-                    for c in matches:
+                    station_id=event['station_id']
+                    if type(station_id) is not str:continue
+                    for c in vic_by_native.get(station_id,()):
                         uid=index.get(model.alias(c['key']))
                         if uid and not state['records'][uid].get('change'):
                             state['records'][uid]['change']={k:event.get(k) for k in ('previous_name','current_name','previous_brand','current_brand','detected_at')}
@@ -216,6 +230,72 @@ class Registry:
                 self.current={};self.view=(self.state,self.current);self.generation=None;return
             self.current=index;self.view=(self.state,index);self.generation=generation
             cache.identity_registry=self
+
+    def unresolved_qld_sources(self,config,archived):
+        """Return the exact catalogue roots still needed by current local claims."""
+        if self.closed or self.status!='ready' or self.generation is None:
+            return None
+        # Refuse a potentially large maintenance-only scan before allocating a
+        # reference list. None conservatively protects all QLD catalogues; it
+        # does not alter the registry or constrain normal identity lookups.
+        if (len(config['favourites'])+len(archived)+len(self.state['pending_import'])
+                > MAINTENANCE_REFERENCE_LIMIT):
+            self._maintenance_identity_hold('reference limit')
+            return None
+        references=[(item['id'],item['identity']) for item in config['favourites']]
+        references.extend(('archive:'+key,value['item']['identity']) for key,value in archived.items())
+        unresolved=[]
+        try:
+            for ref,identity in references:
+                if identity[0]=='QLD' and model.resolve(self.state,identity,reference_id=ref,max_hops=MAINTENANCE_REDIRECT_LIMIT) is None:
+                    unresolved.append(identity)
+        except model.IdentityTraversalLimit:
+            self._maintenance_identity_hold('redirect limit')
+            return None
+        for item in self.state['pending_import'].values():
+            claim=item.get('claim') or {}
+            key=claim.get('key')
+            if key and key[0]=='QLD':
+                unresolved.append(key)
+        sources=set()
+        for identity in unresolved:
+            match=re.fullmatch(r'qld_fpps\.sites\.v1\.([0-9a-f]{64})',identity[1])
+            if match is None:
+                return None
+            sources.add(match[1])
+        self._qld_maintenance_bound_hold=False
+        return frozenset(sources)
+
+    def vic_protected_sources(self,config,archived):
+        """Bounded snapshot of hashes in saved claims and identity evidence."""
+        if self.closed or self.status!='ready' or self.generation is None:
+            return None
+        stack=[self.state,self.previous,self.references,config,archived];roots=set();visited=0;text_bytes=0
+        try:
+            while stack:
+                value=stack.pop();visited+=1
+                if visited>100000:return None
+                if isinstance(value,dict):
+                    if len(value)+len(stack)+visited>100000:return None
+                    stack.extend(value.keys());stack.extend(value.values())
+                elif isinstance(value,(list,tuple)):
+                    if len(value)+len(stack)+visited>100000:return None
+                    stack.extend(value)
+                elif isinstance(value,str):
+                    text_bytes+=len(value)
+                    if text_bytes>4*1024*1024:return None
+                    for match in re.finditer(r'[0-9a-fA-F]{64,}',value):
+                        if len(match.group())!=64:return None
+                        roots.add(match.group().lower())
+                elif value is not None and type(value) not in (int,float,bool):return None
+        except (TypeError,ValueError):return None
+        return frozenset(roots)
+
+    def _maintenance_identity_hold(self,reason):
+        if not getattr(self,'_qld_maintenance_bound_hold',False):
+            import logging
+            logging.getLogger(__name__).warning('QLD catalogue retirement deferred: identity maintenance %s reached',reason)
+        self._qld_maintenance_bound_hold=True
 
     def export(self):
         """Only active favourite associations; no history or provider body export."""

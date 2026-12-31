@@ -3,7 +3,7 @@ const {go,active,button}=require('./ui_journeys.cjs');
 
 async function structural(page,root){
  assert.equal(await root.locator('a.ha-exit').count(),1,'Exactly one global Exit node');
- const current=Number(/\.dev(\d+)/.exec(require('./test_ui.cjs').version)?.[1])>=76;
+ const current=(Number(/\.dev(\d+)/.exec(require('./test_ui.cjs').version)?.[1])>=76 || /^v?0\.2\.0b6/.test(require('./test_ui.cjs').version));
  const selected=await page.evaluate(()=>panel.section);
  const top=await root.locator('header').boundingBox(),exit=await root.locator('header .ha-exit').boundingBox();
  if(current&&selected!=='home'){assert.equal(exit,null,'Exit is available only on Home');}
@@ -31,7 +31,9 @@ async function places({page,root,screenshot}){
   };
  });
  await go(page,root,'locations');await structural(page,root);
- const locations=root.locator('#locations');await button(locations,'Add place').click();
+ const locations=root.locator('#locations');await button(locations,'Edit Locations').click();
+ const manager=root.locator('#settings .location-management');
+ await manager.getByText('Saved places',{exact:true}).click();await button(manager,'Add place').click();
  let dialog=root.locator('dialog[open]');await button(dialog,'Choose on map').click();
  await dialog.locator('ha-locations-editor').waitFor();
  assert.equal(await dialog.getByText('Enter coordinates',{exact:true}).count(),0);
@@ -45,14 +47,14 @@ async function places({page,root,screenshot}){
  await screenshot('saved-place-add');
  await button(dialog,'Save place').click();await dialog.waitFor({state:'detached'});
  assert.deepEqual(await page.evaluate(()=>placeSaves),[{name:'Independent saved place',point:{latitude:-36.12,longitude:146.78}}]);
- await button(locations,'Edit place Weekend cabin').click();dialog=root.locator('dialog[open]');await button(dialog,'Choose on map').click();
+ await button(manager,'Edit place Weekend cabin').click();dialog=root.locator('dialog[open]');await button(dialog,'Choose on map').click();
  assert.equal(await dialog.locator('input[name=name]').inputValue(),'Weekend cabin');
  await button(dialog,'Move synthetic map pin').click();await screenshot('saved-place-edit');
  await button(dialog,'Cancel').click();
- if(Number(/\.dev(\d+)/.exec(require('./test_ui.cjs').version)?.[1])>=76)await button(dialog,'Discard changes').click();
+ if((Number(/\.dev(\d+)/.exec(require('./test_ui.cjs').version)?.[1])>=76 || /^v?0\.2\.0b6/.test(require('./test_ui.cjs').version)))await button(dialog,'Discard changes').click();
  await dialog.waitFor({state:'detached'});
  assert.equal(await page.evaluate(()=>placeSaves.length),1);assert.equal(await page.evaluate(()=>panel.origin.value),'home');
- await structural(page,root);
+ await go(page,root,'locations');await structural(page,root);
  await page.evaluate(async()=>{
   const f=(id,code,fuel)=>({id,name:code,identity:['NSW','NSW',code,fuel,fuel],retention_days:90});
   monitors.favourites=[f('a','Mobil Ballina','premium_diesel'),f('b','Metro Ballina','premium_diesel'),f('c','Mobil Ballina','u91')];
@@ -109,9 +111,14 @@ async function visualStates({page,root,profile,screenshot}){
  await structural(page,root);await screenshot('appearance-controls');
  // Browser zone deliberately differs from the HA configuration for the whole suite.
  const stamp=await page.evaluate(()=>panel.presentation().instant('2026-11-18T15:08:00Z'));
- assert.match(stamp,/19 Nov 2026/);assert.match(stamp,/2:08 AM/);
+ assert.match(stamp,/19 Nov 2026/);assert.match(stamp,/2:08:00\s*am/i);
  await page.evaluate(()=>{hass.locale.time_format='24';});
- assert.match(await page.evaluate(()=>panel.presentation().instant('2026-11-18T15:08:00Z')),/02:08/);
+ // The HA user's 24-hour preference applies to the same instant, with seconds.
+ assert.match(await page.evaluate(()=>panel.presentation().instant('2026-11-18T15:08:00Z')),/0?2:08:00/);
+ await page.evaluate(()=>{hass.locale.time_zone='local';});
+ assert.match(await page.evaluate(()=>panel.presentation().instant('2026-11-18T15:08:00Z')),/0?7:08:00/);
+ await page.evaluate(()=>{hass.locale.time_zone='server';});
+ assert.match(await page.evaluate(()=>panel.presentation().instant('2026-11-18T15:08:00Z')),/0?2:08:00/);
  await page.evaluate(()=>{hass.locale.time_format='12';});
  await go(page,root,'home');
  await page.evaluate(()=>{

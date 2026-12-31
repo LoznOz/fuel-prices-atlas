@@ -1,6 +1,9 @@
 # Fuel-price sources and limitations
 
-FPA is a beta integration being prepared for public distribution. Each connection needs its own applicable access and conditions of use. Saving a connection does not confirm authentication, enable automatic updates or establish usable prices. Searches, comparisons, graphs and directions use locally retained data.
+FPA is a test release. Each connection needs its own applicable access and
+conditions of use. Saving a connection does not confirm authentication, enable
+automatic updates or establish usable prices. Searches, comparisons, graphs and
+directions use locally retained data.
 
 | Source | Coverage and access | Price meaning |
 | --- | --- | --- |
@@ -11,6 +14,12 @@ FPA is a beta integration being prepared for public distribution. Each connectio
 | Northern Territory MyFuel NT | Individual API username and password. Confirm private-use conditions and enable Routine updates separately. Prices appear after a complete accepted acquisition cohort; physical first-use acceptance remains unverified. | Current prices and explicit availability at retrieval. Source update and effective timestamps are unavailable. Scheduled prices are disabled. |
 
 South Australia is unavailable under the terms reviewed for FPA’s personal-use model.
+
+**Manage sources** summarises configured updates and
+eligible saved prices. Completed NT batch details are omitted from the overview;
+an initial or interrupted acquisition still shows its progress or hold. The
+displayed next attempt is conditional on the recorded scheduler state, and source
+permissions and holds continue to apply.
 
 ## Obtain the right access
 
@@ -41,8 +50,8 @@ cohorts and a seven-day catalogue refresh. FPA spaces requests by at least one
 minute. Token, reference and price calls all consume the chosen local allowance.
 The reviewed terms specify no numerical quota, polling interval or cache
 retention deadline. The local allowance and 30-hour acquisition eligibility
-are FPA controls. A 214-outlet catalogue needs 22 price requests after token and
-reference acquisition. Batches are validated and saved as they arrive. The first
+are FPA controls. The number of price requests depends on the outlet catalogue;
+each batch contains up to ten outlets. Batches are validated and saved as they arrive. The first
 price display requires a complete accepted cohort. The NT source card shows
 how many batches have been received out of the total for the saved catalogue and
 the next eligible request when available. Progress survives a restart. If a
@@ -65,7 +74,7 @@ or the [Service Victoria help centre](https://service.vic.gov.au/find-services/t
 ## Updates and accounting
 
 **Settings → Manage sources** shows update status, price availability, last
-download, explanations and **Manage Updates**. Administrators can open native HA
+download, explanations and **Update management**. Administrators can open native HA
 provider options. Saving credentials records the access details. Validation and
 acquisition each have their own status and approval steps.
 
@@ -74,6 +83,9 @@ and VIC, including late-result ownership checks. Updates OFF pauses downloads;
 permitted cached results and required status/monitor evaluation can continue.
 Disable/re-enable preserves the saved connection and identities. See
 [configuration controls](CONFIGURATION.md) for the shared NSW/ACT/TAS scope.
+For FuelCheck, FPA checks the existing acquisition authority again before a
+pending update is sent. A stopped or replaced connection cannot send that update;
+any already recorded request reservation remains in the account history.
 
 NSW/ACT/TAS are one shared external source; jurisdiction cards are not three independent requests. Every attempted operation retains existing accounting. FPA local allowances are not government quota telemetry. Existing grants, consent, real server Retry-After, operation spacing and bounded 1/15/60-minute missing-price recovery are preserved. No historical VIC deadline exception is implemented.
 
@@ -98,7 +110,9 @@ Source: **FuelWatch, Government of Western Australia**. [FuelWatch](https://www.
 Personal-use correspondence does not establish blanket public redistribution,
 extended retention or derived-history rights. Each installation must establish its
 applicable source authority. Saving the private acknowledgement does not enable
-Routine updates. The FPA-BETA-01 owner decision permits eligible WA prices in the two locally
+Routine updates. If that existing review becomes unavailable, FPA retains the
+saved WA data but does not show it in searches or station lookup until the review
+is valid again. Eligible WA prices can be used in the two locally
 calculated combined extrema and their normal HA measurement history, under the
 same personal non-commercial use applied to on-screen comparisons. This bounded
 exception does not authorise dataset archives, separate observed WA history,

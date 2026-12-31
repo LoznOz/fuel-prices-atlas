@@ -2,6 +2,31 @@
   "schema": 1,
   "source": "Owner's consolidated STARTUP-04 authority confirmation, 30 November 2026",
   "decisions": {
+    "B7-DEV9-TESTER-PRERELEASE-20261231": {
+      "actions": [
+        "create_installation_package",
+        "verify_contents_provenance_checksum",
+        "deliver_fpa_dev_zip",
+        "installation_rollback_instructions"
+      ],
+      "source": "Owner authorised the Dev8 tester release or a properly incremented successor if correction is required; official hassfest found native Help URL translation errors.",
+      "conditions": [
+        "all_G01_through_G06",
+        "source_bound_native_acceptance",
+        "matching_hosted_browser_verification",
+        "exact_ZIP_review_activation",
+        "disclose_physical_and_journey_limits"
+      ],
+      "version": "v0.2.0b7",
+      "code_sha256": "3e6b2b7f377069ece3ecc7183428640777d973e4a907d303281d8c9937bb135d",
+      "held": [
+        "live_haos_changes",
+        "provider_requests",
+        "live_migration",
+        "legacy_deletion",
+        "stable_release"
+      ]
+    },
     "S04-OWNER-LOCAL-01": {
       "actions": [
         "adopt_engineering_controls",
@@ -125,6 +150,142 @@
         "external_distribution",
         "remote_governance_changes"
       ]
+    },
+    "CANDIDATE-B6-OWNER-CONDITIONAL-PACKAGE-20261214": {
+      "actions": [
+        "create_installation_package",
+        "verify_contents_provenance_checksum",
+        "deliver_fpa_dev_zip",
+        "installation_rollback_instructions"
+      ],
+      "source": "Owner instruction FPA \u2014 Owner approval to resolve verification and packaging compatibility, 14 December 2026",
+      "conditions": [
+        "all_G01_through_G06",
+        "source_bound_native_acceptance",
+        "approved_workflow_and_guard_activation",
+        "exact_ZIP_review_activation"
+      ],
+      "version": "0.2.0b6.dev1",
+      "code_sha256": "796359561fdd7bd3c31fbb97fb8710ba293f291e203af080b3743cb3d3ccd42a",
+      "held": [
+        "production_installation",
+        "provider_requests",
+        "main_integration",
+        "marketplace_publication",
+        "public_release"
+      ]
+    },
+    "B6-DEV2-OWNER-CONDITIONAL-PACKAGE-20261215": {
+      "actions": [
+        "create_installation_package",
+        "verify_contents_provenance_checksum",
+        "deliver_fpa_dev_zip",
+        "installation_rollback_instructions"
+      ],
+      "source": "Owner physical acceptance failure correction and corrected uniquely versioned ZIP instruction, 15 December 2026",
+      "conditions": [
+        "all_G01_through_G06",
+        "source_bound_native_acceptance",
+        "representative_upgrade_and_diagnostics_verification",
+        "exact_ZIP_review_activation"
+      ],
+      "version": "v0.2.0b6.dev2",
+      "code_sha256": "9bcb0503d8bf9daa961251a6191e7cc8b13768315f37343d63e2fde40e237067",
+      "held": [
+        "production_installation",
+        "provider_requests",
+        "main_integration",
+        "marketplace_publication",
+        "public_release"
+      ]
+    },
+    "B6-DEV2-OWNER-CONDITIONAL-PACKAGE-057B5DE": {
+      "actions": [
+        "create_installation_package",
+        "verify_contents_provenance_checksum",
+        "deliver_fpa_dev_zip",
+        "installation_rollback_instructions"
+      ],
+      "source": "Owner physical acceptance failure correction, subsequent strategic review and corrected uniquely versioned ZIP instructions, 15 December 2026",
+      "conditions": [
+        "all_G01_through_G06",
+        "source_bound_native_acceptance",
+        "representative_upgrade_and_diagnostics_verification",
+        "exact_ZIP_review_activation"
+      ],
+      "version": "v0.2.0b6.dev2",
+      "code_sha256": "688316059d6b6a7e1a38210e3bd7ab02671c3276cb5cd06a711441fc5f914e28",
+      "held": [
+        "production_installation",
+        "provider_requests",
+        "main_integration",
+        "marketplace_publication",
+        "public_release"
+      ]
+    },
+    "B6-DEV6-OWNER-CONDITIONAL-CONTROLLED-CANDIDATE": {
+      "actions": ["create_installation_package", "verify_contents_provenance_checksum", "deliver_fpa_dev_zip", "installation_rollback_instructions"],
+      "source": "Owner approved a clearly labelled controlled Dev6 test candidate before physical storage acceptance, with applicable gates unchanged.",
+      "conditions": ["all_G01_through_G06", "source_bound_native_acceptance", "matching_hosted_browser_verification", "exact_ZIP_review_activation", "disclose_incomplete_storage_and_reset"],
+      "version": "v0.2.0b6.dev6",
+      "code_sha256": "c563f466bc3ef85828b37dd8f0df1720e60f796d79f62e72a99012f435d4f635",
+      "held": ["live_reset_or_deletion", "provider_requests", "main_integration", "public_release"]
+    },
+    "B6-DEV6-SAFEGUARDS-CONTROLLED-20261228": {
+      "actions": ["create_installation_package", "verify_contents_provenance_checksum", "deliver_fpa_dev_zip", "installation_rollback_instructions"],
+      "source": "Owner authorised an installable controlled Dev6 candidate with the safeguards, complete criterion reconciliation and existing delivery gates.",
+      "conditions": ["all_G01_through_G06", "source_bound_native_acceptance", "matching_hosted_browser_verification", "exact_ZIP_review_activation", "disclose_incomplete_storage_and_reset"],
+      "version": "v0.2.0b6.dev6",
+      "code_sha256": "aa886f815c50efadbeaa373462fd9fa95e2034fda40e59a94067c2e4bf436632",
+      "held": ["live_reset_or_deletion", "provider_requests", "main_integration", "public_release"]
+    },
+    "B6-DEV6-FRESH-STORE-CONTROLLED-20261228": {
+      "actions": ["create_installation_package", "verify_contents_provenance_checksum", "deliver_fpa_dev_zip", "installation_rollback_instructions"],
+      "source": "Owner authorised completing fresh-store housekeeping and rebuilding the controlled Dev6 candidate if implementation changes, with existing gates intact.",
+      "conditions": ["all_G01_through_G06", "source_bound_native_acceptance", "matching_hosted_browser_verification", "exact_ZIP_review_activation", "disclose_incomplete_storage_and_reset", "disclose_vic_body_growth"],
+      "version": "v0.2.0b6.dev6",
+      "code_sha256": "b5d932ac8ab07013af0c0109c243c5cd5eee97cf4b81a0feb389c36c3c30bfa9",
+      "held": ["live_reset_or_deletion", "provider_requests", "main_integration", "public_release"]
+    },
+    "B6-DEV8-TESTER-PRERELEASE-20261230": {
+      "actions": ["create_installation_package", "verify_contents_provenance_checksum", "prepare_tester_prerelease"],
+      "source": "Owner authorised third-party tester release preparation, approved the Overview and selected v0.2.0b6 as the Dev8 tester prerelease after the Home Assistant development-version ordering conflict was demonstrated.",
+      "conditions": ["all_G01_through_G06", "source_bound_native_acceptance", "matching_hosted_browser_verification", "exact_ZIP_review_activation", "release_and_upgrade_checks", "disclose_incomplete_physical_acceptance", "preserve_private_operational_evidence"],
+      "version": "v0.2.0b6",
+      "code_sha256": "7208f81dd7b161c4ccce8a0611b387c66ee4a70cd20aa8dbbea47a55b1db6f0d",
+      "held": ["live_haos_changes", "provider_requests", "live_migration", "legacy_deletion", "stable_release"]
+    },
+    "B6-DEV8-CACHE-LAYOUT-CONTROLLED-20261230": {
+      "actions": ["create_installation_package", "verify_contents_provenance_checksum", "deliver_fpa_dev_zip", "installation_rollback_instructions"],
+      "source": "Owner authorised the controlled candidate, correcting physical findings and incrementing each distinct development build; the assembled Dev7 review exposed phone overflow.",
+      "conditions": ["all_G01_through_G06", "source_bound_native_acceptance", "matching_hosted_browser_verification", "exact_ZIP_review_activation", "disclose_incomplete_storage_and_reset", "disclose_vic_uncertainty_holds_and_rollback"],
+      "version": "v0.2.0b6.dev8",
+      "code_sha256": "0eaa1bdd8c37a4ba9680fd54e4d83c1dcf1c7ada368f17dd0e9d426443ecae58",
+      "held": ["live_reset_or_deletion", "provider_requests", "main_integration", "public_release"]
+    },
+    "B6-DEV7-PHYSICAL-CACHE-CONTROLLED-20261230": {
+      "actions": ["create_installation_package", "verify_contents_provenance_checksum", "deliver_fpa_dev_zip", "installation_rollback_instructions"],
+      "source": "Owner directed the next distinct controlled candidate be versioned Dev7 and include the ongoing physical-acceptance corrections and prior onboarding fix.",
+      "conditions": ["all_G01_through_G06", "source_bound_native_acceptance", "matching_hosted_browser_verification", "exact_ZIP_review_activation", "disclose_incomplete_storage_and_reset", "disclose_vic_uncertainty_holds_and_rollback"],
+      "version": "v0.2.0b6.dev7",
+      "code_sha256": "0b034c0c1f0b6ed74201be7f38d10e970ffd7c8cd25c3a5ae25776907675957d",
+      "held": ["live_reset_or_deletion", "provider_requests", "main_integration", "public_release"]
+    },
+    "B6-DEV6-ONBOARDING-BLOCKING-CONTROLLED-20261229": {
+      "actions": ["create_installation_package", "verify_contents_provenance_checksum", "deliver_fpa_dev_zip", "installation_rollback_instructions"],
+      "source": "Owner reported a physical Dev6 onboarding blocking defect and authorised its correction in the next controlled candidate with applicable final source/package gates.",
+      "conditions": ["all_G01_through_G06", "source_bound_native_acceptance", "matching_hosted_browser_verification", "exact_ZIP_review_activation", "disclose_incomplete_storage_and_reset", "disclose_vic_uncertainty_holds_and_rollback"],
+      "version": "v0.2.0b6.dev6",
+      "code_sha256": "1a976a76446d4d46bcee36a717df5be4f62fe446da7d63f6d5a6a7b8a89cb9d6",
+      "held": ["live_reset_or_deletion", "provider_requests", "main_integration", "public_release"]
+    },
+    "B6-DEV6-VIC-FRESH-CONTROLLED-20261229": {
+      "actions": ["create_installation_package", "verify_contents_provenance_checksum", "deliver_fpa_dev_zip", "installation_rollback_instructions"],
+      "source": "Owner authorised completing the narrow fresh-VIC storage correction and preparing a source-bound controlled Dev6 candidate with its matching review.",
+      "conditions": ["all_G01_through_G06", "source_bound_native_acceptance", "matching_hosted_browser_verification", "exact_ZIP_review_activation", "disclose_incomplete_storage_and_reset", "disclose_vic_uncertainty_holds_and_rollback"],
+      "version": "v0.2.0b6.dev6",
+      "code_sha256": "5e67e3f6317e19f89e370de18bad3e333e8c8005eb5ac686b0049d9f9333bf7b",
+      "held": ["live_reset_or_deletion", "provider_requests", "main_integration", "public_release"]
     }
   },
   "held": [

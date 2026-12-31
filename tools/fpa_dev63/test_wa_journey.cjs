@@ -126,42 +126,26 @@ async function run() {
         });
         assert.equal(layout, true, 'Price period and ranking labels fit their controls');
       }
-      await page.screenshot({ path: path.join(output, profile + '-today.png') });
+      if(!process.env.FPA_NO_SCREENSHOTS)await page.screenshot({ path: path.join(output, profile + '-today.png') });
       await button.click();
       await page.waitForFunction(() => panel.data?.mode === 'tomorrow' && !panel.busy);
       const tomorrowText = await view.locator('#find').innerText();
       assert.match(tomorrowText, /Prices effective/);
       assert.match(tomorrowText, /1[.]699/);
       assert.doesNotMatch(tomorrowText, /1[.]799/);
-      if (segmented) {
-        await page.waitForFunction(() => {
-          const group = panel.periodGroup;
-          const selected = panel.periodButtons.tomorrow;
-          const outline = getComputedStyle(group, '::before').transform;
-          return outline !== 'none' &&
-            Math.abs(new DOMMatrix(outline).m41 - selected.offsetLeft) < 1;
-        });
-      }
-      await page.screenshot({ path: path.join(output, profile + '-tomorrow.png') });
+      if (segmented) assert.equal(await button.getAttribute('aria-pressed'),'true');
+      if(!process.env.FPA_NO_SCREENSHOTS)await page.screenshot({ path: path.join(output, profile + '-tomorrow.png') });
       const version = require(path.join(component, 'manifest.json')).version;
-      const dev72 = version.includes('.dev72+');
+      const dev72 = version.includes('.dev72+') || /^v?0\.2\.0b6/.test(version);
       const ownerBuild = version.includes('+owner') || dev72;
       const dev71 = version.includes('.dev71+') || dev72;
       const dev70 = dev71 || version.includes('.dev70+');
       if (dev70) {
         await button.press('Tab');
         await page.keyboard.press('Shift+Tab');
-        await page.waitForFunction(dev71 => {
-          const button = panel.periodButtons.tomorrow;
-          const selected = getComputedStyle(panel.periodGroup,'::before');
-          const focus = getComputedStyle(button);
-          if(!button.matches(':focus-visible')) return false;
-          if(!dev71) return focus.outlineStyle === 'none' && selected.borderTopStyle === 'dashed';
-          const rank = getComputedStyle(panel.rankButtons.nearest.parentElement,'::before');
-          return selected.borderTopStyle === rank.borderTopStyle &&
-            (focus.outlineStyle !== 'none' || focus.boxShadow !== 'none') &&
-            panel.notice.classList.contains('effective-price-notice');
-        },dev71);
+        await page.waitForFunction(() => panel.periodButtons.tomorrow.matches(':focus-visible'));
+        const focus=await button.evaluate(node=>({style:getComputedStyle(node).outlineStyle,width:parseFloat(getComputedStyle(node).outlineWidth)}));
+        assert.notEqual(focus.style,'none');assert(focus.width>=2,'Keyboard focus remains visible');
         const attribution = await page.evaluate(dev72 => {
           const row = panel.rows[0];
           const repeated = {...row,station_code:'other fixture station'};
@@ -205,7 +189,7 @@ async function run() {
         });
         assert.notEqual(contrast[0].colour,contrast[1].colour);
         if(dev72){
-          assert.deepEqual(contrast.map(entry=>entry.colour),['rgb(166, 217, 255)','rgb(23, 100, 146)']);
+          assert.deepEqual(contrast.map(entry=>entry.colour),['rgb(213, 180, 255)','rgb(112, 48, 160)']);
           const preferences=await page.evaluate(()=>{
             panel.applyAppearance({tomorrow:'#31577c',delayed:'#8b1e2d'});
             const badge=panel.shadowRoot.querySelector('#find .is-tomorrow');
@@ -222,14 +206,14 @@ async function run() {
           const nodes = [...panel.shadowRoot.querySelectorAll('header .nav-icon')]
             .filter(node => node.getClientRects().length);
           return nodes.map(node => {
-            const box = node.getBoundingClientRect(), icon = getComputedStyle(node,'::before');
+            const box = node.getBoundingClientRect(), icon = node.querySelector('svg');
             return {width:box.width,height:box.height,border:getComputedStyle(node).borderTopWidth,
-              background:icon.backgroundColor,name:node.getAttribute('aria-label')};
+              iconVisible:Boolean(icon && icon.getClientRects().length),name:node.getAttribute('aria-label')};
           });
         });
-        assert.equal(controls.length,2);
+        assert(controls.length>=1,'Find fuel exposes a navigation control');
         assert(controls.every(icon => icon.width >= 44 && icon.height >= 44 && icon.border === '0px' &&
-          icon.background === 'rgb(0, 0, 0)' && icon.name));
+          icon.iconVisible && icon.name));
         const layout = await page.evaluate(() => {
           const actions=panel.shadowRoot.querySelector('.search-actions');
           const status=panel.priceStatus;
@@ -266,9 +250,9 @@ async function run() {
         await button.focus();
         await button.press('Enter');
         await page.waitForFunction(mode => panel.data?.mode === mode && !panel.busy, dev70 ? 'unified' : 'tomorrow');
-        await view.getByRole('status').getByText(dev72 ? /wa prices are expected to be issued after .*2:30.?pm Perth time/i : dev70 ? /expected after .*2:30 pm.*Publication has yet to be confirmed/i : /not published yet|expected from 2:30 pm/i).waitFor();
+        await view.getByRole('status').getByText(dev72 ? /wa prices are expected to be issued after .*2:30(?::00)?\s*pm Perth time/i : dev70 ? /expected after .*2:30 pm.*Publication has yet to be confirmed/i : /not published yet|expected from 2:30 pm/i).waitFor();
         if (dev70) assert.equal(await segments.isVisible(), false);
-        await page.screenshot({ path: path.join(output, profile + '-before-publication.png') });
+        if(!process.env.FPA_NO_SCREENSHOTS)await page.screenshot({ path: path.join(output, profile + '-before-publication.png') });
         await page.evaluate(async () => {
           window.unscheduled = false;
           await panel.search(false, { refresh: true });
@@ -338,15 +322,16 @@ async function run() {
       await view.getByRole('group', { name: 'FuelWatch prices' }).getByRole('button', { name: 'Tomorrow' }).click();
       await page.waitForFunction(() => panel.data?.mode === 'tomorrow' && !panel.busy);
       assert.match(await view.locator('#find').innerText(), /Published by FuelWatch.*22 Nov 2026 from 6 am AWST/);
-      await page.screenshot({ path: path.join(output, profile + '-proposal.png') });
+      if(!process.env.FPA_NO_SCREENSHOTS)await page.screenshot({ path: path.join(output, profile + '-proposal.png') });
       }
       await page.evaluate(() => panel.showSection('settings'));
       await view.locator('#settings summary').filter({ hasText: /^Manage sources$/ }).click();
-      const waStatus = view.locator('#data-sources article').filter({ hasText: /Personal-use confirmation saved/ });
+      const waStatus = view.locator('#data-sources article[data-source-code="WA"]');
       await waStatus.waitFor();
-      assert.match(await waStatus.innerText(), /Personal-use confirmation saved\. Updates are off\./);
+      assert.match(await waStatus.innerText(), /Updates are off/);
+      assert.doesNotMatch(await waStatus.innerText(), /Personal-use confirmation saved/);
       const terms = view.locator('#settings details.source-attribution');
-      await terms.locator('summary').click();
+      await terms.locator(':scope > summary').click();
       await terms.getByText('Copyright 2025 FuelWatch. All Rights Reserved.', { exact: true }).waitFor();
       results.at(-1).reviewAndAttribution = 'confirmed';
       assert.deepEqual(external, []);

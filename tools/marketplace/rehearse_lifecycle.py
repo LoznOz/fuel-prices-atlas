@@ -216,10 +216,9 @@ def main():
         run("install")
         component.rename(root / "original-component")
         copy(args.candidate)
-        manifest_path = component / "manifest.json"
-        manifest = json.loads(manifest_path.read_bytes())
-        manifest["version"] = "0.2.0b4.dev0"
-        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        # Exercise the selected candidate's actual version and bytes. Rewriting
+        # the manifest here would turn this into a different installation.
+        assert (component / "manifest.json").read_bytes() == (args.candidate / "manifest.json").read_bytes()
         run("update-restart")
         run("restart")
         component.rename(root / "updated-component")

@@ -3,6 +3,7 @@
 Reservation evidence is deliberately not promoted to physical HTTP evidence.
 No history file, account identity, source body or transport is used here.
 """
+from .routine_sequence import numbered_events
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from functools import cache
@@ -142,7 +143,7 @@ def routine_projection(state,charges,*,now,zone,operations):
     days={d['date']:d for d in result['daily']}
     for d in days.values():d.update(http_responses=0,completed_cycles=0,price_publications=0)
     responses=[];requests={}
-    for index,event in enumerate(state['events'],1):
+    for index,event in numbered_events(state):
         if utc(datetime.fromisoformat(event['at']))>now:raise ValueError('future_usage_evidence')
         if event['kind']=='reserve':requests[index]=event.get('endpoint_operation',event['operation'])
         if event['kind']=='response':
@@ -158,14 +159,40 @@ def routine_projection(state,charges,*,now,zone,operations):
         day=utc(datetime.fromisoformat(cycle['at'])).astimezone(tz).date().isoformat()
         if day in days:
             days[day]['completed_cycles']+=1;days[day]['price_publications']+=published
-    result.update(total_requests_charged=len(charges),http_responses_recorded=len(responses),
-        http_success_responses=sum(200<=n<300 for n in responses),http_error_responses=sum(n>=300 for n in responses),
+    outcomes_tail=[c['outcome'] for c in state['cycles'][-10:]]
+    archived=state.get('archived_usage')
+    charged=len(charges)
+    observed=len(responses)
+    success=sum(200<=n<300 for n in responses)
+    errors=sum(n>=300 for n in responses)
+    completed=len(state['cycles'])
+    handoffs=len(state['handoffs'])
+    if archived is not None:
+        # Preserve civil dates even when the reporting zone changes. A 90-day
+        # civil window can start more than 90 UTC days before the report.
+        if utc(datetime.fromisoformat(archived['through']))>=now-timedelta(days=RETENTION_DAYS+2):
+            raise ValueError('compacted_usage_overlaps_reporting_window')
+        for op,counts in archived['per_operation'].items():
+            target=per.setdefault(op,dict.fromkeys(('charged','http_responses','http_success',
+                'http_error','completed_cycles','price_publications'),0))
+            for key in target:
+                target[key]+=counts[key]
+        charged+=sum(v['charged'] for v in archived['per_operation'].values())
+        observed+=sum(v['http_responses'] for v in archived['per_operation'].values())
+        success+=sum(v['http_success'] for v in archived['per_operation'].values())
+        errors+=sum(v['http_error'] for v in archived['per_operation'].values())
+        completed+=sum(v['completed_cycles'] for v in archived['per_operation'].values())
+        publications+=sum(v['price_publications'] for v in archived['per_operation'].values())
+        handoffs+=archived['transport_handoffs_recorded']
+        outcomes.update(archived['recorded_outcomes'])
+        outcomes_tail=(archived['processing_outcomes']+outcomes_tail)[-10:]
+    result.update(total_requests_charged=charged,http_responses_recorded=observed,
+        http_success_responses=success,http_error_responses=errors,
         successful_price_publications=publications,recorded_outcomes=dict(sorted(outcomes.items())),
-        completed_processing_cycles=len(state['cycles']),per_operation=per,
-        uncertain=max(0,len(charges)-len(responses)),transport_handoffs_recorded=len(state['handoffs']),
-        processing_outcomes=[c['outcome'] for c in state['cycles'][-10:]],
-        outcomes=dict(http_success=sum(200<=n<300 for n in responses),http_error=sum(n>=300 for n in responses),
-            unknown=max(0,len(charges)-len(responses))),
+        completed_processing_cycles=completed,per_operation=per,
+        uncertain=max(0,charged-observed),transport_handoffs_recorded=handoffs,
+        processing_outcomes=outcomes_tail,
+        outcomes=dict(http_success=success,http_error=errors,unknown=max(0,charged-observed)),
         coverage='Totals cover retained journal evidence; daily rows cover 90 days. Responses and price publication cycles are separate recorded facts.')
     return result
 

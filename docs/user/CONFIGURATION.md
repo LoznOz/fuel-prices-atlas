@@ -1,63 +1,56 @@
 # Configuration and preferences
 
 <a id="provider-setup-and-management-dev75"></a>
+<a id="provider-setup-and-management"></a>
 
 ## Provider setup and management
 
-Open **Settings → Manage sources → API credentials & provider setup**.
-**Add a provider** selects the fuel-price country, then a registered provider and
-its instructions. The country need not match your residence, HA Home or device
-location. Only supported configurable providers appear; South Australia is not
-offered. Australia is currently available. **Manage configured providers** opens
-existing connections without repeating country selection.
+Open **Settings → Devices & services → Add integration → Fuel Prices Atlas**.
+Choose Australia and the supported states or territories you need. FPA asks for
+each connection once; NSW, ACT and Tasmania share a FuelCheck connection.
+Follow the official provider instructions and enter any required credentials in
+the masked Home Assistant fields. FuelWatch requires no credentials. Then choose
+your fuel and radius preferences.
 
-The provider guide gives official access links, required native field labels,
-defaults, conditions, initial acquisition behaviour and next actions. Its official
-HA setup link opens the native Add integration flow. Manual fallback starts at
-**Settings → Devices & services → Add integration → Fuel Prices Atlas**; repeat
-this to add an additional provider. Select the country and provider coverage,
-then the connection setup action. After the first connection, add FPA again if
-prompted to complete Fuel Search preferences. Use the FPA sidebar to return.
+New connections start with routine updates **off**. Saving credentials does not
+validate them, make a provider request or enable updates. Review source
+conditions, any existing account usage, limits and holds before enabling each
+provider under **Settings → Manage sources → Update management**. If you have
+reinstalled FPA, provider allowances and cooldowns do not reset; leave updates
+off until the applicable history and restrictions are understood. See
+[provider access](PROVIDERS.md).
 
-Credentials remain in HA's masked native fields. For an existing connection use
-**Settings → Devices & services → Fuel Prices Atlas → provider connection →
-three-dot menu → Reconfigure**. Use HA's Repairs/reauthentication prompt for
-invalid authentication. Do not delete/recreate a connection merely to renew access.
-An administrator is required. The guide retains manual instructions where no
-stable direct native frontend link is established. No alternate credential store
-or undocumented frontend dialog API is introduced.
+To change existing credentials, use **Settings → Devices & services → Fuel
+Prices Atlas → provider connection → three-dot menu → Reconfigure**, or follow
+the Home Assistant reauthentication prompt. Do not delete and recreate a
+connection merely to renew access. An administrator is required.
 
-Read **Connection & source use** and accept required supplier conditions. Confirm
-saves this connection's review; a pending Routine updates draft must still be
-reviewed and submitted separately. Cancel does not disable other independently
-authorised providers. Saving credentials, successful authentication, agreement,
-acquisition authority, enabled updates and usable published prices remain distinct.
-No screen navigation, Help, search or setup guide acquires provider data.
+Each connection has its own update controls. Keep the defaults unless you need
+a supported adjustment. Where available, **Advanced** contains the station
+information interval, FPA's rolling 31-day request limit and recovery options.
+FuelWatch uses a fixed daily schedule. FPA's limit is a local safeguard, not a
+provider account balance; increasing it does not increase a provider allowance.
+The more restrictive applicable limit, spacing and holds still apply.
 
-Routine settings show saved values, or connector defaults on first configuration.
-Review the rolling limit before the first save, which retains the initial ceiling.
-Later increases cannot replenish authority. Local request safeguards also apply
-to RSS and never represent provider account quotas. FuelWatch uses fixed daily
-scheduling and exposes enable, resume-after-review and rolling-limit fields;
-it has no interval or personal credential fields. See [providers](PROVIDERS.md).
+Supported forms estimate scheduled requests over 31 days. The estimate is not
+your remaining allowance: validation, recovery and other attempts can also use
+requests. The panel updates estimates when supported fields change; native Help
+shows the estimate from when the form opened. No provider request is needed to
+calculate it. NSW, ACT and Tasmania share one allowance; the NT estimate depends
+on catalogue size and token expiry.
 
-Overview says **Use current location**. The unresolved-issues bell appears only
-for a positive count; Exit stays at the header's right edge at zero. Acknowledgement
-and dismissal do not resolve a fault. Expandable headings use one expansion
-indicator; navigation actions retain their right arrow.
+**Restore defaults** prepares an unsaved draft. Review and save it separately;
+it does not reset accounting, increase an authorised ceiling or bypass provider
+restrictions. In native options, **Prepare default values (review before saving)**
+reopens the form with a draft. A connection review and a pending update draft
+are also saved separately.
 
-FPA keeps Tomorrow text purple in the label and selector using one appearance
-setting; selected background/border retain their normal styling. Provider controls
-are labelled Update management. Price intervals show minutes, catalogue intervals
-hours, and rolling request limits explicitly describe FPA local safeguards.
-Saving credentials or source acknowledgement does not activate acquisition.
+## Optional dedicated interface
 
-The Home bell opens FPA issues. Administrators can choose native notifications
-and no repeat, hourly or daily reminders, or acknowledge, dismiss and defer an
-individual issue. The count remains until the underlying condition resolves.
-These preferences are installation-wide private settings and do not authorise
-provider recovery. Station-change visibility preferences remain HA-user/browser
-scoped with a default 30 days and Off.
+Under **Settings → Devices & services → Fuel Prices Atlas → Fuel Search →
+Configure → Dedicated FPA interface**, turn **Show the dedicated FPA interface**
+off to remove its sidebar destination, or turn it on again later. This does not
+pause provider updates or remove sensors, monitors, settings or history.
 
 ## Main destinations
 
@@ -72,16 +65,18 @@ Help starts closed when entering a different screen or Settings category. Errors
 
 ## Settings categories
 
-- **Favourites** shows the saved station and fuel combinations and their history retention settings.
+- **Edit Locations** provides management for Saved places, Favourite stations, Area price monitors and Test locations. The Locations screen lists configured area monitors and links to their management settings; listing them does not refresh provider prices.
 - **Appearance & display** saves optional search heading, station name/price/distance/border and grouped jurisdiction colours for this HA user and browser. Station distances and search radii share a single Distance setting, with theme-appropriate orange as the default. Tomorrow and delayed price labels have separate colour settings. The defaults are theme-adjusted purple and red. The Tomorrow period selector uses the same Tomorrow colour. Low-contrast selections use readable defaults. **Reset to defaults** clears saved appearance choices.
 - **Navigation preferences** sets the preferred directions app.
-- **Manage sources** contains status, attribution, update options and Area price monitors, combined extrema sensors and **API request limits**. Read-only **Provider API activity** is under Stats, collapsed until opened (administrator only).
+- **Manage sources** contains status, attribution, update options, combined extrema sensors and **API request limits**. Read-only **Provider API activity** is under **Stats**, collapsed until opened (administrator only).
 - **API credentials & provider setup** at the bottom of **Manage sources** opens Home Assistant's integration configuration and reauthentication for administrators.
 - **Diagnostics & support** contains support snapshots and technical accounting.
-- **Test locations** is available from **Locations** and **Find fuel → Change search**. Use the compact selector in Change search. Add, edit, delete or restore points under Locations in the current HA user’s browser. Selecting one creates a temporary search and leaves fixed Home and Saved places intact. Add and Edit use the established Home Assistant map with a movable marker and a name field. Save keeps the selected point. Cancel retains the previous point.
+- **Test locations** is available from **Locations** and **Find fuel → Change search**. Use the compact selector in Change search. Add, edit, delete or restore points under **Settings → Edit Locations → Test locations** in the current HA user’s browser. Selecting one creates a temporary search and leaves fixed Home and Saved places intact. Add and Edit use the established Home Assistant map with a movable marker and a name field. Save keeps the selected point. Cancel retains the previous point.
 
 Use **Back** to return to Settings from a category. **Fuel price extremes** shows
 exactly one Lowest and Highest eligible observation for the selected fuel and area.
+**Stats → FPA storage** offers administrators an on-demand file-size
+measurement; see [its scope and exclusions](DIAGNOSTICS_AND_SUPPORT.md).
 A delayed winner has a clock and explicit delay text. It never becomes a
 live observation. Matching cached computations are reused; native HA sensors retain
 their separate temporal classes and Recorder identities.
@@ -104,115 +99,71 @@ acquisition and preserves the journal and eligible cache.
 
 ## Home, Saved places and temporary origins
 
-Home is Home Assistant Home. Edit it through HA's Home settings. On upgrade, a different legacy FPA Home is preserved once as **Previous FPA Home**, a native Saved place; original consumer options are retained for dev47 rollback. Old browser Home selections can follow that preserved point, avoiding a silent search move. Choose **Home** in Locations to search from HA Home.
+Home is Home Assistant Home. Edit it through HA's Home settings. On upgrade, a different legacy FPA Home is preserved once as **Previous FPA Home**, a native Saved place. Old browser Home selections can follow that preserved point, avoiding a silent search move. Choose **Home** in Locations to search from HA Home.
 
 Locations identifies the active search origin. Open **Choose on map**, pan or zoom in the Home Assistant map, select a pin and
 choose **Use this location**. The point lasts for this panel session and leaves
 HA Home, Zones and saved places intact. If HA cannot load the map, use **Retry
 Map** after checking the connection.
 
-Saved places are native HA configuration subentries with stable IDs, shared across the installation. Select its single-line name to search there. The labelled edit and delete icon buttons manage it; Edit includes its name. Deletion requires confirmation. Administrators can add and manage places. Use **Add place**, choose a point on the map, name it and save. Home and Zone copies are also available. A deleted active place requires an explicit replacement.
+Saved places are native HA configuration subentries with stable IDs, shared across the installation. Select its single-line name in Locations to search there. Administrators can add, edit and delete them under **Settings → Edit Locations → Saved places**. Deletion requires confirmation. Use **Add place**, choose a point on the map, name it and save. Home and Zone copies are also available. A deleted active place requires an explicit replacement.
+If a saved-place change cannot be confirmed, reopen Settings and refresh the
+places list before trying again.
 
 The active search, fuel, radius, order and navigation app belong to this browser, HA origin and HA user. Overview and Find fuel use the same search. On recognised insecure local HTTP, FPA uses HA Home by default and omits the device-location choice. Explicit saved or temporary choices for that origin take precedence. On supported HTTPS, FPA can reacquire a device fix and remembers only the mode. Home, saved places and the temporary map remain available if permission is denied or the device cannot supply a usable fix.
 
 Use **Choose on map** for a one-off search, or **Favourite station** to search around a saved station without changing its saved fuel. Ordinary UI has no manual coordinate input. Add a saved place explicitly to keep its coordinates.
 
-An additive migration marker records the initial Home decision. Deleting Previous FPA Home does not recreate it on restart, and later HA Home moves do not repeat the migration. Original preference values remain unchanged for rollback.
-
 ## Persistent monitoring
 
-Manage shared Area price monitors under **Settings → Manage sources**. Their
-fuel and radius remain fixed until an administrator edits them. One default
+Manage shared Area price monitors under **Settings → Edit Locations**. Their
+fuel and radius remain fixed until an administrator edits them. The radius must
+be greater than zero and no more than 500 km. One default
 Home monitor is created once. Manage the five station and fuel combinations
-under **Settings → Favourites** and read both sets of results in Stats.
+under **Settings → Edit Locations → Favourite stations** and read both sets of results in Stats.
+When a Favourite or Area price monitor has unsaved edits, Cancel offers Save,
+Discard or Continue editing. A save already in progress cannot be submitted twice.
+When removing either item, wait for the result. If removal cannot be confirmed,
+reopen Settings and review the saved state before trying again.
 
 History defaults to 28 days; 90 is optional. Only meaningful observed price/class changes and genuine availability gaps are stored, capped at 4,096 points per favourite. Retention is an FPA storage choice, not a provider-mandated period. Older points expire; high-frequency series may reach the cap earlier. No interpolation or invented daily sample is written. Source stop-use hides retained history; it does not rewrite evidence/accounting. See [entity semantics](ENTITIES.md) and [provider conditions](PROVIDERS.md).
 
 ## Routine updates
 
-The Dev54 correction retained in Dev59 supports a local replay of a verified older
-station-join rejection. It preserves the existing review, enablement and
-rolling ceiling. No change to settings or manual resume is required for the
-local replay. Check the active hold before approving further downloads.
-After verified in-window publication, normal authorised acquisition can
-continue when the saved prices expire. First startup after expiry can verify
-the exact historical response locally and close that particular recovery
-episode. The expired response stays out of results. Any new request still
-requires enabled updates, provider review, spacing and available local budget.
+Under **Settings → Manage sources**, choose a provider's **Update management** to
+review and change its settings. **Updates OFF** pauses acquisition; eligible
+saved prices and monitor evaluation can continue until their normal expiry.
+NSW, ACT and Tasmania share one connection, control and request accounting.
+If a save cannot be confirmed, reopen the control and check its saved state
+before trying again.
 
-FPA can reuse a verified QLD or VIC cache after renewing the same native
-provider conditions. The original receipt stays attached to its historical
-cache. Provider rights and stored data are checked independently. If a save
-needs review, collect the failing operation from native diagnostics before
-repeating the submission. See [diagnostics and support](DIAGNOSTICS_AND_SUPPORT.md).
+Saving credentials, accepting source conditions, enabling updates, successful
+authentication and receiving usable prices are separate events. FPA applies its
+local request limit along with relevant provider limits, spacing and holds.
+Local limits do not show a provider account balance. Never reset accounting or
+repeatedly retry an unresolved request to force an update.
 
-Queensland can close a lone charged pre-handoff reservation on startup or a
-routine cycle when updates are authorised and accounting is verifiable. This
-settles the pending state without refunding the charge. The next request uses
-the existing cadence, recovery budget, cooldown and local allowance. An
-unresolved handed-off request remains held.
+FPA may safely reuse eligible saved data or reconcile a verified interrupted
+operation. A charged attempt stays recorded, and an unknown handoff or other
+hold remains for review. Open **Diagnostics & support** for the reported cause
+and next action before authorising recovery. See [diagnostics and support](DIAGNOSTICS_AND_SUPPORT.md).
 
-Under **Settings → Manage sources**, select a provider's **Manage updates** to
-open its native HA options. OFF, validation, saved prices and provider
-restrictions are separate states. NSW/ACT/TAS share one acquisition and
-accounting source.
-
-Dev60+cpu1 makes OneGov hub disable/unload enforce the same active-entry boundary
-as QLD and VIC. A disabled or unloaded connection cannot start OAuth or acquisition,
-and late work cannot replace consumer results. Pending/charged work keeps its
-accounting and recovery evidence. Re-enable retains the same saved connection,
-options and identities; eligible use still requires current permission, expiry,
-budget and recovery checks.
-
-**Updates OFF** pauses acquisition, while permitted cached prices and existing
-status/monitor evaluation continue. Native provider-hub disable also retains the
-cached data; it is not a per-jurisdiction consumer-resource switch. NSW/ACT/TAS
-share one control and cannot currently be paused as three independent accounts.
-Disabling the owner/search hub stops its consumers and routine owner timer without
-deleting configuration. Explicit UI statistics previews remain usable with native
-statistics sensors OFF. See the separate controls assessment.
-
-Dev51 and Dev52 reconcile a single unfinished VIC routine GET when the existing
-acquisition gates permit it. The manual review control remains for genuine
-holds that have been investigated. Keep VIC off during installation. Use the
-VIC acceptance procedure
-to cap an authorised test at one new reservation.
-
-On Dev52, saving unchanged Routine updates options keeps the existing store and
-schedule. A changed VIC setting waits for the current cycle to release its store
-before applying the new settings.
-
-WA starts with updates off, including on upgrade. After separate approval
-for live WA requests, use **Routine price updates** and select **Enable
-authorised WA price updates**. The fixed Perth publication cadence controls
-when requests are due. The rolling allowance is a local limit. An accounting
-hold can be reviewed and explicitly resumed without refunding any attempts.
-[WA source and cadence](PROVIDERS.md#fuelwatch-source-use-and-timing)
-
-On **Manage sources**, open **Help** at the top right to understand status,
-request timing and the available controls. **Advanced** expands technical
-status for each source. **Attributions** contains source notices and links.
-
-For WA, open **Connection & source use** from **Manage updates**, or open
-**Access details and data-use review** from the FuelWatch connection's native
-**Configure** menu. Read **FuelWatch conditions** and tick **I acknowledge
-these conditions**. Select **Confirm** in the FPA panel or submit the native
-Home Assistant form to save the acknowledgement. A confirmed receipt is private
-and bound to the current Home Assistant owner and FuelWatch connection. A
-different owner, changed connection or unreadable receipt requires review.
-When confirmation opens from an enable request, it returns to the pending
-draft. Submit **Routine updates** separately to make the activation change.
-Leaving the flow discards the pending update settings.
+FuelWatch starts with updates off, including on upgrade, and uses a fixed Perth
+publication schedule rather than a user-set interval. Review its source
+conditions under **Connection & source use**, then separately enable **Routine
+price updates** when you are ready and authorised. Its current and tomorrow
+prices have different effective periods; see [FuelWatch timing](PROVIDERS.md#fuelwatch-source-use-and-timing).
 
 ## Settings navigation
 
-The six compact Settings rows open dedicated category views. Use Settings/Back
-to return. Appearance & display → Section colours changes Find fuel (cyan),
+The compact Settings rows open dedicated category views. Administrators also
+see Backup & restore. Use Settings/Back to return. Appearance & display → Section colours changes Find fuel (cyan),
 Locations (purple), Stats (teal) and Settings (amber) accents and offers Reset
 section colours. Insufficient-contrast selections are rejected. Preferences are
 scoped to this HA user, server and browser; they contain no GPS position.
-Area Price monitor and HA State Price Overview sensor configuration is under
-Manage sources. Stats viewing filters do not retarget native HA entities.
+Area price monitors are managed under **Edit Locations**. Configuration for
+**Fuel price extremes sensors** remains under **Manage sources**. Stats viewing
+filters do not retarget native HA entities.
 Combined extrema permanently bind fuel, jurisdiction and lowest/highest role.
 Changing the saved selection activates distinct identities; returning restores
 their retained registry IDs/history. Two combined extrema are active for the
