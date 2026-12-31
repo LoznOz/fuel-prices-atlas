@@ -223,9 +223,7 @@ instruction.
 
 **Status: recorded for the next development build; design, implementation and
 verification have not started. Do not start a build until instructed.**
-Owner reference: FPA Storage screenshot supplied with this feedback. Preserve
-that screenshot as the visual reference; no separate filename was supplied in
-this record-only request.
+Owner visual reference: `FPA b7 stats - FPA Storage 2026-12-31.jpg`.
 
 - Replace repetitive Stats storage paragraphs with a readable table showing
   storage categories, file counts and filesystem-allocated disk space, followed
