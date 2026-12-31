@@ -2,6 +2,31 @@
   "schema": 1,
   "source": "Owner's consolidated STARTUP-04 authority confirmation, 30 November 2026",
   "decisions": {
+    "DEV10-CONSOLIDATED-CANDIDATE-20270101": {
+      "actions": [
+        "create_installation_package",
+        "verify_contents_provenance_checksum",
+        "deliver_fpa_dev_zip",
+        "installation_rollback_instructions"
+      ],
+      "source": "Owner approved the consolidated b7 corrective development cycle and one versioned installation ZIP on 1 January 2027.",
+      "conditions": [
+        "all_G01_through_G06",
+        "source_bound_native_acceptance",
+        "matching_hosted_browser_verification",
+        "exact_ZIP_review_activation",
+        "disclose_physical_and_journey_limits"
+      ],
+      "version": "v0.2.0b8",
+      "code_sha256": "c48d7ad78880d0a0ff4c325ab242f3e16980ca3e55716e27351019a2a3f80aca",
+      "held": [
+        "live_haos_changes",
+        "provider_requests",
+        "live_migration",
+        "legacy_deletion",
+        "tag_or_public_release"
+      ]
+    },
     "B7-DEV9-TESTER-PRERELEASE-20261231": {
       "actions": [
         "create_installation_package",

@@ -202,6 +202,11 @@ async def test_retry_and_server_hold_survive_restart(journal):
 @pytest.mark.parametrize('error', [TimeoutError(), OSError('synthetic connection failure')])
 async def test_terminal_network_failure_keeps_charge_and_retries_after_restart(journal, error):
     feed = Feed()
+    await feed.engine(journal).tick()
+    previous=journal.state()['cache']
+    assert previous is not None and len(journal.charges()) == 1
+    feed.now += timedelta(days=1)
+    feed.selections['tomorrow'] = 200, {}, rss(item(day='2028-03-01'))
     original_get = feed.get
     def fail_once(url, *, params, middlewares, allow_redirects, **kwargs):
         middleware, = middlewares
@@ -216,16 +221,17 @@ async def test_terminal_network_failure_keeps_charge_and_retries_after_restart(j
     engine = feed.engine(journal)
     await engine.tick()
     state, charges = journal.read_accounting()
-    assert len(charges) == 1 and not state['pending'] and state['hold'] is None
+    assert len(charges) == 2 and not state['pending'] and state['hold'] is None
+    assert state['cache'] == previous
     assert state['cycles'][-1]['outcome'] == 'retryable_transport'
     assert state['cycles'][-1]['processing_diagnostic']['lifecycle_outcome'] == 'transport_failure'
     feed.get = original_get
     feed.now += timedelta(hours=5)
     await feed.engine(journal).tick()
-    assert len(feed.requests) == 1
+    assert len(feed.requests) == 2
     feed.now += timedelta(hours=2)
     await feed.engine(journal).tick()
-    assert len(feed.requests) == 2 and len(journal.charges()) == 2
+    assert len(feed.requests) == 3 and len(journal.charges()) == 3
     assert journal.state()['cycles'][-1]['outcome'] == 'success'
 
 

@@ -43,6 +43,26 @@ async def test_measurement_yields_between_slices_and_releases_ownership(monkeypa
     assert steps == [0, 1] and closed == [True]
     assert published == [{'coverage': 'complete', 'allocated_bytes': 4096}]
     assert not host._storage_inventory_active
+    # Cancellation must drain the worker before closing the pinned directory.
+    import threading
+    from types import MethodType
+    from custom_components.fuel_prices_atlas import routine_runtime
+    entered=threading.Event();release=threading.Event();closed.clear();published.clear()
+    class SlowInventory(Inventory):
+        def step(self):
+            entered.set();assert release.wait(5)
+            return False
+    async def threaded(fn,*args):return await asyncio.to_thread(fn,*args)
+    host.io=threaded
+    host.drained_io=MethodType(routine_runtime.Host.drained_io,host)
+    monkeypatch.setattr(storage_sensor,'Inventory',SlowInventory)
+    task=asyncio.create_task(sensor._measure())
+    assert await asyncio.to_thread(entered.wait,2)
+    task.cancel();await asyncio.sleep(0)
+    assert not task.done() and host._storage_inventory_active and not closed
+    release.set()
+    with pytest.raises(asyncio.CancelledError):await task
+    assert closed==[True] and not host._storage_inventory_active and not published
 
 
 @pytest.mark.asyncio

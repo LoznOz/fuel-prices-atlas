@@ -103,6 +103,9 @@ For a recorded FuelWatch network interruption, FPA retains the request charge
 and waits for the applicable retry and publication rules. A request can have no
 recorded response even when an earlier request received HTTP 200. A genuine
 integrity or uncertain-dispatch hold still requires review.
+The acquisition age shown beside the last successful acquisition refers to that
+same most recent saved response. Other retained selections can be older; cache
+eligibility and expiry continue to use their own recorded times.
 Read the explanation before authorising one attempt. FPA records the instruction,
 retains every earlier charge and checks the provider conditions, available local
 allowance, server deadlines and cooldown again before dispatch. Confirmation means
