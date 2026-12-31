@@ -380,7 +380,8 @@ async def boot(value):
         'longitude': 153.56, 'elevation': 0, 'unit_system': 'metric', 'time_zone': 'Australia/Sydney',
         'country': 'AU', 'auth_providers': [{'type':'homeassistant'}]},
         'http': {'server_host':'127.0.0.1', 'server_port':value['port'], 'use_x_frame_options':False},
-        'frontend': {}, 'config': {}, 'diagnostics': {}, 'fuel_prices_atlas': {}}
+        'frontend': {}, 'config': {}, 'diagnostics': {}, 'lovelace': {}, 'history': {},
+        'recorder': {}, 'fuel_prices_atlas': {}}
     # Confirm only this owned installation's explicit HTTP settings using Core's
     # native store API. A previous unconfirmed YAML migration otherwise falls
     # back to port 8123 on restart, which isolation correctly refuses.

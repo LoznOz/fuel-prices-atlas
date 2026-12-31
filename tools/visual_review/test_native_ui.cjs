@@ -217,6 +217,54 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
     assert.deepEqual(diagnosticResult.values,titles.map(()=>true));
    }
    await page.goto(origin+'/config/integrations/dashboard');await page.getByRole('textbox',{name:'Username',exact:true}).fill(credentials.username);await page.getByRole('textbox',{name:'Password',exact:true}).fill(credentials.password);await page.getByRole('button',{name:'Log in',exact:true}).click();await page.getByRole('button',{name:'Add integration',exact:true}).waitFor();
+   if(journey==='onboarding' && deviceOnly==='desktop'){
+    stage='synthetic actual Home Assistant example dashboard';
+    const file=path.join(source,'docs/user/fpa_entity_verification.yaml');
+    const converted=spawnSync(python,['-c','import json,sys,yaml; print(json.dumps(yaml.safe_load(open(sys.argv[1],encoding="utf-8"))))',file],{encoding:'utf8',timeout:30000});
+    assert.equal(converted.status,0,'Example YAML parse failed: '+converted.stderr);
+    const dashboard=JSON.parse(converted.stdout),ids=[];
+    await page.evaluate(async config=>{
+     const hass=document.querySelector('home-assistant').hass;
+     const common={station_name:'Synthetic Station',temporal_class:'current',source_update_original:'Synthetic provider time',acquired_utc:'2026-12-28T01:51:18+00:00',unit_of_measurement:'AUD/L',state_class:'measurement'};
+     const fixtures={
+      'sensor.fpa_example_fuel_unleaded_91_price':['1.83',common],
+      'sensor.fpa_home_premium_diesel_cheapest_price':['1.91',common],
+      'sensor.fpa_home_premium_diesel_nearest_price':['1.95',common],
+      'sensor.fpa_au_u91_combined_lowest_price':['1.80',{...common,covered_jurisdictions:['NSW','VIC'],matches:2}],
+      'sensor.fpa_au_u91_combined_highest_price':['2.10',{...common,temporal_class:'delayed_24h'}]
+     };
+     for(const region of ['nsw','tas','qld','vic','wa','nt'])fixtures['sensor.fpa_'+region+'_status']=['ready',{
+      friendly_name:'FPA '+region.toUpperCase()+' status',acquired_utc:region==='nt'?null:region==='vic'?'invalid':'2026-12-28T01:51:18+00:00'}];
+     for(const [id,[state,attributes]] of Object.entries(fixtures))await hass.callApi('POST','states/'+id,{state,attributes});
+     await hass.callWS({type:'lovelace/config/save',config});
+    },dashboard);
+    await page.goto(origin+'/lovelace/fpa-verification');
+    await page.getByText('Original acquisition times (Home Assistant local time)',{exact:true}).waitFor();
+    await page.getByText('28 Dec 2026, 12:51:18 PM',{exact:false}).first().waitFor();
+    for(const [label,w,h] of [['desktop',1440,960],['tablet',768,1024],['phone',390,844]]){
+     await page.setViewportSize({width:w,height:h});
+     await page.getByText('FPA NT status',{exact:true}).waitFor();
+     const rows=page.locator('hui-markdown-card li');
+     assert.match(await rows.filter({hasText:'NT:'}).innerText(),/Not available/);
+     assert.match(await rows.filter({hasText:'VIC:'}).innerText(),/Not available/);
+     assert.match(await rows.filter({hasText:'NSW\/ACT:'}).innerText(),/28 Dec 2026, 12:51:18 PM/);
+     assert.equal(await page.locator('hui-entities-card').count(),3);
+     assert.equal(await page.locator('hui-history-graph-card').count(),1);
+     assert.equal(await page.locator('hui-statistics-graph-card').count(),2);
+     assert.equal(await page.locator('hui-markdown-card').count(),1);
+     assert.equal(await page.locator('hui-warning').count(),0,'Example has a missing entity or card warning');
+     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Dashboard overflows horizontally');
+     console.log('PASS synthetic HA dashboard '+label+' valid and unavailable timestamps');
+    }
+    await page.evaluate(async()=>{
+     const hass=document.querySelector('home-assistant').hass;
+     const ids=['sensor.fpa_example_fuel_unleaded_91_price','sensor.fpa_home_premium_diesel_cheapest_price','sensor.fpa_home_premium_diesel_nearest_price','sensor.fpa_au_u91_combined_lowest_price','sensor.fpa_au_u91_combined_highest_price',...['nsw','tas','qld','vic','wa','nt'].map(s=>'sensor.fpa_'+s+'_status')];
+     for(const id of ids)await hass.callApi('DELETE','states/'+id);
+    });
+    await page.setViewportSize({width,height});
+    await page.goto(origin+'/config/integrations/dashboard');await page.getByRole('button',{name:'Add integration',exact:true}).waitFor();
+    results.push({device,journey:'synthetic example dashboard desktop tablet phone',outcome:'PASS'});
+   }
    const before=await readNative({type:'config_entries/get',domain:'fuel_prices_atlas'});assert.equal(before.length,0,'Each device starts from an independent genuine HA installation');
    {
     if(process.env.FPA_TEST_ONBOARDING_BLOCKING==='1'){
