@@ -34,7 +34,11 @@ const names=['frontend_datetime.js','consumer_ui.js','atlas_ui.js','monitor_ui.j
   for(const p of pages){p.on('pageerror',e=>errors.push(e.message));await p.clock.setFixedTime(new Date('2026-12-01T09:07:35Z'));}
   await pages[0].goto(base+'/preview'+query+'&theme='+theme);
   await pages[0].waitForFunction(()=>window.panel?.ready&&panel.data&&!panel.busy);
+  await pages[0].locator('#journey-review').waitFor();
   await mount(pages[1],{map:false});
+  // Match the review-only toolbar's dimensions; compare the component itself.
+  const toolbar=await pages[0].locator('aside').innerHTML();
+  await pages[1].locator('aside').evaluate((aside,html)=>{aside.innerHTML=html;},toolbar);
   for(const section of ['home','find','locations','stats','settings','appearance','help','station-dialog']){
    for(const p of pages){
     await p.evaluate(section=>panel.showSection(section==='station-dialog'?'find':section==='appearance'?'settings':section==='help'?'home':section),section);
