@@ -91,23 +91,48 @@ async def core_stage(config, stage, state, port):
 
         if stage == "install":
             assert not hass.config_entries.async_entries(DOMAIN)
-            flow, step = await flow_for("NSW")
-            assert "consumer_connect" in step["menu_options"]
-            step = await flows.async_configure(flow, {"next_step_id": "consumer_connect"})
-            assert step["step_id"] == "credentials"
             # Generate disposable values in this isolated Core process.
             access_fixture = {
                 "client_id": uuid4().hex,
                 "client_secret": uuid4().hex,
             }
-            step = await flows.async_configure(flow, access_fixture)
-            assert step["type"] == FlowResultType.CREATE_ENTRY
-            flow, step = await flow_for("NSW")
-            assert step["step_id"] == "consumer_access_ready"
-            step = await flows.async_configure(flow, {})
-            assert step["step_id"] == "consumer_defaults"
-            step = await flows.async_configure(flow, {"fuel_type": "u91", "search_radius_km": 17})
-            assert step["type"] == FlowResultType.CREATE_ENTRY
+            if config.name == 'candidate-config':
+                # Current native setup selects coverage first and carries an
+                # authenticated synthetic administrator across provider save.
+                from homeassistant.auth.models import GROUP_ID_ADMIN
+                from homeassistant.helpers.http import current_request
+                user=await hass.auth.async_create_user('Synthetic rehearsal owner',
+                    group_ids=[GROUP_ID_ADMIN],local_only=True)
+                request_token=current_request.set({'hass_user':user})
+                try:
+                    first=await flows.async_init(DOMAIN,context={'source':'user'})
+                    assert first['step_id']=='consumer_country'
+                    flow=first['flow_id']
+                    step=await flows.async_configure(flow,{'country':'AU','jurisdictions':['NSW']})
+                    assert step['step_id']=='credentials',step.get('step_id')
+                    keys={str(getattr(k,'schema',k)) for k in step['data_schema'].schema}
+                    if 'initial_source_use' in keys:access_fixture['initial_source_use']=True
+                    step=await flows.async_configure(flow,access_fixture)
+                    assert step['type']==FlowResultType.CREATE_ENTRY,step.get('reason')
+                    assert step.get('next_flow'),'provider save did not return the owner flow'
+                    flow=step['next_flow'][1]
+                    step=await flows.async_configure(flow,{'fuel_type':'u91','search_radius_km':17})
+                    assert step['type']==FlowResultType.CREATE_ENTRY,step.get('step_id')
+                finally:
+                    current_request.reset(request_token)
+            else:
+                flow, step = await flow_for("NSW")
+                assert "consumer_connect" in step["menu_options"]
+                step = await flows.async_configure(flow, {"next_step_id": "consumer_connect"})
+                assert step["step_id"] == "credentials"
+                step = await flows.async_configure(flow, access_fixture)
+                assert step["type"] == FlowResultType.CREATE_ENTRY
+                flow, step = await flow_for("NSW")
+                assert step["step_id"] == "consumer_access_ready"
+                step = await flows.async_configure(flow, {})
+                assert step["step_id"] == "consumer_defaults"
+                step = await flows.async_configure(flow, {"fuel_type": "u91", "search_radius_km": 17})
+                assert step["type"] == FlowResultType.CREATE_ENTRY
             place = {"schema_version": 1, "resource_id": "d" * 32, "name": "Synthetic saved location",
                      "latitude": -34.4, "longitude": 150.2, "radius_km": 12, "emit_status": False}
             hass.config_entries.async_add_subentry(
