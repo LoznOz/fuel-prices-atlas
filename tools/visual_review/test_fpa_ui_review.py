@@ -29,6 +29,37 @@ class ReviewTest(unittest.TestCase):
         self.payload = dict(id=self.item['id'], fingerprint='stable', decision='Approved',
                             comment='', previous_event=None)
 
+    def test_capture_uses_running_python_and_marks_failed_renderer_even_with_summary(self):
+        assets = self.path / 'component'
+        assets.mkdir()
+        (assets / 'manifest.json').write_text('{"version":"v0.2.0b8"}', encoding='utf-8')
+        destination = self.path / 'capture'
+
+        def failed_renderer(*args, **kwargs):
+            self.assertEqual(kwargs['env']['FPA_PYTHON'], sys.executable)
+            (destination / 'captures.json').write_text(
+                json.dumps({'version': 'v0.2.0b8', 'items': {}, 'errors': []}), encoding='utf-8')
+            return subprocess.CompletedProcess(args[0], 7)
+
+        with patch.dict(review.os.environ, {}, clear=True), \
+             patch.object(review, 'component', return_value=assets), \
+             patch.object(review.subprocess, 'run', side_effect=failed_renderer):
+            evidence = review.capture('node', assets, destination, 'webkit', None)
+        self.assertIn('Renderer exited 7.', evidence['errors'][0])
+
+    def test_capture_only_exits_nonzero_when_renderer_failed(self):
+        argv = ['review', '--baseline', 'before', '--candidate', 'after',
+                '--workspace', str(self.path), '--revision', 'v0.2.0b8-candidate-' + 'a' * 12,
+                '--review-status', 'development_candidate', '--intended-version', 'v0.2.0b8',
+                '--expected-version', 'v0.2.0b8', '--expected-commit', 'a' * 40, '--capture-only']
+        failed = {'version': 'v0.2.0b8', 'items': {}, 'errors': ['renderer failed']}
+        with patch.object(sys, 'argv', argv), patch.object(review, 'capture', return_value=failed), \
+             patch.object(review, 'make_manifest', return_value={}), \
+             patch.object(review, 'atomic_json'), patch.object(review.help_review, 'combine'):
+            with self.assertRaises(SystemExit) as error:
+                review.main()
+        self.assertNotEqual(error.exception.code, 0)
+
     def test_approval_carries_only_matching_capture(self):
         first = review.save_decision(self.manifest, self.history, self.payload)
         self.assertEqual(review.applicable(self.item, review.read_history(self.history), 'V2'), first)

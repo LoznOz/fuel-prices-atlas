@@ -458,7 +458,7 @@ def capture(node, source, destination, engine, browser_path, published=False):
     destination.mkdir(parents=True)
     assets = component(source, destination / 'package', published=published)
     manifest = load(assets / 'manifest.json')
-    env = {**os.environ, 'FPA_COMPONENT': str(assets), 'FPA_UI_TEMP': os.environ.get('FPA_UI_TEMP', str(destination / 'browser-temp')), 'FPA_UI_ORIGIN':'http://fpa-review.local:8123', 'PYTHONUTF8':'1'}
+    env = {**os.environ, 'FPA_COMPONENT': str(assets), 'FPA_UI_TEMP': os.environ.get('FPA_UI_TEMP', str(destination / 'browser-temp')), 'FPA_UI_ORIGIN':'http://fpa-review.local:8123', 'PYTHONUTF8':'1', 'FPA_PYTHON': os.environ.get('FPA_PYTHON', sys.executable)}
     if browser_path:
         env['PLAYWRIGHT_BROWSERS_PATH'] = str(browser_path)
     summary = destination / 'captures.json'
@@ -467,7 +467,7 @@ def capture(node, source, destination, engine, browser_path, published=False):
             completed = subprocess.run([node, str(HERE / 'capture.cjs'), str(destination), engine],
                                        cwd=REPO, env=env, stdout=log, stderr=subprocess.STDOUT,
                                        check=False, timeout=600)
-            failure = f'Renderer exited {completed.returncode}.'
+            failure = f'Renderer exited {completed.returncode}.' if completed.returncode else None
         except subprocess.TimeoutExpired:
             failure = 'Renderer timed out after 600 seconds.'
     if summary.is_file():
@@ -475,6 +475,8 @@ def capture(node, source, destination, engine, browser_path, published=False):
     else:
         evidence = dict(version=manifest['version'], engine=engine, items={}, captured_at=now(),
                         errors=[f'{failure} See {destination.name}/renderer.log.'])
+    if failure and summary.is_file():
+        evidence.setdefault('errors', []).append(f'{failure} See {destination.name}/renderer.log.')
     evidence['assets'] = {p.relative_to(assets).as_posix(): digest(p.read_bytes()) for p in assets.rglob('*') if p.is_file()}
     fixture_path = destination / 'preview-fixture.js'
     if fixture_path.is_file():
@@ -1026,6 +1028,9 @@ def main():
                 args.review_status, now(), args.intended_version)
         atomic_json(run / 'review-manifest.json', manifest)
         help_review.combine(run,atomic_json)
+        if before['errors'] or after['errors']:
+            parser.error('Candidate capture failed; prior default retained. See renderer.log.')
+        verify_capture_conditions(manifest)
     try:
         expected = verified_default(workspace) if not args.capture_only else None
         if not args.browse:
