@@ -238,7 +238,7 @@ async function runNative({engine='chromium',out,journey='all',deviceOnly=null,mu
      for(const [id,[state,attributes]] of Object.entries(fixtures))await hass.callApi('POST','states/'+id,{state,attributes});
      await hass.callWS({type:'lovelace/config/save',config});
     },dashboard);
-    await page.goto(origin+'/lovelace/fpa-verification');
+    await page.goto(origin+'/home/fpa-verification');
     await page.getByText('Original acquisition times (Home Assistant local time)',{exact:true}).waitFor();
     await page.getByText('28 Dec 2026, 12:51:18 PM',{exact:false}).first().waitFor();
     for(const [label,w,h] of [['desktop',1440,960],['tablet',768,1024],['phone',390,844]]){
