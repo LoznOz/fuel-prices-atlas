@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — example dashboard correction
+
+- Update the example source-status and combined-extrema IDs, include NT, and
+  show original acquisition times in Home Assistant's local time. Clarify
+  entity mapping and the distinction between FPA history and HA Recorder.
+
 ## v0.2.0b7 - Dev9 tester prerelease
 
 - Correct native setup and routine Help links to use Home Assistant translation placeholders.
