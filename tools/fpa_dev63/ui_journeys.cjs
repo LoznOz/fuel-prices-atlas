@@ -326,6 +326,16 @@ async function detailsNoticesJourney({page,root,policy,screenshot}){
  assert.deepEqual(addressCases,['9 Example Rd, Albury NSW 2640, Australia','9 Example Rd, Canberra, ACT, Australia',(await page.evaluate(()=>(Number(/\.dev(\d+)/.exec(panel.catalog.integration_version)?.[1])>=73 || /^v?0\.2\.0b6/.test(panel.catalog.integration_version)))?'9 Example Rd':'9 Example Rd, Australia'),'Address not supplied']);
  assert.match(await root.locator('.station-dialog > details > summary').textContent(),/^Station source details & diagnostics$/i);
  await screenshot('details');await closeDetails(root);
+ await page.evaluate(()=>panel.openStationDetails({...rows[0],availability:'not_provided',interpretation:'provisional'},panel.shadowRoot.querySelector('#find .station-card-action')));
+ const evidence=dialog.locator('details').filter({hasText:'Station source details & diagnostics'}).first();
+ await evidence.locator(':scope>summary').click();
+ assert.match(await evidence.innerText(),/Fuel availability\s+Not reported/);
+ assert.match(await evidence.innerText(),/Source-reported price; not independently confirmed/);
+ assert.match(await evidence.innerText(),/See Advanced diagnostics for station source details\./);
+ assert.doesNotMatch(await evidence.innerText(),/event meaning unknown|Provisional price interpretation|Live pump price & availability are not confirmed/);
+ await evidence.locator('.technical-diagnostics > summary').click();
+ assert.match(await evidence.innerText(),/time zone is inferred as UTC/i);
+ await closeDetails(root);
  await page.evaluate(()=>panel.openStationDetails({...rows[0],inferred_source_instant:null,station_phone:null},panel.shadowRoot.querySelector('#find .station-card-action')));
  assert.match(await root.locator('.station-time small').innerText(),/Time zone unverified/);
  await closeDetails(root);

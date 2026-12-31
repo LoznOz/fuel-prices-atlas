@@ -54,3 +54,17 @@ async def test_busy_or_replaced_host_cannot_publish(monkeypatch):
     monkeypatch.setattr(storage_sensor, 'publish', lambda *args: published.append(args))
     await sensor._measure()
     assert published == [] and host._storage_inventory_active
+    closed=[]
+    class Inventory:
+        def __init__(self, path): pass
+        def step(self): return True
+        def close(self): closed.append(True)
+    async def io(fn, *args):
+        result=fn(*args)
+        if getattr(fn, '__name__', '') == 'step':host.owner=object()
+        return result
+    host._storage_inventory_active=False;host.drained_io=io
+    hass.config=SimpleNamespace(path=lambda *_:'synthetic')
+    monkeypatch.setattr(storage_sensor, 'Inventory', Inventory)
+    await sensor._measure()
+    assert published == [] and closed == [True] and not host._storage_inventory_active

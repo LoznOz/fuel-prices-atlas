@@ -20,6 +20,24 @@ def operational_attributes(details):
     """Concise public projection; detailed methods and accounting remain in Advanced."""
     result={key:details[key] for key in ('credential_status','acquisition_enabled',
         'source_prices','validated_provisional','stations','fetch_status','compliance_status') if key in details}
+    if 'fetch_status' in result:
+        result['fetch_status_description']={
+            'acquired':'A saved acquisition is available.',
+            'acquisition_failed':'The latest acquisition failed; saved data may still be available.',
+            'acquisition_disabled':'Automatic acquisition is disabled.',
+            'not_fetched':'No acquisition has been completed.',
+            'not_configured':'This source is not configured.',
+            'updating':'An acquisition is in progress.',
+            'invalid_auth':'Provider access was rejected.',
+        }.get(result['fetch_status'],'See diagnostics for this source status.')
+    if 'credential_status' in result:
+        result['credential_status_description']={
+            'configured_unvalidated':'Connection details are saved but have not been checked in this process.',
+            'validated':'Connection details were validated in this process.',
+            'not_configured':'Connection details have not been configured.',
+            'not_required':'This source does not require connection credentials.',
+            'invalid':'The provider rejected access.',
+        }.get(result['credential_status'],'See diagnostics for connection status.')
     if details.get('grant_installed') is not False:
         if 'authorized_remaining' in details:result['local_requests_remaining']=details['authorized_remaining']
         if 'attempts' in details:result['request_attempts']=details['attempts']

@@ -337,7 +337,6 @@ def routine_facts(routine,configuration_failures):
                 'last_recorded_http_status':responses[-1].get('status') if responses else None,
                 'last_recorded_http_at':responses[-1].get('at') if responses else None,
                 'latest_request_http_status':s['responses'].get(reserve[-1][0]) if s and reserve else None,
-                'latest_request_outcome':next((c.get('outcome') for c in reversed(cycles) if reserve and reserve[-1][0] in c['requests']),None),
                 'server_not_before':max((e['server_not_before'] for e in responses if e.get('server_not_before')),default=None),
                 'next_due':cycles[-1].get('next_due') if cycles else None,'pending_reservations':len(s['pending']) if s else None,
                 'local_ceiling':allowance.get('limit'),'rolling_used':allowance.get('used'),'rolling_remaining':allowance.get('remaining')}
@@ -363,6 +362,11 @@ def routine_facts(routine,configuration_failures):
                 cycle.get('outcome') not in ('success','partial_jurisdiction_retained') else None)
             latest_failure=(public_failure(processing.get('failure_evidence',processing)) or existing_failure(processing,p)
                             if type(processing) is dict else None)
+            outcome=(latest_failure or {}).get('lifecycle_outcome')
+            allowed=('transport_failure','response_rejected','validation_rejected','unknown_outcome')
+            activity[p]['latest_request_outcome']=(outcome if outcome in allowed else
+                'success' if cycle and cycle.get('outcome')=='success' else
+                'unknown_outcome' if cycle else None)
             recovery[p]={'updates_configured':configured,'acquisition_permitted':enabled and not active and decision.get('action')=='ready',
                 'runtime_enabled':enabled,'in_progress':active,'action':decision.get('action'),'recovery_state':decision.get('state'),
                 'recovery_mode':decision.get('mode'),'attempts_used':decision.get('attempts_used'),

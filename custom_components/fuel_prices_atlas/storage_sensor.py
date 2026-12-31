@@ -97,7 +97,7 @@ class StorageAllocated(SensorEntity):
                 await asyncio.sleep(0)
             if not self._removed and self._host.data.get(KEY) is host and host.running and host.owner is self._entry:
                 publish(self._host, inventory.result())
-        except (OSError, ValueError):
+        except Exception:
             if not self._removed and self._host.data.get(KEY) is host and host.running and host.owner is self._entry:
                 publish(self._host, {'coverage': 'unavailable', 'allocated_bytes': None, 'measured_at': None})
         finally:

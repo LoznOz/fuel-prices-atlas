@@ -70,6 +70,8 @@ def test_each_provider_can_win_either_extreme(provider,rank,price):
     assert len(calls)==2  # One evaluation + the explicitly requested independent preview.
     attrs=selected.extra_state_attributes
     assert attrs['measurement_scope']=='combined' and attrs['station_jurisdiction']==provider
+    assert attrs['status']=='price_data_available' and attrs['status_description']=='An eligible saved price is available.'
+    assert attrs['temporal_description']
     if provider=='WA':
         assert attrs['source_attribution']==wa_support.SOURCE_NAME
         assert attrs['source_notices'][0]['text']=='Authored original notice'

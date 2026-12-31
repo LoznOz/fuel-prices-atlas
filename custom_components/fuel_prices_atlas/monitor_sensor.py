@@ -144,6 +144,14 @@ class MonitorPrice(CoordinatorEntity,SensorEntity):
         if self.kind=='favourites' and not self.available:
             state=(self.coordinator.data or {}).get('favourites',{}).get(self.item_id,{}).get('status')
             if state in ('fuel_reported_unavailable','source_use_not_cleared','evaluation_unavailable'):result['status']=state
+        result['status_description']={
+            'price_data_available':'An eligible saved price is available.',
+            'no_eligible_price':'No eligible saved price is available.',
+            'evaluation_unavailable':'Price evaluation is unavailable.',
+            'selection_inactive':'This statistics selection is not active.',
+            'fuel_reported_unavailable':'The source reported this fuel unavailable.',
+            'source_use_not_cleared':'Use of this source is not currently cleared.',
+        }.get(result['status'],'Price status is unavailable.')
         if row:
             keys=('station_name','station_code','provider','source_domain','canonical_fuel',
                   'distance_km','acquired_utc','source_update_original','source_update_zone','effective_from','effective_until')
@@ -153,13 +161,20 @@ class MonitorPrice(CoordinatorEntity,SensorEntity):
                 if link:=(row.get('compliance') or {}).get('licence_url'):result['source_link']=link
             for key in keys:
                 if row.get(key) is not None:result[key]=row[key]
-            zone=row.get('source_timezone_interpretation') or {}
+            zone=row.get('source_timezone_interpretation')
+            if type(zone) is not dict:zone={}
             if zone.get('status')=='inferred':
                 result['source_update_zone_description']='The time zone is inferred. The source did not specify what this time represents.'
             elif zone.get('status')=='unknown':
                 result['source_update_zone_description']='The source time zone is not known.'
             if type(result.get('distance_km')) in (int,float):result['distance_km']=round(result['distance_km'],1)
             result['temporal_class']=temporal(row)
+            result['temporal_description']={
+                'current':'Source-reported price; current pump price is not confirmed.',
+                'daily_locked':'Published daily price for its effective period.',
+                'delayed_24h':'The source publishes this price at least 24 hours late.',
+                'delayed':'The source publishes this price after a delay.',
+            }.get(result['temporal_class'],'The publication timing is not known.')
             if row.get('compliance'):
                 result['source_attribution']=row['compliance'].get('source')
                 from .provider_compliance import notices,binding

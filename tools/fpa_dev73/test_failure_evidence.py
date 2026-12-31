@@ -49,6 +49,14 @@ def test_sanitised_support_report_explains_recorded_timeout():
     assert item['active_hold'] and item['last_processing_failure']['reason_code']=='timeout'
     assert 'local accounting' in item['last_processing_failure']['observed_condition']
     assert item['last_processing_failure']['http_status']==200
+    report=support.project({},versions={},activity={'WA':{
+        'last_http_status':200,'last_recorded_http_status':200,
+        'last_recorded_http_at':'2026-12-31T10:00:00+00:00',
+        'latest_request_http_status':None,'latest_request_outcome':'transport_failure'}})
+    activity=report['provider_api_activity']['WA']
+    assert activity['last_recorded_http_status']==200
+    assert activity['latest_request_http_status'] is None
+    assert activity['latest_request_outcome']=='transport_failure'
 
 
 @pytest.mark.parametrize(('provider','value','reason'),[

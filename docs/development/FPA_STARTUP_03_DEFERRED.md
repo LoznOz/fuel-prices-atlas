@@ -28,6 +28,16 @@ packaging and exact-ZIP review gates precede one versioned installable delivery.
 The owner has not authorised HAOS writes, requests, provider activation, tag,
 release or protected-main promotion.
 
+Expanded Atlas test collection enrolment: the prior b7 evidence contains 1,703
+approved nodes. Contribution run 52986401086 executed 1,714 tests successfully
+but correctly rejected the unchanged collection fingerprint. Collection-only
+probe 52987818833 was deliberately non-passing; its observed 1,714 nodes were
+compared with the retained b7 collection: zero removals and eleven additions.
+The Atlas policy hash was updated to the observed list. This changes no gate
+logic, fixture, native collection or library collection; final-source full and
+independent/native evidence remain required. The Chromium native setup failure
+from the first run is retained as a failure pending investigation and rerun.
+
 ## v0.2.0b7 Dev9 tester candidate — official validation correction
 
 The first official validator trial passed Marketplace validation but hassfest
