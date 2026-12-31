@@ -122,6 +122,8 @@ def child_failure(name,result,out):
     if name=='marketplace-install':
         match=re.search(r'Offline lifecycle denies library probe: ([a-zA-Z0-9_.-]{1,80})',result.stderr)
         if match:summary['denied_library_probe']=match.group(1)
+        step=re.search(r'AssertionError: unexpected setup step ([a-zA-Z0-9_]{1,80})',result.stderr)
+        if step:summary['unexpected_setup_step']=step.group(1)
     try:
         last=json.loads(getattr(result,'stdout','').strip().splitlines()[-1])
     except (ValueError,IndexError):last={}

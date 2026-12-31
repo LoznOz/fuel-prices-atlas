@@ -61,7 +61,7 @@ async def core_stage(config, stage, state, port):
         assert first["step_id"] == "consumer_country", first["step_id"]
         flow = first["flow_id"]
         step = await flows.async_configure(flow, {"country": "AU"})
-        assert step["step_id"] == "consumer_jurisdiction"
+        assert step["step_id"] == "consumer_jurisdiction", 'unexpected setup step '+str(step.get('step_id'))
         return flow, await flows.async_configure(flow, {"jurisdiction": jurisdiction})
 
     try:
@@ -189,13 +189,14 @@ def main():
         # Cache lazy processor metadata before the hook blocks local subprocesses.
         platform.uname().processor
         if sys.platform=='linux':
-            # Resolve libc through the standard loader before the guard. Later
-            # lookups return the exact cached result and cannot spawn ldconfig.
+            # Resolve common Core system libraries through the standard loader
+            # before the guard; later lookups use the same cached results.
             import ctypes.util
             find_library=ctypes.util.find_library
-            libc=find_library('c')
-            if not libc:raise RuntimeError('Unable to establish libc location')
-            ctypes.util.find_library=lambda name:libc if name=='c' else find_library(name)
+            libraries={name:find_library(name) for name in
+                ('c','turbojpeg','jpeg','ssl','crypto','z','avcodec','avformat','avutil')}
+            if not libraries['c']:raise RuntimeError('Unable to establish libc location')
+            ctypes.util.find_library=lambda name:libraries[name] if name in libraries else find_library(name)
         sys.path.insert(0, str(config))
         sys.addaudithook(offline)
         try:
