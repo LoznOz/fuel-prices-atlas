@@ -420,11 +420,13 @@ class ReviewTest(unittest.TestCase):
         original=(self.history.read_bytes(),help_history.read_bytes())
         hashes={review.COMPONENT+'/'+name:value for name,value in manifest['after']['assets'].items()}
         def generate(args,**kwargs):
+            self.assertEqual(kwargs['env']['FPA_PYTHON'], sys.executable)
             Path(args[2]).write_bytes(b'new fixture')
         with patch.object(review,'verify_source',return_value=hashes),patch.object(review,'verify_capture'),patch.object(review.subprocess,'run',side_effect=generate):
             backup=review.refresh_preview(self.path,'Dev74','node')
             checked=review.verified_default(self.path)
         self.assertEqual(checked['manifest_sha256'],review.digest((run/review.MANIFEST).read_bytes()))
+        self.assertEqual(checked['reviewer_path'], str(review.REPO))
         self.assertEqual((self.history.read_bytes(),help_history.read_bytes()),original)
         self.assertEqual((backup/'decisions.json').read_bytes(),original[0])
         self.assertEqual(review.load(backup/review.MANIFEST),manifest)
