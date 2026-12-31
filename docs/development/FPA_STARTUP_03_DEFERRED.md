@@ -218,3 +218,30 @@ proposed wording, compatibility implications and any needed migration or
 presentation-only alternative for review in the next build’s work. No code
 changes, build, tests or other verification are authorised by this record-only
 instruction.
+
+### FPA Storage layout and graphable sensors — owner feedback, 31 December 2026
+
+**Status: recorded for the next development build; design, implementation and
+verification have not started. Do not start a build until instructed.**
+Owner reference: FPA Storage screenshot supplied with this feedback. Preserve
+that screenshot as the visual reference; no separate filename was supplied in
+this record-only request.
+
+- Replace repetitive Stats storage paragraphs with a readable table showing
+  storage categories, file counts and filesystem-allocated disk space, followed
+  by the measured total. Use sensible KB/MB/GB units without repeating exact
+  bytes in the ordinary view.
+- Put technical details, logical sizes, exclusions and measurement limitations
+  in Help or diagnostics. Clearly identify partial measurements and unavailable
+  allocated sizes; retain the measurement time and make Recorder’s exclusion
+  clear.
+- Present the provider breakdown separately and clearly state that it overlaps
+  the main total. Simplify housekeeping status without presenting an old review
+  or an unknown marker as current activity.
+- Consider suitable numeric HA storage sensor(s) so users can graph FPA storage
+  through Recorder. Assess an appropriate measurement interval and ensure an
+  incomplete scan is not presented as a reliable complete total.
+
+No implementation, build or verification is authorised by this record-only
+instruction. Review this request with the retained Station Details and sensor
+attribute feedback when the owner instructs development to proceed.
