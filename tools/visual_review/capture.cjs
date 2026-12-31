@@ -55,7 +55,7 @@ async function optionsFixture(page) {
 
 async function scenario(id, page, root) {
   if (id === 'overview') return;
-  const section = ['locations','stats','settings'].includes(id) ? id :
+  const section = id.startsWith('storage-')?'stats':['locations','stats','settings'].includes(id) ? id :
     ['sources','confirmation'].includes(id) ? 'settings' : 'find';
   await open(root,page,section);
   if (id === 'find') {
@@ -76,6 +76,31 @@ async function scenario(id, page, root) {
   if (id === 'station-details') {
     await root.locator('#find .station-card-action').first().click();
     await root.locator('.station-dialog').waitFor();
+    await root.locator('.station-dialog > details > summary').filter({hasText:'Station source details & diagnostics'}).click();
+  }
+  if (id === 'storage-complete' || id === 'storage-partial') {
+    await page.evaluate(partial=>{
+      const previous=panel._hass.callApi.bind(panel._hass);
+      panel._hass.callApi=async(method,endpoint,payload)=>{
+        if(endpoint.endsWith('/request_safety')&&payload.operation==='storage_statistics'){
+          const measured='2027-01-01T00:00:00+00:00';
+          return {storage_statistics:{measured_at:measured,inventory:{measured_at:measured,
+            coverage:partial?'partial':'complete',issues:partial?['some entries could not be measured']:[],
+            files:partial?18:34,logical_bytes:9000000,allocated_bytes:partial?null:9400000,
+            categories:[{category:'Home Assistant FPA stores',files:8,logical_bytes:4000000,allocated_bytes:4100000},
+              {category:'Routine provider data — source bodies',files:10,logical_bytes:5000000,allocated_bytes:partial?null:5300000}]},
+            providers:[{provider:'WA',coverage:partial?'partial':'complete',files:10,other_files:2,
+              logical_bytes:5000000,other_logical_bytes:4096,
+              allocated_bytes:partial?null:5300000,other_allocated_bytes:8192}]}};
+        }
+        return previous(method,endpoint,payload);
+      };
+    },id==='storage-partial');
+    const section=root.locator('#stats details.stats-section').filter({hasText:'FPA storage'});
+    await section.locator(':scope > summary').click();
+    await section.getByRole('button',{name:'Measure storage'}).click();
+    await section.getByText(/^(Total measured|Partial amount observed|Complete scan of known FPA storage locations|Partial measurement, not a total)/).first().waitFor();
+    await section.scrollIntoViewIfNeeded();
   }
   if (id === 'sources' || id === 'confirmation') {
     await root.locator('#settings summary').filter({hasText:/^manage sources$/i}).click();

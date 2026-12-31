@@ -59,6 +59,18 @@
     "Check related monitor navigation and Help."
   ],
   [
+    "storage-complete",
+    "FPA storage — complete synthetic measurement",
+    ["FPA-STORAGE-UI"],
+    "Review allocated sizes, category counts, the total and the separate overlapping provider breakdown. Values are synthetic; Recorder is excluded."
+  ],
+  [
+    "storage-partial",
+    "FPA storage — partial synthetic measurement",
+    ["FPA-STORAGE-UI"],
+    "Review partial coverage and unavailable allocated sizes. Values are synthetic; Recorder is excluded."
+  ],
+  [
     "settings",
     "Settings",
     [
