@@ -731,7 +731,8 @@ if(require.main===module){
   const r=spawnSync('python',args,{cwd:source,encoding:'utf8',env:{...process.env,FPA_GATE_OBSERVATIONS:out,FPA_GATE_CODE_SHA256:'collection-probe-only'},timeout:180000});
   if(r.status!==0){console.error(r.stdout,r.stderr);process.exit(1);}
   const value=JSON.parse(fs.readFileSync(path.join(out,'collection.json'),'utf8'));
-  console.log('COLLECTION_PROBE_BASE64='+Buffer.from(JSON.stringify(value.nodes),'utf8').toString('base64'));
+  const encoded=Buffer.from(JSON.stringify(value.nodes),'utf8').toString('base64');
+  for(let i=0;i<encoded.length;i+=4000)console.log('COLLECTION_PROBE_PART_'+String(i/4000).padStart(4,'0')+'='+encoded.slice(i,i+4000));
   console.error('Collection-only probe; native journey intentionally not executed.');process.exit(1);
  }
  const [out,engine,journey,...extra]=process.argv.slice(2);
