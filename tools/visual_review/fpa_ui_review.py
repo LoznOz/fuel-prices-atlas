@@ -317,6 +317,7 @@ def _refresh_preview(workspace, revision, node):
     run, manifest = review_run(workspace / 'runs', revision)
     old = load(run / VERIFICATION)
     expected = {k: old[k] for k in ('source_path','package_path','version','commit','package_sha256')}
+    expected['reviewer_path'] = str(REPO)
     hashes = verify_source(expected)
     verify_capture(run, manifest, expected, hashes)
     # Retain previous metadata and owner records before the additive transition.
@@ -327,7 +328,7 @@ def _refresh_preview(workspace, revision, node):
         if source.is_file():
             (backup / source.name).write_bytes(source.read_bytes())
     target = backup / 'preview-fixture.js'
-    env = {**os.environ, 'FPA_COMPONENT': str(run / 'after' / 'package' / COMPONENT),
+    env = {**os.environ, 'FPA_PYTHON': os.environ.get('FPA_PYTHON', sys.executable), 'FPA_COMPONENT': str(run / 'after' / 'package' / COMPONENT),
            'FPA_UI_TEMP': str(backup / 'synthetic-temp')}
     subprocess.run([node, str(HERE / 'preview_fixture.cjs'), str(target)],
                    cwd=REPO, env=env, check=True, timeout=30,
@@ -366,6 +367,7 @@ def refresh_captures(workspace, revision, staging):
         run, old_manifest = review_run(workspace / 'runs', revision)
         old = load(run / VERIFICATION)
         expected = {k: old[k] for k in ('source_path','package_path','version','commit','package_sha256')}
+        expected['reviewer_path'] = str(REPO)
         hashes = verify_source(expected)
         manifest = load(staging / MANIFEST)
         if manifest['revision'] != revision:
@@ -393,9 +395,8 @@ def refresh_captures(workspace, revision, staging):
                 if cap and cap.get('path'):
                     cap['path'] = prefix + cap['path']
         manifest['fidelity']['fixture_path'] = prefix + manifest['fidelity']['fixture_path']
-        manifest['visual_acceptance'] = {'status':'awaiting_owner','objective':'Displayed Dev74 Fuel overview startup, dark, Nearest, normal resting state; owner-supplied physical reference',
-                                       'previous_96':'Preview-only comparisons did not meet this objective'}
-        manifest['verification_notes'] = ['Corrected displayed pictures — awaiting explicit owner visual acceptance. Original screenshots and all feedback remain retained. Keyboard states are tested separately; no FPA styles are overridden.']
+        manifest['visual_acceptance'] = {'status':'awaiting_owner','objective':'Review the corrected displayed pictures for this revision.'}
+        manifest['verification_notes'] = ['Corrected displayed pictures await owner visual acceptance. Original screenshots and feedback are retained.']
         help_manifest = load(staging/'help-manifest.json')
         for item in help_manifest['items'].values():
             for pair in item['captures'].values():

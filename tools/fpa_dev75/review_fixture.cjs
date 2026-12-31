@@ -27,6 +27,13 @@ function installProviderFixture(config){
     review_prompt:draft?'Review and submit the returned draft to apply settings.':''}});
  };
  hass.callApi=async(method,endpoint,body={})=>{
+  if(endpoint.endsWith('/request_safety')&&body.operation==='storage_statistics'){
+   const measured='2027-01-01T00:00:00+00:00';
+   return {storage_statistics:{measured_at:measured,inventory:{measured_at:measured,coverage:'complete',issues:[],files:18,logical_bytes:9000000,allocated_bytes:9400000,categories:[
+    {category:'Home Assistant FPA stores',files:8,logical_bytes:4000000,allocated_bytes:4100000},
+    {category:'Routine provider data — source bodies',files:10,logical_bytes:5000000,allocated_bytes:5300000}]},
+    providers:[{provider:'WA',coverage:'complete',files:10,other_files:2,logical_bytes:5000000,other_logical_bytes:4096,allocated_bytes:5300000,other_allocated_bytes:8192}]}};
+  }
   if(endpoint.startsWith('config/config_entries/options/flow')){
    reviewFlowCalls.push({method,endpoint,body:structuredClone(body)});
    if(method==='DELETE')return {};

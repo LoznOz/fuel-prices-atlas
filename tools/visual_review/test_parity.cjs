@@ -70,7 +70,9 @@ const names=['frontend_datetime.js','consumer_ui.js','atlas_ui.js','monitor_ui.j
  assert.equal(await p.locator('#preview-light').isVisible(),true);
  assert.equal(new URL(await p.locator('#preview-dark').getAttribute('href')).searchParams.get('revision'),revision);
  const downloadEvent=p.waitForEvent('download');await p.getByText('Download feedback',{exact:true}).click();
- const download=await downloadEvent;assert.match(download.suggestedFilename(),/^FPA_UI_Review_Dev\d+_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(?:_\d{2,})?\.md$/);
+ const download=await downloadEvent,filename=download.suggestedFilename(),prefix='FPA_UI_Review_'+revision+'_';
+ assert(filename.startsWith(prefix),'feedback export must name the selected review');
+ assert.match(filename.slice(prefix.length),/^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(?:_\d{2,})?\.md$/);
  result.export_name=download.suggestedFilename();await ctx.close();
  result.outcome='PASS';
  }catch(e){result.errors.push(e.stack);result.outcome='FAIL';throw e;}

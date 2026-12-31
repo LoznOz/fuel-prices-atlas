@@ -87,7 +87,7 @@ async function scenario(id, page, root) {
           const measured='2027-01-01T00:00:00+00:00';
           return {storage_statistics:{measured_at:measured,inventory:{measured_at:measured,
             coverage:partial?'partial':'complete',issues:partial?['some entries could not be measured']:[],
-            files:partial?18:34,logical_bytes:9000000,allocated_bytes:partial?null:9400000,
+            files:18,logical_bytes:9000000,allocated_bytes:partial?null:9400000,
             categories:[{category:'Home Assistant FPA stores',files:8,logical_bytes:4000000,allocated_bytes:4100000},
               {category:'Routine provider data — source bodies',files:10,logical_bytes:5000000,allocated_bytes:partial?null:5300000}]},
             providers:[{provider:'WA',coverage:partial?'partial':'complete',files:10,other_files:2,
