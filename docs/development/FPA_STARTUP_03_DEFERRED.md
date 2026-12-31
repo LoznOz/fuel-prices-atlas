@@ -28,6 +28,11 @@ packaging and exact-ZIP review gates precede one versioned installable delivery.
 The owner has not authorised HAOS writes, requests, provider activation, tag,
 release or protected-main promotion.
 
+The next candidate is labelled Dev10 with intended integration version
+`v0.2.0b8`, newer than installed `v0.2.0b7` under HA's version comparator.
+This is an unpublished development candidate, not authorisation to create a
+tag or release. Retain the published b7 tag, package, review and history.
+
 Expanded Atlas test collection enrolment: the prior b7 evidence contains 1,703
 approved nodes. Contribution run 52986401086 executed 1,714 tests successfully
 but correctly rejected the unchanged collection fingerprint. Collection-only

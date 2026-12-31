@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — consolidated corrective development
+## Unpublished v0.2.0b8 — Dev10 corrective candidate
 
 - Recover eligible FuelWatch network interruptions automatically within the
   existing request, timing and accounting safeguards; genuine reviews remain held.
