@@ -119,6 +119,9 @@ def child_failure(name,result,out):
     frames=[{'file':Path(file).name,'line':int(line)} for file,line in
         re.findall(r'File "([^"]+)", line ([0-9]+)',result.stderr)][-8:]
     summary={'status':'FAIL','stage':name,'exit':result.returncode,'test_failures':failures[:32],'code_frames':frames}
+    if name=='marketplace-install':
+        match=re.search(r'Offline lifecycle denies library probe: ([a-zA-Z0-9_.-]{1,80})',result.stderr)
+        if match:summary['denied_library_probe']=match.group(1)
     try:
         last=json.loads(getattr(result,'stdout','').strip().splitlines()[-1])
     except (ValueError,IndexError):last={}

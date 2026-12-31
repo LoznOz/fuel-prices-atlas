@@ -6,6 +6,7 @@ import json
 import logging
 from pathlib import Path
 import platform
+import re
 import shutil
 import socket
 import subprocess
@@ -19,6 +20,12 @@ DOMAIN = "fuel_prices_atlas"
 
 def offline(event, args):
     if event in {"subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "socket.sendto", "socket.sendmsg"}:
+        frame=sys._getframe()
+        while frame:
+            name=frame.f_locals.get('name') if frame.f_code.co_name=='_findSoname_ldconfig' else None
+            if isinstance(name,str) and re.fullmatch(r'[a-zA-Z0-9_.-]{1,80}',name):
+                raise RuntimeError(f'Offline lifecycle denies library probe: {name}')
+            frame=frame.f_back
         raise RuntimeError(f"Offline lifecycle denies {event}")
     if event in {"socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr"}:
         if args[0] == "127.0.0.1":
@@ -179,8 +186,8 @@ def main():
                 or (root / ".rehearsal-id").read_text(encoding="ascii") != token):
             parser.error("child requires the scratch allocation from this rehearsal")
         logging.basicConfig(level=logging.WARNING)
-        # Cache OS metadata before the hook blocks Windows' local version subprocess.
-        platform.uname()
+        # Cache lazy processor metadata before the hook blocks local subprocesses.
+        platform.uname().processor
         sys.path.insert(0, str(config))
         sys.addaudithook(offline)
         try:
